@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { createServer as createNetServer, type AddressInfo, type Server as NetServer, type Socket } from 'node:net';
-import { Readable } from 'node:stream';
+import { Readable, type Transform } from 'node:stream';
 import zlib from 'node:zlib';
 
 // undici's maxResponseSize counts WIRE bytes, before fetch decodes Content-Encoding, and the
@@ -74,7 +74,7 @@ async function expectConnectionClosedSoon(): Promise<void> {
 }
 
 /** An endless stream of zeros, piped through `encoder` when one is given. */
-function endless(res: ServerResponse, encoder?: zlib.Gzip) {
+function endless(res: ServerResponse, encoder?: Transform) {
     const zeros = new Readable({ read() { this.push(Buffer.alloc(64 * 1024)); } });
     res.on('close', () => { zeros.destroy(); encoder?.destroy(); });
     if (!encoder) { zeros.pipe(res); return; }
@@ -101,6 +101,37 @@ describe('ssrfSafeFetch caps the DECODED response body', () => {
         });
         await expect(ssrfSafeFetch(url)).rejects.toThrow(/once decoded/);
     });
+
+    // undici decodes `deflate` through its own InflateStream wrapper, not a plain zlib stream like
+    // gzip and br. The wrapper picks zlib or raw inflate from the first byte, and its inner inflater
+    // pushes without backpressure (undici #6275, still open in 8.14.1), so this is a separate code
+    // path. Pin both framings to the same decoded ceiling.
+    it.each([
+        ['zlib-wrapped', zlib.deflateSync],
+        ['raw', zlib.deflateRawSync],
+    ])('refuses a %s deflate bomb the same way', async (_framing, compress) => {
+        const wire = compress(Buffer.alloc(OVER));
+        expect(wire.length).toBeLessThan(MAX_OUTBOUND_RESPONSE_BYTES / 100);
+        const url = await serve((res) => {
+            res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'deflate', 'content-length': wire.length });
+            res.end(wire);
+        });
+        await expect(ssrfSafeFetch(url)).rejects.toThrow(/once decoded/);
+    });
+
+    it.each([
+        ['zlib-wrapped', () => zlib.createDeflate()],
+        ['raw', () => zlib.createDeflateRaw()],
+    ])('stops reading an endless %s deflate stream and closes the connection', async (_framing, encoder) => {
+        // Cancelling must reach the socket through the InflateStream wrapper, which has no
+        // _destroy of its own. If it did not, the peer could keep this connection open.
+        const url = await serve((res) => {
+            res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'deflate' });
+            endless(res, encoder());
+        });
+        await expect(ssrfSafeFetch(url)).rejects.toThrow(/once decoded/);
+        await expectConnectionClosedSoon();
+    }, 10_000);
 
     it('stops reading an endless compressed stream and closes the connection', async () => {
         // Never ends: unless the read is cut off at the ceiling, this hangs (or exhausts memory).

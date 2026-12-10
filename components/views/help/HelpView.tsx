@@ -565,7 +565,7 @@ const HelpView: React.FC = () => {
                         </Section>
                         <Section title="AI Configuration">
                             <p>
-                                Set the Gemini API key, model (e.g. <code className="text-xs bg-slate-800 px-1 py-0.5 rounded-sm">gemini-1.5-pro</code>, <code className="text-xs bg-slate-800 px-1 py-0.5 rounded-sm">gemini-1.5-flash</code>), temperature, and max tokens in <strong>AI Configuration</strong>. Auto-saves. The key is encrypted at rest. AI features (dossier analysis, AAR drafting) gracefully show "AI Key Not Installed" if missing.
+                                Enable AI and choose the Gemini model in <strong>AI Configuration</strong>, then commit. The list shows each model's exact id (e.g. <code className="text-xs bg-slate-800 px-1 py-0.5 rounded-sm">gemini-3.5-flash-lite</code>, the default, or <code className="text-xs bg-slate-800 px-1 py-0.5 rounded-sm">gemini-4-hydrogen</code>), and a model saved by an older version moves to its current replacement. The API key is set through <code className="text-xs bg-slate-800 px-1 py-0.5 rounded-sm">GEMINI_API_KEY</code> in the server's .env, which holds it in plain text (protect that file); it is never sent to the browser. On a free-tier key Google may use prompt content to improve its products, so use a paid key for sensitive intel. AI features (dossier analysis, AAR drafting) gracefully show "AI Key Not Installed" if missing.
                             </p>
                         </Section>
                         <Section title="Database & Intel Tools">

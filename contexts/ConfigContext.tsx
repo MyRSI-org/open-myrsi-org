@@ -24,6 +24,7 @@ import {
     AIConfig, WikiHomeConfig, HRConfig, PublicPageConfig, ServiceTypeConfig,
     ExternalTool, RadioChannel, TestimonialCandidate, ThemeConfig,
 } from '../types';
+import { DEFAULT_GEMINI_MODEL } from '../lib/geminiModels';
 
 // Re-exports so domain consumers can import config types from either
 // '../contexts/ConfigContext' or '../types/config'.
@@ -129,7 +130,7 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const [heroCardConfig, setHeroCardConfig] = useState<HeroCardConfig>({ backgroundImageUrl: '', discordUrl: '', organizationUrl: '', title: '', subtitle: '' });
     const [openGraphConfig, setOpenGraphConfig] = useState<OpenGraphConfig>({ title: '', description: '', imageUrl: '' });
     const [radioConfig, setRadioConfig] = useState<RadioConfig>({ channelName: '' });
-    const [aiConfig, setAiConfig] = useState<AIConfig>({ enabled: false, model: 'gemini-2.5-flash' });
+    const [aiConfig, setAiConfig] = useState<AIConfig>({ enabled: false, model: DEFAULT_GEMINI_MODEL });
     const [wikiHomeConfig, setWikiHomeConfig] = useState<WikiHomeConfig>({});
     const [hrConfig, setHrConfig] = useState<HRConfig>({});
     const [publicPageConfig, setPublicPageConfig] = useState<PublicPageConfig>({

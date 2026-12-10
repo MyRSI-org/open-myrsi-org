@@ -18,6 +18,7 @@ import { signDocMediaForClient } from '../lib/orgMediaDocs.js';
 import { log as baseLog } from '../lib/log.js';
 import { credentialFromRequest, SESSION_COOKIE_IS_SECURE, clearSessionCookie , appendSetCookie } from '../lib/sessionCookie.js';
 import { isBrowserSafeSupabaseKey } from '../lib/supabaseKeyGuard.js';
+import { resolveGeminiModel } from '../lib/geminiModels.js';
 
 const log = baseLog.child({ module: 'api.query' });
 
@@ -255,12 +256,15 @@ export function stripSecrets(state: any): any {
 
     // AI config: rebuild from an allowlist (NOT a denylist) so a future
     // secret-ish field added to AIConfig drops by default instead of riding the
-    // authenticated state payload to every member.
+    // authenticated state payload to every member. The model is resolved to the
+    // listed id lib/ai.ts will actually call (a retired id shows as its
+    // replacement, anything unlisted as the default), so the AI settings page
+    // shows what is used and a stored value outside the list never ships.
     if (cleaned.aiConfig) {
         const a = cleaned.aiConfig as { enabled?: unknown; model?: unknown };
         cleaned.aiConfig = {
             enabled: !!a.enabled,
-            ...(typeof a.model === 'string' ? { model: a.model } : {}),
+            model: resolveGeminiModel(a.model),
         };
     }
 

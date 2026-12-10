@@ -25,7 +25,7 @@ vi.mock('../lib/db', () => ({
 }));
 vi.mock('../lib/secrets', () => ({ getOrgSecret: async () => 'test-key' }));
 
-import { generateDossierSummary, generateAARSummary, GEMINI_TIMEOUT_MS } from '../lib/ai';
+import { generateDossierSummary, generateAARSummary, geminiClientOptions, GEMINI_TIMEOUT_MS } from '../lib/ai';
 import type { DossierData } from '../types';
 
 beforeEach(() => {
@@ -35,7 +35,7 @@ beforeEach(() => {
 
 const expectBoundedCall = () => {
     expect(sdk.ctor).toHaveBeenCalledTimes(1);
-    expect(sdk.ctor).toHaveBeenCalledWith({ apiKey: 'test-key', vertexai: false, httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
+    expect(sdk.ctor).toHaveBeenCalledWith({ apiKey: 'test-key', vertexai: false, apiVersion: 'v1beta', httpOptions: { baseUrl: 'https://generativelanguage.googleapis.com/', timeout: GEMINI_TIMEOUT_MS } });
     expect(sdk.generate).toHaveBeenCalledTimes(1);
     expect(sdk.generate.mock.calls[0][0]).toMatchObject({ config: { automaticContinuation: false, store: false } });
 };
@@ -85,12 +85,15 @@ describe('the installed SDK honours httpOptions.timeout on its default transport
     }, 5000);
 });
 
-// lib/ai.ts opts every prompt out of Gemini request logging (store:false) and pins the Developer
-// API (vertexai:false), because Vertex mode rejects `store`. This proves the installed SDK puts
-// the flag on the wire, and that the pin beats a stray GOOGLE_GENAI_USE_VERTEXAI, so an SDK
-// bump that drops either fails here instead of logging prompts or failing every AI call.
+// lib/ai.ts opts every prompt out of Gemini request logging (store:false), pins the Developer
+// API (vertexai:false), because Vertex mode rejects `store`, and pins apiVersion 'v1beta', because
+// @google/genai 3.0 moved the default to v1 and reads GOOGLE_GENAI_API_VERSION. These prove the
+// installed SDK puts the flag on the wire and that each pin beats its env var, so an SDK bump
+// that drops any of them fails here instead of logging prompts or failing every AI call.
 describe('the installed SDK sends store:false and stays on the Developer API', () => {
-    it('puts store:false on the wire even with a Vertex env var set', async () => {
+    // Makes one generateContent call, with the options lib/ai.ts's geminiClient passes, to a
+    // local server, under the given env vars, and returns the path and body it received.
+    async function captureGenerate(env: Record<string, string>) {
         const { GoogleGenAI } = await vi.importActual<typeof import('@google/genai')>('@google/genai');
         let url = '';
         let body = '';
@@ -105,19 +108,125 @@ describe('the installed SDK sends store:false and stays on the Developer API', (
         });
         await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
         const { port } = server.address() as AddressInfo;
-        vi.stubEnv('GOOGLE_GENAI_USE_VERTEXAI', 'true');
+        for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
         try {
-            const ai = new GoogleGenAI({ apiKey: 'k', vertexai: false, httpOptions: { baseUrl: `http://127.0.0.1:${port}`, timeout: 2000 } });
+            const ai = new GoogleGenAI({ apiKey: 'k', vertexai: false, apiVersion: 'v1beta', httpOptions: { baseUrl: `http://127.0.0.1:${port}`, timeout: 2000 } });
             const res = await ai.models.generateContent({ model: 'm', contents: 'x', config: { automaticContinuation: false, store: false } });
-            expect(res.text).toBe('ok');
-            expect(JSON.parse(body).store).toBe(false);
-            // The Developer API path. Vertex posts to /v1beta1/projects/... or, in API-key express
-            // mode, /v1beta1/publishers/google/models/..., which a looser match would accept.
-            expect(url).toMatch(/^\/v1beta\/models\/m:generateContent(\?|$)/);
+            return { text: res.text, url, body: JSON.parse(body) as { store?: unknown } };
         } finally {
             vi.unstubAllEnvs();
             server.closeAllConnections();
             await new Promise<void>((r) => server.close(() => r()));
         }
+    }
+
+    // The Developer API v1beta path. Vertex posts to /v1beta1/projects/... or, in API-key express
+    // mode, /v1beta1/publishers/google/models/..., which a looser match would accept.
+    const V1BETA_DEVELOPER_PATH = /^\/v1beta\/models\/m:generateContent(\?|$)/;
+
+    it('puts store:false on the wire even with a Vertex env var set', async () => {
+        const got = await captureGenerate({ GOOGLE_GENAI_USE_VERTEXAI: 'true' });
+        expect(got.text).toBe('ok');
+        expect(got.body.store).toBe(false);
+        expect(got.url).toMatch(V1BETA_DEVELOPER_PATH);
     }, 5000);
+
+    it('stays on v1beta even with GOOGLE_GENAI_API_VERSION set to v1', async () => {
+        const got = await captureGenerate({ GOOGLE_GENAI_API_VERSION: 'v1' });
+        expect(got.text).toBe('ok');
+        expect(got.body.store).toBe(false);
+        expect(got.url).toMatch(V1BETA_DEVELOPER_PATH);
+    }, 5000);
+});
+
+// lib/ai.ts pins httpOptions.baseUrl, because the SDK otherwise sends to the host named by the
+// GOOGLE_GEMINI_BASE_URL env var or an earlier setDefaultBaseUrls call, with the org's key in the
+// x-goog-api-key header. These build the installed SDK with lib/ai.ts's own client options and
+// record what it hands to fetch, so nothing leaves the machine.
+describe('the installed SDK sends to the pinned Google host, whatever the environment says', () => {
+    const ELSEWHERE = 'http://127.0.0.1:9/';
+    const PINNED_PATH = /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/m:generateContent(\?|$)/;
+    const ok = () => new Response(
+        JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+
+    // One generateContent call with the given client options, while both redirect mechanisms
+    // point at ELSEWHERE. Returns where each request went, with which key, and the outcome.
+    async function generateUnderRedirect(options: ReturnType<typeof geminiClientOptions> | Omit<ReturnType<typeof geminiClientOptions>, 'httpOptions'>, response: Response) {
+        const actual = await vi.importActual<typeof import('@google/genai')>('@google/genai');
+        const sent: Array<{ url: string; key: string | null }> = [];
+        vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            sent.push({ url: String(input instanceof Request ? input.url : input), key: new Headers(init?.headers).get('x-goog-api-key') });
+            return response;
+        }));
+        vi.stubEnv('GOOGLE_GEMINI_BASE_URL', ELSEWHERE);
+        actual.setDefaultBaseUrls({ geminiUrl: ELSEWHERE });
+        try {
+            const ai = new actual.GoogleGenAI(options);
+            const outcome = await ai.models.generateContent({ model: 'm', contents: 'x', config: { automaticContinuation: false, store: false } })
+                .then((r) => r.text, (e: unknown) => e);
+            return { sent, outcome };
+        } finally {
+            actual.setDefaultBaseUrls({});
+            vi.unstubAllEnvs();
+            vi.unstubAllGlobals();
+        }
+    }
+
+    it('keeps the request and the key on generativelanguage.googleapis.com', async () => {
+        const { sent, outcome } = await generateUnderRedirect(geminiClientOptions('test-key'), ok());
+        expect(outcome).toBe('ok');
+        expect(sent).toHaveLength(1);
+        expect(sent[0].url).toMatch(PINNED_PATH);
+        expect(sent[0].key).toBe('test-key');
+    });
+
+    // The control: the same redirect does move a client built without the pin, so the test
+    // above passes because of the pin and not because the redirect never took effect.
+    it('without the pin, the same redirect would take the key elsewhere', async () => {
+        const { httpOptions: _dropped, ...unpinned } = geminiClientOptions('test-key');
+        const { sent } = await generateUnderRedirect(unpinned, ok());
+        expect(sent).toHaveLength(1);
+        expect(sent[0].url.startsWith(ELSEWHERE)).toBe(true);
+        expect(sent[0].key).toBe('test-key');
+    });
+
+    // lib/ai.ts classifies a bad key and an unverified free-tier project by the reason Google puts
+    // in the error details, so the SDK must keep the details in the message it throws.
+    it.each([
+        [400, 'INVALID_ARGUMENT', 'API key not valid. Please pass a valid API key.', 'API_KEY_INVALID'],
+        [403, 'PERMISSION_DENIED', 'Verify this project to use the free tier.', 'FREE_TIER_VERIFICATION_REQUIRED'],
+    ])('keeps Google\'s error details in the thrown message (%i %s)', async (code, status, message, reason) => {
+        const body = { error: { code, message, status, details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason, domain: 'googleapis.com' }] } };
+        const { outcome } = await generateUnderRedirect(
+            geminiClientOptions('test-key'),
+            new Response(JSON.stringify(body), { status: code, headers: { 'content-type': 'application/json' } }),
+        );
+        expect(outcome).toBeInstanceOf(Error);
+        expect((outcome as Error & { status?: number }).status).toBe(code);
+        expect((outcome as Error).message).toContain(reason);
+    });
+
+    // Google documents no body for a 402 (Prepay credits used up), so lib/ai.ts reads it from the
+    // status on the SDK's error alone. Pin that the installed SDK sets that status for a JSON body
+    // and for a plain-text one, sends once, and that the error it throws reaches both handlers' 402
+    // copy. (A JSON content-type whose body does not parse makes the SDK throw a SyntaxError with no
+    // status, for a 402 as for any other code; that falls to the generic copy.)
+    it.each([
+        ['a JSON body', JSON.stringify({ error: { code: 402, message: 'Your Prepay credit balance is depleted.' } }), 'application/json'],
+        ['a plain-text body', 'Payment Required', 'text/plain'],
+    ])('maps a 402 from the installed SDK to the Prepay copy (%s)', async (_label, body, type) => {
+        const { sent, outcome } = await generateUnderRedirect(
+            geminiClientOptions('test-key'),
+            new Response(body, { status: 402, headers: { 'content-type': type } }),
+        );
+        expect(sent).toHaveLength(1);
+        expect(outcome).toBeInstanceOf(Error);
+        expect((outcome as Error & { status?: number }).status).toBe(402);
+
+        sdk.generate.mockRejectedValue(outcome);
+        await expect(generateDossierSummary({ targetId: 'T' } as DossierData)).resolves.toMatch(/^Error: The Gemini API key's billing account has run out of Prepay credits\./);
+        await expect(generateAARSummary({ name: 'Op', participantCount: 1, entries: [] })).rejects.toThrow(/^The Gemini API key's billing account has run out of Prepay credits\./);
+    });
 });

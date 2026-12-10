@@ -661,8 +661,8 @@ describe('updatePublicPageConfig — write-boundary validation', () => {
 
 describe('updateAIConfig — the API key never rides the aiConfig row', () => {
     it('stores the config without apiKey, then the key ENCRYPTED in its own row', async () => {
-        await updateAIConfig({ enabled: true, model: 'gemini', apiKey: 'AIza-secret' });
-        expect(upsertRow(0)).toEqual({ key: 'aiConfig', value: { enabled: true, model: 'gemini' } });
+        await updateAIConfig({ enabled: true, model: 'gemini-4-hydrogen', apiKey: 'AIza-secret' });
+        expect(upsertRow(0)).toEqual({ key: 'aiConfig', value: { enabled: true, model: 'gemini-4-hydrogen' } });
         expect(upsertRow(1)).toEqual({ key: 'geminiKey', value: 'enc:AIza-secret' });
         expect(JSON.stringify(upsertRow(0))).not.toContain('AIza-secret');
         expectSettingsBroadcast();
@@ -685,6 +685,44 @@ describe('updateAIConfig — the API key never rides the aiConfig row', () => {
         db.on('settings', { error: { message: 'x' } }, (q) => (arg0(q, 'upsert') as { key: string }).key === 'geminiKey');
         await expect(updateAIConfig({ enabled: true, apiKey: 'k' })).rejects.toThrow('Failed to update Gemini API Key');
         expect(mocks.broadcastToOrg).not.toHaveBeenCalled();
+    });
+});
+
+// The Gemini SDK puts the saved model into the request path unencoded (lib/geminiModels.ts), so
+// only an exact listed id may be stored, and the row holds nothing but enabled + model.
+describe('updateAIConfig — only listed models, only allowlisted fields', () => {
+    it.each(['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-4-neon'])('stores the listed model %s', async (model) => {
+        await updateAIConfig({ enabled: true, model });
+        expect(upsertRow(0)).toEqual({ key: 'aiConfig', value: { enabled: true, model } });
+    });
+
+    it.each([
+        '%2e%2e/batches/abc:cancel#',
+        'models/gemini-3.5-flash-lite',
+        'gemini-3.5-flash-lite#',
+        ' gemini-3.5-flash-lite',
+        'gemini-2.5-flash',
+        'gemini-9-unknown',
+        '',
+        null,
+        42,
+    ])('refuses %j before writing anything', async (model) => {
+        await expect(updateAIConfig({ enabled: true, model, apiKey: 'k' })).rejects.toThrow(
+            'Unsupported AI model. Choose one of the models listed in AI Settings.',
+        );
+        expect(settingsUpserts()).toHaveLength(0);
+        expect(mocks.encryptSecret).not.toHaveBeenCalled();
+        expect(mocks.broadcastToOrg).not.toHaveBeenCalled();
+    });
+
+    it('drops every other payload field and stores enabled only when it is literally true', async () => {
+        await updateAIConfig({ enabled: 'yes', model: 'gemini-3.8-flash', temperature: 2, endpoint: 'https://x', userId: 'u1' });
+        expect(upsertRow(0)).toEqual({ key: 'aiConfig', value: { enabled: false, model: 'gemini-3.8-flash' } });
+    });
+
+    it('omits the model when none is sent', async () => {
+        await updateAIConfig({ enabled: true });
+        expect(upsertRow(0)).toEqual({ key: 'aiConfig', value: { enabled: true } });
     });
 });
 

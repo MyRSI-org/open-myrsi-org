@@ -26,6 +26,7 @@ import { SecurityDenial } from '../errors.js';
 import { requireUuid } from '../pgrest.js';
 import { log as baseLog } from '../log.js';
 import { compareSchemaVersion } from '../schemaVersion.js';
+import { isSupportedGeminiModel } from '../geminiModels.js';
 import { assessSessionSecret } from '../sessionSecretPolicy.js';
 import { supabaseKeyProblem, isSecretSupabaseKeyProblem } from '../supabaseKeyGuard.js';
 
@@ -606,11 +607,18 @@ export const updatePublicPageConfig = async (config: Record<string, unknown>) =>
     broadcastSettingsUpdate();
 };
 export const updateAIConfig = async (config: Record<string, unknown>) => {
-    // Extract API Key if present
-    const { apiKey, ...rest } = config;
+    const { apiKey, model } = config;
 
-    // Save standard config (no secrets in rest)
-    const { error } = await supabase.from('settings').upsert({ key: 'aiConfig', value: rest }, { onConflict: 'key' });
+    // The row is rebuilt from an allowlist, as the read path does: only these two fields are
+    // stored, never apiKey (it has its own encrypted row below) and never anything else the
+    // payload carries. The model must be an exact id from the admin dropdown: the Gemini SDK puts
+    // it into the request path unencoded (lib/geminiModels.ts explains why that matters).
+    if (model !== undefined && !isSupportedGeminiModel(model)) {
+        throw new Error('Unsupported AI model. Choose one of the models listed in AI Settings.');
+    }
+    const value: AIConfig = { enabled: config.enabled === true, ...(model !== undefined ? { model } : {}) };
+
+    const { error } = await supabase.from('settings').upsert({ key: 'aiConfig', value }, { onConflict: 'key' });
     handleSupabaseError({ error, message: 'Failed to update AI config' });
 
     // Save API Key if provided — encrypted at rest

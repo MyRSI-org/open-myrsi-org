@@ -5,6 +5,7 @@ import { supabase, saveDossierSummary } from "./db.js";
 
 import { getOrgSecret } from "./secrets.js";
 import { log as baseLog } from "./log.js";
+import { resolveGeminiModel, migratedGeminiModel, DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_MODEL_NAME } from "./geminiModels.js";
 
 const log = baseLog.child({ module: 'lib.ai' });
 
@@ -19,14 +20,72 @@ export const GEMINI_TIMEOUT_MS = 120_000;
 // is also what the per-user AI rate limit counts.
 // store:false (2.31.0+) opts each request out of Gemini API request logging and takes precedence
 // over the Google project's own logging setting: the prompts carry intel reports, caution notes
-// and AAR content, so they are never kept on Google's side whatever that project is set to.
+// and AAR content, so they are never logged whatever that project is set to. It does not change
+// Google's terms for unpaid keys, which let Google use prompt content to improve its products;
+// that is why AI Settings warns against a free-tier key for sensitive material.
 const ONE_SHOT = { automaticContinuation: false, store: false } as const;
 
 // vertexai:false pins the Gemini Developer API. Without it the SDK honours the
 // GOOGLE_GENAI_USE_VERTEXAI / GOOGLE_GENAI_USE_ENTERPRISE env vars, and in that mode `store`
 // throws, so every AI call would fail on a stray env var.
+// apiVersion pins the API version for the same reason. @google/genai 3.0 moved the Developer API
+// default from v1beta to v1 and lets a GOOGLE_GENAI_API_VERSION env var choose it. An in-code
+// value beats both, so requests keep going to the v1beta endpoint they are tested against.
+// baseUrl pins the host for the same reason. Without it the SDK takes the GOOGLE_GEMINI_BASE_URL
+// env var (or an earlier setDefaultBaseUrls call), so a stray value would send every prompt, and
+// the org's key in its x-goog-api-key header, to another host.
+export const GEMINI_API_VERSION = 'v1beta';
+export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/';
+export function geminiClientOptions(apiKey: string) {
+    return { apiKey, vertexai: false, apiVersion: GEMINI_API_VERSION, httpOptions: { baseUrl: GEMINI_BASE_URL, timeout: GEMINI_TIMEOUT_MS } };
+}
 function geminiClient(apiKey: string): GoogleGenAI {
-    return new GoogleGenAI({ apiKey, vertexai: false, httpOptions: { timeout: GEMINI_TIMEOUT_MS } });
+    return new GoogleGenAI(geminiClientOptions(apiKey));
+}
+
+// The model to call for the saved aiConfig.model. Only ids from lib/geminiModels.ts are ever sent:
+// the SDK puts the id into the request path unencoded, so a saved value outside the list (an old
+// install, a hand-edited row) is never passed through. A retired id moves to its replacement, and
+// anything else falls back to the default, which is also what the AI settings page then shows.
+function pickGeminiModel(saved: unknown): string {
+    const model = resolveGeminiModel(saved);
+    const migratedFrom = migratedGeminiModel(saved) ? saved as string : undefined;
+    if (saved != null && saved !== '' && saved !== model && !migratedFrom) {
+        // The saved value itself is not logged: it is unvetted text.
+        log.warn('saved gemini model is not supported; using the default', { model });
+    }
+    // Debug-level + no targetId (per-call intel PII must not sit in plaintext logs).
+    log.debug('using gemini model', { model, migratedFrom });
+    return model;
+}
+
+// Error copy suggests the default model as the alternative, unless the default is the one failing.
+function alternativeModel(current: string): string | undefined {
+    return current === DEFAULT_GEMINI_MODEL ? undefined : DEFAULT_GEMINI_MODEL_NAME;
+}
+
+// Where the key is set. The AI settings page has no key field (see .env.example).
+const KEY_IN_ENV = "GEMINI_API_KEY in the server's .env and restart the server";
+
+// Google answers 403 PERMISSION_DENIED with this reason when the key's project has not been
+// verified for the free tier. The SDK puts the response body, details included, in the message.
+const FREE_TIER_REASON = 'FREE_TIER_VERIFICATION_REQUIRED';
+const FREE_TIER_UNVERIFIED = "The Gemini API key's Google project must be verified before it can use the free tier. Verify the project in Google AI Studio, or enable billing on it.";
+
+// Google answers 402 Payment Required when the key's billing account has used up its Prepay
+// credits; every key on that billing account then fails until credits are added, so a retry or
+// another model will not help. Google documents no error body for it, so the HTTP status the SDK
+// puts on its ApiError is what is matched. The copy avoids the words OpAARTab.tsx matches to
+// title other errors (quota, not found, permission, ...).
+const PREPAY_DEPLETED = "The Gemini API key's billing account has run out of Prepay credits. Add credits, or turn on auto-reload, on the Billing page in Google AI Studio. AI requests will keep failing until credits are added.";
+function isPrepayDepletedError(errStatus: unknown): boolean {
+    return errStatus === 402 || errStatus === '402';
+}
+
+// A bad key is a 400 INVALID_ARGUMENT whose details carry reason API_KEY_INVALID. Other
+// INVALID_ARGUMENT errors, such as an oversized or malformed request, are not key problems.
+function isInvalidKeyError(errMsg: string): boolean {
+    return errMsg.includes('API_KEY_INVALID') || errMsg.includes('API key not valid');
 }
 
 export async function generateDossierSummary(dossier: DossierData): Promise<string> {
@@ -59,8 +118,8 @@ export async function generateDossierSummary(dossier: DossierData): Promise<stri
     // Log only presence, at debug (not on every dossier run in prod).
     log.debug('gemini api key lookup', { found: !!apiKey });
     if (!apiKey) {
-        log.warn('gemini api key missing — set it in admin settings or the server environment');
-        return "System Error: AI Service unreachable (Missing Credentials). Please configure a Gemini API key in your Organization Portal.";
+        log.warn('gemini api key missing — set GEMINI_API_KEY in the server environment');
+        return `System Error: AI Service unreachable (Missing Credentials). Set ${KEY_IN_ENV}.`;
     }
 
     // 3. Determine Context Variables
@@ -98,19 +157,7 @@ export async function generateDossierSummary(dossier: DossierData): Promise<stri
         ? affiliates.map(a => `- ${str(a.targetId)} (Threat: ${str(a.threatLevel)})`).join('\n')
         : "No known affiliated individuals.";
 
-    // Respect the model choice from admin config, fallback to gemini-2.5-flash if not set
-    // Migrate legacy model names that have been sunset by Google
-    const RAW_MODEL = aiConfig.model || 'gemini-2.5-flash';
-    const MODEL_MIGRATIONS: Record<string, string> = {
-        'gemini-1.5-flash': 'gemini-2.5-flash',
-        'gemini-1.5-pro': 'gemini-2.5-pro',
-        'gemini-2.0-flash': 'gemini-2.5-flash',
-        'gemini-2.0-flash-lite': 'gemini-2.5-flash-lite',
-        'gemini-flash-latest': 'gemini-2.5-flash',
-    };
-    const modelName = MODEL_MIGRATIONS[RAW_MODEL] || RAW_MODEL;
-    // Debug-level + no targetId (per-call intel PII must not sit in plaintext logs).
-    log.debug('using gemini model', { model: modelName, migratedFrom: modelName !== RAW_MODEL ? RAW_MODEL : undefined });
+    const modelName = pickGeminiModel(aiConfig.model);
 
     try {
         const ai = geminiClient(apiKey);
@@ -163,9 +210,20 @@ export async function generateDossierSummary(dossier: DossierData): Promise<stri
         // detail; dumping it to logs is the same leak class).
         log.error('gemini api error', { status: errStatus, message: errMsg });
 
-        // Check model not found FIRST — sunset models return NOT_FOUND and should not be confused with quota issues
+        // The free-tier reason first: it is exact, and the text that comes with it could match one
+        // of the looser text checks below.
+        if (errMsg.includes(FREE_TIER_REASON)) {
+            return `Error: ${FREE_TIER_UNVERIFIED}`;
+        }
+        // Then depleted Prepay credits, matched on the exact status before any text check.
+        if (isPrepayDepletedError(errStatus)) {
+            return `Error: ${PREPAY_DEPLETED}`;
+        }
+
+        // Then model not found — sunset models return NOT_FOUND and should not be confused with quota issues
         if (errStatus === 404 || errMsg.includes('NOT_FOUND') || errMsg.includes('not found') || errMsg.includes('is not available') || errMsg.includes('deprecated')) {
-            return `Error: The AI model '${modelName}' was not found or has been retired by Google. Please switch to 'Gemini 2.5 Flash' in Admin > AI Settings.`;
+            const alt = alternativeModel(modelName);
+            return `Error: The AI model '${modelName}' was not found or has been retired by Google. ${alt ? `Please switch to '${alt}'` : 'Please choose another model'} in Admin > AI Settings.`;
         }
 
         // Permission denied
@@ -174,8 +232,8 @@ export async function generateDossierSummary(dossier: DossierData): Promise<stri
         }
 
         // Invalid API key — only check for explicit API_KEY_INVALID, not generic 'invalid'
-        if (errMsg.includes('API_KEY_INVALID')) {
-            return "Error: The configured Gemini API key is invalid. Please verify it in the Organization Portal.";
+        if (isInvalidKeyError(errMsg)) {
+            return `Error: The configured Gemini API key is invalid. Update ${KEY_IN_ENV}.`;
         }
 
         // Quota / rate limit — only for genuine 429 or RESOURCE_EXHAUSTED
@@ -225,20 +283,12 @@ export async function generateAARSummary(op: AARSourceData): Promise<AARDraftRes
 
     const apiKey = await getOrgSecret('GEMINI_API_KEY');
     if (!apiKey) {
-        throw new Error('Missing Gemini API key. Configure one in Admin → AI Settings.');
+        throw new Error(`Missing Gemini API key. Set ${KEY_IN_ENV}.`);
     }
 
     const orgName = brandingConfig?.name || 'Organization';
 
-    const RAW_MODEL = aiConfig.model || 'gemini-2.5-flash';
-    const MODEL_MIGRATIONS: Record<string, string> = {
-        'gemini-1.5-flash': 'gemini-2.5-flash',
-        'gemini-1.5-pro': 'gemini-2.5-pro',
-        'gemini-2.0-flash': 'gemini-2.5-flash',
-        'gemini-2.0-flash-lite': 'gemini-2.5-flash-lite',
-        'gemini-flash-latest': 'gemini-2.5-flash',
-    };
-    const modelName = MODEL_MIGRATIONS[RAW_MODEL] || RAW_MODEL;
+    const modelName = pickGeminiModel(aiConfig.model);
 
     const groupedEntries: Record<string, string[]> = { observation: [], sustain: [], improve: [], action_item: [] };
     for (const e of op.entries || []) {
@@ -319,21 +369,31 @@ If a section has no entries, infer cautiously from the available information rat
             } catch { /* fall through */ }
         }
         const status = extractedStatus || (typeof errStatus === 'string' ? errStatus : '');
+        const alt = alternativeModel(modelName);
 
+        // The free-tier reason first: it is exact, and the text that comes with it could match one
+        // of the looser text checks below.
+        if (errMsg.includes(FREE_TIER_REASON)) {
+            throw new Error(FREE_TIER_UNVERIFIED, { cause: error });
+        }
+        // Then depleted Prepay credits, matched on the exact status before any text check.
+        if (isPrepayDepletedError(errStatus)) {
+            throw new Error(PREPAY_DEPLETED, { cause: error });
+        }
         if (errStatus === 503 || status === 'UNAVAILABLE' || errMsg.includes('UNAVAILABLE') || errMsg.includes('overloaded')) {
-            throw new Error(`Gemini is temporarily overloaded for the configured model (${modelName}). This is usually a brief spike on Google's end — try again in a few minutes, or switch to a less-busy model (e.g. Gemini 2.5 Flash) in Admin → Integrations → AI Settings.`, { cause: error });
+            throw new Error(`Gemini is temporarily overloaded for the configured model (${modelName}). This is usually a brief spike on Google's end — try again in a few minutes, or ${alt ? `switch to a less-busy model (e.g. ${alt})` : 'switch to another model'} in Admin → Integrations → AI Settings.`, { cause: error });
         }
         if (errStatus === 429 || status === 'RESOURCE_EXHAUSTED' || errMsg.includes('RESOURCE_EXHAUSTED') || errMsg.toLowerCase().includes('quota')) {
-            throw new Error(`AI quota exceeded for the configured Gemini API key. Wait for the quota to reset (usually within an hour on the free tier) or upgrade the key in Admin → Integrations → AI Settings.`, { cause: error });
+            throw new Error(`AI quota exceeded for the configured Gemini API key. Wait for the quota to reset (usually within an hour on the free tier) or enable billing on the key's Google project in Google AI Studio.`, { cause: error });
         }
         if (errStatus === 404 || status === 'NOT_FOUND' || errMsg.includes('NOT_FOUND') || errMsg.includes('not found') || errMsg.includes('deprecated')) {
-            throw new Error(`AI model "${modelName}" was not found or has been retired by Google. Switch to a current model (e.g. Gemini 2.5 Flash) in Admin → Integrations → AI Settings.`, { cause: error });
+            throw new Error(`AI model "${modelName}" was not found or has been retired by Google. ${alt ? `Switch to a current model (e.g. ${alt})` : 'Switch to another model'} in Admin → Integrations → AI Settings.`, { cause: error });
         }
         if (errStatus === 403 || status === 'PERMISSION_DENIED' || errMsg.includes('PERMISSION_DENIED')) {
-            throw new Error(`The configured Gemini API key does not have permission to use "${modelName}". Verify the key in Admin → Integrations → AI Settings has access to this model.`, { cause: error });
+            throw new Error(`The configured Gemini API key does not have permission to use "${modelName}". Check in Google AI Studio that the key's project has access to this model, or choose another model in Admin → Integrations → AI Settings.`, { cause: error });
         }
-        if (status === 'INVALID_ARGUMENT' || errMsg.includes('API_KEY_INVALID')) {
-            throw new Error(`The configured Gemini API key is invalid. Update it in Admin → Integrations → AI Settings.`, { cause: error });
+        if (isInvalidKeyError(errMsg)) {
+            throw new Error(`The configured Gemini API key is invalid. Update ${KEY_IN_ENV}.`, { cause: error });
         }
         if (errStatus === 500 || status === 'INTERNAL' || errMsg.includes('INTERNAL')) {
             throw new Error(`Gemini returned an internal error. This is on Google's end — try again in a few minutes.`, { cause: error });

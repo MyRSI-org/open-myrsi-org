@@ -16,14 +16,14 @@ describe('stripSecrets', () => {
         const out = stripSecrets({
             geminiKey: 'raw-gemini',
             discordConfig: { botToken: 'secret-bot', clientId: 'cid', newRequestChannelId: 'ch' },
-            aiConfig: { apiKey: 'secret-ai', model: 'gemini' },
+            aiConfig: { apiKey: 'secret-ai', model: 'gemini-4-hydrogen' },
             radioConfig: { apiKey: 'lk-key', apiSecret: 'lk-secret', url: 'wss://x', someFlag: true },
         });
         expect(out.geminiKey).toBeUndefined();
         expect(out.discordConfig.botToken).toBeUndefined();
         expect(out.discordConfig.clientId).toBe('cid');
         expect(out.aiConfig.apiKey).toBeUndefined();
-        expect(out.aiConfig.model).toBe('gemini');
+        expect(out.aiConfig.model).toBe('gemini-4-hydrogen');
         expect(out.radioConfig.apiKey).toBeUndefined();
         expect(out.radioConfig.apiSecret).toBeUndefined();
         expect(out.radioConfig.url).toBeUndefined();
@@ -32,12 +32,26 @@ describe('stripSecrets', () => {
 
     it('aiConfig is rebuilt from an allowlist — an unexpected (future secret-ish) field drops by default', () => {
         const out = stripSecrets({
-            aiConfig: { enabled: true, model: 'gemini', apiKey: 'secret-ai', orgSecretToken: 'should-not-leak', endpoint: 'https://x' },
+            aiConfig: { enabled: true, model: 'gemini-3.8-flash', apiKey: 'secret-ai', orgSecretToken: 'should-not-leak', endpoint: 'https://x' },
         });
-        expect(out.aiConfig).toEqual({ enabled: true, model: 'gemini' });
+        expect(out.aiConfig).toEqual({ enabled: true, model: 'gemini-3.8-flash' });
         expect(out.aiConfig.apiKey).toBeUndefined();
         expect(out.aiConfig.orgSecretToken).toBeUndefined();
         expect(out.aiConfig.endpoint).toBeUndefined();
+    });
+
+    // The page shows the model lib/ai.ts will actually call, and a stored value outside the
+    // listed models (lib/geminiModels.ts) never ships to members.
+    it.each([
+        ['a retired id as its replacement', 'gemini-2.5-pro', 'gemini-3.8-flash'],
+        ['a retired id as its replacement (2.5 Flash)', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'],
+        ['an unknown id as the default', 'gemini-pro', 'gemini-3.5-flash-lite'],
+        ['a crafted path as the default', '%2e%2e/batches/abc:cancel#', 'gemini-3.5-flash-lite'],
+        ['a non-string as the default', 42, 'gemini-3.5-flash-lite'],
+        ['an unset model as the default', undefined, 'gemini-3.5-flash-lite'],
+    ])('aiConfig.model ships %s', (_label, stored, shipped) => {
+        const out = stripSecrets({ aiConfig: { enabled: true, model: stored } });
+        expect(out.aiConfig).toEqual({ enabled: true, model: shipped });
     });
 
     // Pattern-based failsafe: getAllSettings overlays EVERY settings row by key,

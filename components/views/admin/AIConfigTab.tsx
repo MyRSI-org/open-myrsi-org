@@ -5,11 +5,12 @@ import { useConfig } from '../../../contexts/ConfigContext';
 import { AIConfig } from '../../../types';
 import { TabPageHeader, SectionPanel } from '../../shared/ui';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { GEMINI_MODELS, DEFAULT_GEMINI_MODEL } from '../../../lib/geminiModels';
 
 const AIConfigTab: React.FC = () => {
     const { aiConfig, updateAIConfig } = useConfig();
     const { addToast } = useNotification();
-    const [config, setConfig] = useState<AIConfig>({ enabled: false, model: 'gemini-2.5-flash' });
+    const [config, setConfig] = useState<AIConfig>({ enabled: false, model: DEFAULT_GEMINI_MODEL });
     const [isSaving, setIsSaving] = useState(false);
     const [isSaved, setIsSaved] = useState(false);
 
@@ -78,13 +79,15 @@ const AIConfigTab: React.FC = () => {
                             className="w-full bg-slate-700/50 border border-slate-600 rounded-md p-2.5 text-white focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-hidden font-mono text-sm"
                             disabled={!config.enabled}
                         >
-                            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Recommended - Fast)</option>
-                            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Highest Quota)</option>
-                            <option value="gemini-2.5-pro">Gemini 2.5 Pro (High Reasoning - Low Quota)</option>
+                            {/* Each option shows Google's model name and the exact model id sent to the API. The
+                                server accepts only these ids (lib/geminiModels.ts). */}
+                            {GEMINI_MODELS.map((m) => (
+                                <option key={m.id} value={m.id}>{m.name} ({m.id}): {m.note}</option>
+                            ))}
                         </select>
                         <div className="mt-4 p-3 bg-black/40 rounded-sm border border-slate-800 text-[10px] text-slate-500 leading-relaxed uppercase tracking-widest">
                             <i className="fa-solid fa-circle-info mr-2 text-slate-400"></i>
-                            Flash models provide up to 15 RPM on the free tier. Pro models are restricted to 2 RPM.
+                            Free-tier rate limits are set per Google project; see yours in Google AI Studio. Gemini 4 Neon needs a paid, billing-enabled key.
                             Switch to <span className="text-white">Flash-Lite</span> if you continue to encounter quota errors.
                         </div>
                     </div>
@@ -94,7 +97,11 @@ const AIConfigTab: React.FC = () => {
                             <i className="fa-solid fa-key text-purple-400 text-xs"></i>
                             <h3 className="font-medium text-white text-sm">API Key</h3>
                         </div>
-                        <p className="text-xs text-slate-400">Set the Gemini API key via the <code className="text-[10px] bg-slate-900 px-1 py-0.5 rounded-sm text-slate-300">GEMINI_API_KEY</code> variable in your server's <code className="text-[10px] bg-slate-900 px-1 py-0.5 rounded-sm text-slate-300">.env</code> file. It is encrypted at rest and never exposed to the browser.</p>
+                        <p className="text-xs text-slate-400">Set the Gemini API key via the <code className="text-[10px] bg-slate-900 px-1 py-0.5 rounded-sm text-slate-300">GEMINI_API_KEY</code> variable in your server's <code className="text-[10px] bg-slate-900 px-1 py-0.5 rounded-sm text-slate-300">.env</code> file and restart the server. That file holds the key in plain text, so protect it. The key is never sent to the browser.</p>
+                        <p className="mt-3 p-2 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-sm">
+                            <i className="fa-solid fa-triangle-exclamation mr-2"></i>
+                            On a free-tier key, Google may use the prompts it receives, including intel dossier and after-action content, to improve its products. Use a paid, billing-enabled key for sensitive material.
+                        </p>
                     </div>
 
                     <div className="flex justify-end pt-4">

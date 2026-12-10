@@ -707,7 +707,7 @@ describe('stripSecrets — remaining branches', () => {
         const out = stripSecrets({
             publicPageConfig: { enabled: true, motto: 'M', blurb: 'B', heroImageUrl: '/h.png', profileImageUrl: '/p.png', modules: { stats: true, links: true }, links: [{ url: 'https://x' }], featuredTestimonialIds: ['t1'] },
             platformSettings: { maintenance_mode: true, maintenance_message: 'm', support_discord_url: 'https://discord.gg/x', force_logout_timestamp: '2026-01-01T00:00:00.000Z' },
-            aiConfig: { enabled: 1, model: 'gemini-pro', apiKey: 'k' },
+            aiConfig: { enabled: 1, model: 'gemini-4-neon', apiKey: 'k' },
         });
         expect(out.publicPageConfig).toEqual({
             enabled: true, motto: 'M', blurb: 'B', heroImageUrl: '/h.png', profileImageUrl: '/p.png',
@@ -715,7 +715,7 @@ describe('stripSecrets — remaining branches', () => {
             links: [{ url: 'https://x' }], featuredTestimonialIds: ['t1'],
         });
         expect(out.platformSettings).toEqual({ maintenance_mode: true, maintenance_message: 'm', support_discord_url: 'https://discord.gg/x', force_logout_timestamp: '2026-01-01T00:00:00.000Z' });
-        expect(out.aiConfig).toEqual({ enabled: true, model: 'gemini-pro' });
+        expect(out.aiConfig).toEqual({ enabled: true, model: 'gemini-4-neon' });
     });
 
     it('rebuilds platformSettings: a non-string message becomes null, unknown keys drop', () => {
