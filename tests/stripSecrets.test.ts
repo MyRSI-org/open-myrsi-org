@@ -209,7 +209,7 @@ describe('stripSecrets', () => {
         const deleted = new Set(
             [...src.matchAll(/delete\s+cleaned\.([A-Za-z_][A-Za-z0-9_]*)\s*;/g)].map(m => m[1]),
         );
-        for (const key of ['geminiKey', 'allianceLocalPairingCode', 'admin_setup_code', 'active_eam',
+        for (const key of ['geminiKey', 'starCommsConfig', 'allianceLocalPairingCode', 'admin_setup_code', 'active_eam',
             'intelSharingConfig', 'role_permission_backfills', 'systemConfig',
             'system_broadcast', 'orgFeatures']) {
             expect(deleted.has(key), `delete cleaned.${key} is missing from stripSecrets`).toBe(true);

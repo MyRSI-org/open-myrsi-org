@@ -106,9 +106,9 @@ const DISPATCHER_MODULE_GRANTS = [
 
 describe('seeded role defaults — the string lists', () => {
     it('every optional module with a dispatched action namespace reaches the Member tier', () => {
-        // gov: is already seeded (gov:view / gov:participate) and academy: is the
-        // documented exception, asserted separately below.
-        const namespaces = optionalFeatureNamespaces().filter(ns => ns !== 'gov:' && ns !== 'academy:');
+        // gov: is already seeded (gov:view / gov:participate); academy: and starcomms: are the
+        // documented exceptions, each asserted separately below.
+        const namespaces = optionalFeatureNamespaces().filter(ns => ns !== 'gov:' && ns !== 'academy:' && ns !== 'starcomms:');
         expect(namespaces.sort()).toEqual(['blueprint:', 'finance:', 'marketplace:', 'qm:', 'warehouse:']);
         for (const ns of namespaces) {
             expect(MEMBER_DEFAULT_PERMS.some(p => p.startsWith(ns)), `Member holds nothing in ${ns}`).toBe(true);
@@ -116,10 +116,18 @@ describe('seeded role defaults — the string lists', () => {
     });
 
     it('…and the Dispatcher tier', () => {
-        const namespaces = optionalFeatureNamespaces().filter(ns => ns !== 'gov:' && ns !== 'academy:');
+        const namespaces = optionalFeatureNamespaces().filter(ns => ns !== 'gov:' && ns !== 'academy:' && ns !== 'starcomms:');
         for (const ns of namespaces) {
             expect(DISPATCHER_DEFAULT_PERMS.some(p => p.startsWith(ns)), `Dispatcher holds nothing in ${ns}`).toBe(true);
         }
+    });
+
+    it('starcomms: has no permissions of its own; it rides radio:manage, which Members do not hold', () => {
+        // Every starcomms: action maps to radio:manage (tests/starcommsSecurity.test.ts), so the
+        // Dispatcher tier can use it as seeded and the Member tier cannot see who is connected.
+        expect(SCHEMA_PERMS.filter(p => p.startsWith('starcomms:'))).toEqual([]);
+        expect(DISPATCHER_DEFAULT_PERMS).toContain('radio:manage');
+        expect(MEMBER_DEFAULT_PERMS).not.toContain('radio:manage');
     });
 
     it('grants exactly the agreed optional-module strings, per tier', () => {

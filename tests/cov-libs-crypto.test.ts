@@ -240,6 +240,7 @@ describe('encryptConfigSecrets / decryptConfigSecrets', () => {
     it('declares the sensitive fields per config key', () => {
         expect(SENSITIVE_FIELDS.discordConfig).toEqual(['clientSecret', 'botToken']);
         expect(SENSITIVE_FIELDS.radioConfig).toEqual(['apiKey', 'apiSecret']);
+        expect(SENSITIVE_FIELDS.starCommsConfig).toEqual(['apiKey']);
     });
 
     it('encrypts ONLY the listed string fields and leaves the rest byte-for-byte', () => {

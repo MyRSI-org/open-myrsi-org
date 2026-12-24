@@ -50,6 +50,7 @@ export * from './db/bans.js';
 export * from './db/secretsRotation.js';
 export * from './db/academy.js';
 export * from './db/blueprints.js';
+export * from './db/starcomms.js';
 
 // --- STATE AGGREGATION (single-org: no organization_id scoping) ---
 

@@ -5,6 +5,7 @@ import { useAuth } from '../../../../contexts/AuthContext';
 import { useOperations } from '../../../../contexts/OperationsContext';
 import OpRadioPanel, { OpRadioState } from '../OpRadioPanel';
 import OpCommsTab from './OpCommsTab';
+import StarCommsNetsPanel from '../../tools/StarCommsNetsPanel';
 
 interface OpLiveMyStatusTabProps {
     operation: HydratedOperation;
@@ -86,6 +87,12 @@ const OpLiveMyStatusTab: React.FC<OpLiveMyStatusTabProps> = ({ operation, canMan
                     <span className={`w-2.5 h-2.5 rounded-full ${opColors.dot} animate-pulse shadow-lg`} />
                 </div>
             )}
+
+            {/* Star Comms nets, for radio managers when the feature is on; nothing otherwise. Starts as one line:
+                on a phone the open board would push Push to Talk and the ops log out of this fixed-height column. */}
+            <div className="shrink-0 max-h-[35vh] overflow-y-auto custom-scrollbar px-3 py-2 border-b border-slate-800/60 empty:hidden">
+                <StarCommsNetsPanel startHidden />
+            </div>
 
             {/* Two-panel area */}
             <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">

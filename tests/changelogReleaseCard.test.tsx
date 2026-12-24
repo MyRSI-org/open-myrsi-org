@@ -17,7 +17,7 @@ describe('ChangeLogView — the current release card', () => {
         const [first] = cards();
         expect(first.querySelector('h2')?.textContent).toBe(`Version ${EXPECTED_SCHEMA_VERSION}`);
         expect(first.textContent).toContain('Current Release');
-        expect(first.textContent).toContain('Released 2 Nov 2026 · Archive ID:');
+        expect(first.textContent).toContain('Released 24 Dec 2026 · Archive ID:');
     });
 
     it('no other card claims to be the current release, and undated cards show no date', () => {
@@ -28,6 +28,6 @@ describe('ChangeLogView — the current release card', () => {
             expect(card.textContent).not.toContain('Released ');
         }
         // The previous release is still there, now in the history.
-        expect(rest[0].querySelector('h2')?.textContent).toBe('Version 15.7.0-open');
+        expect(rest[0].querySelector('h2')?.textContent).toBe('Version 15.7.1-open');
     });
 });

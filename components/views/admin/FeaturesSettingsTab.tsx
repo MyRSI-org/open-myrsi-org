@@ -5,6 +5,7 @@ import { useConfig } from '../../../contexts/ConfigContext';
 import { useGovernment } from '../../../contexts/GovernmentContext';
 import { TabPageHeader } from '../../shared/ui';
 import { useNotification } from '../../../contexts/NotificationContext';
+import StarCommsSettings from './StarCommsSettings';
 
 /**
  * Toggle row for a single feature flag with optional description + sub-flags.
@@ -41,6 +42,7 @@ const FeaturesSettingsTab: React.FC = () => {
     const marketplace = (features.marketplace || {}) as { enabled?: boolean };
     const academy = (features.academy || {}) as { enabled?: boolean };
     const blueprints = (features.blueprints || {}) as { enabled?: boolean };
+    const starcomms = (features.starcomms || {}) as { enabled?: boolean };
     // Leaderboard and External Tools default ON — absent/undefined means enabled.
     const leaderboard = (features.leaderboard || {}) as { enabled?: boolean };
     const externalTools = (features.externalTools || {}) as { enabled?: boolean };
@@ -413,6 +415,45 @@ const FeaturesSettingsTab: React.FC = () => {
                                         activeColor="bg-purple-500"
                                     />
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* STAR COMMS */}
+                    <div className="bg-slate-800/50 rounded-lg border border-slate-700 overflow-hidden">
+                        <div className="flex items-start gap-4 p-5">
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                                <i className="fa-solid fa-satellite-dish text-amber-300"></i>
+                            </div>
+                            <div className="flex-1">
+                                <div className="flex items-start justify-between gap-4">
+                                    <div>
+                                        <h3 className="font-semibold text-white">Star Comms</h3>
+                                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                                            Connect your org's own Star Comms shard. Radio managers see its nets and who is on them, and can open or close the operation, send ACARS alerts and add or remove members from nets. Voice stays in the Star Comms desktop app, and the built-in radio keeps working alongside it. Needs a paid Star Comms shard. Off by default.
+                                        </p>
+                                    </div>
+                                    <Toggle
+                                        enabled={!!starcomms.enabled}
+                                        disabled={savingKey === 'starcomms.enabled'}
+                                        onToggle={() => {
+                                            const next = !starcomms.enabled;
+                                            applyPatch(
+                                                'starcomms.enabled',
+                                                { starcomms: { enabled: next } },
+                                                next
+                                                    ? undefined
+                                                    : 'Disabling Star Comms hides its nets and closes its actions server-side. The shard itself is not affected. The saved key stays here, encrypted. To delete it, use Remove key before switching off.',
+                                            );
+                                        }}
+                                        activeColor="bg-amber-500"
+                                    />
+                                </div>
+                                {starcomms.enabled && (
+                                    <div className="mt-5 pt-5 border-t border-slate-700/60">
+                                        <StarCommsSettings />
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>

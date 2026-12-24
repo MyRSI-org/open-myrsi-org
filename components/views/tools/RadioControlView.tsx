@@ -14,6 +14,7 @@ import HeroActionButton from '../../shared/ui/HeroActionButton';
 import EmptyState from '../../shared/ui/EmptyState';
 import { useNotification } from '../../../contexts/NotificationContext';
 import { useModalRegistry } from '../../../contexts/ModalRegistryContext';
+import StarCommsNetsPanel from './StarCommsNetsPanel';
 
 // Moved outside to prevent re-definition on every re-render (which causes "flashing"/remounting)
 const RackMountChannel: React.FC<{
@@ -625,6 +626,8 @@ const RadioControlView: React.FC = () => {
             />
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+                <StarCommsNetsPanel />
+
                 {!radioConfig.configured && (
                     <div className="bg-amber-500/5 border border-amber-500/30 rounded-xl p-3 flex items-center gap-3">
                         <i className="fa-solid fa-triangle-exclamation text-amber-400"></i>

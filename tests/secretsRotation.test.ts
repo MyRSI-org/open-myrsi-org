@@ -181,6 +181,15 @@ describe('rotateSecretsEncryption', () => {
         expect(decryptSecret(radio.apiKey)).toBe('live-key');
     });
 
+    it('carries the Star Comms key across, with the address it belongs to', async () => {
+        h.settings = [{ key: 'starCommsConfig', value: { baseUrl: 'https://shard.example.org', apiKey: encryptUnder(KEY_A, 'scok_live_0123456789') } }];
+        expect((await rotateSecretsEncryption()).rotated).toBe(1);
+        delete process.env.SECRETS_ENCRYPTION_KEY_PREVIOUS;
+        const written = h.settingsWrites[0].value as Record<string, string>;
+        expect(written.baseUrl).toBe('https://shard.example.org');
+        expect(decryptSecret(written.apiKey)).toBe('scok_live_0123456789');
+    });
+
     // THE DESTRUCTION PIN. A value readable under neither key is counted and skipped. It must
     // never be blanked, nulled, or replaced — that would destroy a credential the operator
     // could still recover by supplying the right key.

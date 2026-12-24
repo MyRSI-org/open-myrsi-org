@@ -1207,6 +1207,66 @@ export interface RadioConfig {
     configured?: boolean;
 }
 
+// --- Star Comms (optional external voice network, lib/starcomms.ts) ---
+
+/** Why a Star Comms read or command did not go through. Codes only: the shard's own words never cross the wire. */
+export type StarCommsFailure =
+    | 'settings_unreadable' // the saved or .env settings are incomplete, invalid or will not decrypt
+    | 'address_refused'     // the shard address is private, or answered with a redirect
+    | 'unreachable'         // DNS, TLS, refused connection or timeout
+    | 'refused'             // 401/403: expired or revoked key, missing scope, lapsed shard subscription
+    | 'unreadable';         // any other status, or an answer that is not the documented shape
+
+export interface StarCommsNet {
+    /** The durable net id (`netUid`), never the slot number. */
+    uid: string;
+    name: string;
+    /** Null when the shard did not state a count. */
+    occupancy: number | null;
+}
+
+export interface StarCommsOperator {
+    name: string;
+    /** Nets this operator is on, already matched to `StarCommsNet.uid`. */
+    netUids: string[];
+    /** Also on a net the shard's own net list leaves out, so "no net" would be wrong. */
+    onUnlistedNet: boolean;
+    transmitting: boolean;
+    /** A recorder or bridge connection, not a person. */
+    service: boolean;
+    /** The matching member here, when there is one. The Discord id behind the match is never sent. */
+    userId?: number;
+}
+
+export type StarCommsStatus =
+    | { state: 'unconfigured' }
+    | { state: 'unavailable'; reason: StarCommsFailure }
+    | {
+        state: 'live';
+        asOf: string;
+        /** Null when the shard did not say. */
+        operationOpen: boolean | null;
+        acarsEnabled: boolean;
+        nets: StarCommsNet[];
+        /** Null when the roster could not be read (see rosterReason). The nets still stand. */
+        operators: StarCommsOperator[] | null;
+        rosterReason?: StarCommsFailure;
+        /** False when the member lookup failed, so no operator carries a userId. */
+        membersMatched: boolean;
+    };
+
+export type StarCommsAlertType = 'critical' | 'emergency' | 'non-emergency';
+
+/** What the admin console may know about the saved shard settings. Never the key, or any part of it. */
+export interface StarCommsConfigSummary {
+    source: 'env' | 'settings' | 'none';
+    baseUrl: string | null;
+    hasKey: boolean;
+    problem?: 'env_incomplete' | 'env_invalid' | 'read_failed' | 'malformed' | 'decrypt_failed';
+    /** Whether THIS caller may save or remove the settings (genuine Admin role, and not .env-managed). */
+    canEdit: boolean;
+}
+
 export interface AIConfig {
     enabled: boolean;
     model?: string;

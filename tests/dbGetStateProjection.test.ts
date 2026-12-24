@@ -101,14 +101,16 @@ const SETTINGS_ROWS = [
     { key: 'allianceSyncConfig', value: { intervalMs: 1 } },
     { key: 'systemConfig', value: { appUrl: 'https://x' } },
     { key: 'intelSharingConfig', value: { maxShareableClearance: 0 } },
+    // The Star Comms shard address + Owner key (lib/db/starcomms.ts). Server-only, even as ciphertext.
+    { key: 'starCommsConfig', value: { baseUrl: 'https://shard.example.org', apiKey: 'enc:aa:bb:cc' } },
     // An imported key this fork has never heard of — lib/db/importer.ts's open tail.
-    { key: 'starCommsConfig', value: { apiKey: 'sk-leak' } },
+    { key: 'someFutureConfig', value: { apiKey: 'sk-leak' } },
 ];
 
 const WITHHELD_FROM_CLIENT = [
     'wikiHomeConfig', 'hrConfig', 'system_broadcast', 'orgFeatures', 'schema_version',
     'setup_completed', 'allianceSelfProfile', 'allianceSyncConfig', 'systemConfig',
-    'intelSharingConfig', 'starCommsConfig',
+    'intelSharingConfig', 'starCommsConfig', 'someFutureConfig',
 ];
 
 const client = { id: 5, role: 'Client', permissions: [...CLIENT_DEFAULT_PERMS], isSystemAdmin: false };

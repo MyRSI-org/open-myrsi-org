@@ -13,7 +13,7 @@ const SECURITY_CRITICAL_FILES = [
   'lib/csrfOrigin.ts', 'lib/constantTime.ts', 'lib/joinPinLockout.ts', 'lib/joinPinPolicy.ts', 'lib/firstBoot.ts',
   'lib/tiptapValidate.ts', 'lib/htmlSanitize.ts', 'lib/textSanitize.ts',
   'lib/ssrf.ts', 'lib/linkUrl.ts', 'lib/clearance.ts', 'lib/geminiModels.ts',
-  'lib/crypto.ts', 'lib/secrets.ts', 'lib/supabaseKeyGuard.ts', 'lib/log.ts',
+  'lib/crypto.ts', 'lib/secrets.ts', 'lib/db/starcomms.ts', 'lib/supabaseKeyGuard.ts', 'lib/log.ts',
   'lib/abuseFilter.ts', 'lib/clientIp.ts', 'lib/userRateLimit.ts', 'lib/authRateLimit.ts',
   'lib/terminalErrorHandler.ts', 'lib/errors.ts',
 ];

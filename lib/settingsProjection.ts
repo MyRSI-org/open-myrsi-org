@@ -15,10 +15,11 @@ import { permissionSatisfied } from './permissionImplications.js';
  *
  * It also shipped keys this fork has never heard of. lib/db/importer.ts filters imported
  * settings rows against a denylist and then falls through to `default: return row`, so an
- * unknown key (hosted's `starCommsConfig`, say) is inserted verbatim and then rode this
- * blob. Its `apiKey` field would survive the regex backstop in stripSecrets because that
- * pattern is underscore-anchored (`_api_key`, `_secret`, …) and a camelCase `apiKey` /
- * `apiSecret` has no leading underscore.
+ * unknown key is inserted verbatim and then rode this blob. An `apiKey` field in one would
+ * survive the regex backstop in stripSecrets because that pattern is underscore-anchored
+ * (`_api_key`, `_secret`, …) and a camelCase `apiKey` / `apiSecret` has no leading underscore.
+ * `starCommsConfig` (the shard address + Owner key, lib/db/starcomms.ts) has exactly that shape
+ * and must NEVER be named below: its only reader is the keyless admin:get_starcomms_config RPC.
  *
  * SCOPE — this closes the KEY set, not the FIELD set. Five of the keys below are persisted
  * by spread or verbatim (lib/db/system.ts: heroCardConfig, brandingConfig and openGraphConfig

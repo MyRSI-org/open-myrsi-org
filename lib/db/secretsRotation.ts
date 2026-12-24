@@ -1,7 +1,7 @@
 // Zero-downtime rotation of SECRETS_ENCRYPTION_KEY.
 //
 // THE PROBLEM. Every admin-entered credential (Discord client secret and bot token, LiveKit
-// key and secret, the Gemini key, alliance pairing material) is stored AES-256-GCM encrypted
+// key and secret, the Star Comms Owner key, the Gemini key, alliance pairing material) is stored AES-256-GCM encrypted
 // under a key derived from SECRETS_ENCRYPTION_KEY. Until now there was no way to change that
 // key: the moment an operator changed it, every stored secret became undecryptable, with the
 // deployment guide's only advice being "do not change once set". That is not a rotation story,
@@ -39,7 +39,7 @@ const ENC_PREFIX = 'enc:';
 
 /** Settings rows that carry an OBJECT whose sensitive fields are listed in SENSITIVE_FIELDS.
  *  `aiConfig` is deliberately absent: nothing writes it encrypted (see lib/crypto.ts). */
-const OBJECT_SETTING_KEYS = ['discordConfig', 'radioConfig'] as const;
+const OBJECT_SETTING_KEYS = ['discordConfig', 'radioConfig', 'starCommsConfig'] as const;
 /** Settings rows whose `value` is the ciphertext STRING itself, not an object. */
 const SCALAR_SETTING_KEYS = ['geminiKey'] as const;
 /** Settings rows carrying a named ciphertext field inside an object. */

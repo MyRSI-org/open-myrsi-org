@@ -54,7 +54,7 @@ Activity beyond good-faith research — unauthorised access to a deployment you 
 **Out of scope** — issues that aren't a flaw in this codebase, e.g.:
 
 - Vulnerabilities in **your own** deployment config: a leaked Supabase service-role key, missing TLS, an unset `JWT_SECRET` / `SECRETS_ENCRYPTION_KEY`, an exposed admin setup code, or a misconfigured reverse proxy.
-- Third-party services (Supabase, Discord, LiveKit, Gemini, UEX) themselves — report those to the respective vendor.
+- Third-party services (Supabase, Discord, LiveKit, Star Comms, Gemini, UEX) themselves — report those to the respective vendor.
 - Denial-of-service via traffic volume, social engineering, and findings that require a compromised admin account or physical/host access.
 
 ### Documented design exception: tactical-board realtime deltas

@@ -42,11 +42,11 @@ One deployment runs one org. No SaaS, no per-seat fees, no data living on someon
 | 🚀 **Fleet & Logistics** | Fleet manager, warehouse, and quartermaster |
 | 🏛️ **Government & Finance** | Elections, legislation, orders, and an org treasury |
 | 📖 **Wiki & Public Page** | A TipTap rich-text org wiki + a configurable public-facing org page |
-| 🎙️ **In-app Voice** | LiveKit push-to-talk comms, no third-party app required |
+| 🎙️ **In-app Voice** | LiveKit push-to-talk comms, no third-party app required. Optionally connect your org's own [Star Comms](https://star-comms.org) shard |
 | 🎨 **Branding & Themes** | Your logo, a custom accent theme, and native image uploads anywhere a URL is accepted |
 | 🔐 **Granular Permissions** | Fine-grained roles, with the **server** as the real security boundary |
 
-Everything updates live across clients via Supabase Realtime. Modules like Academy, Marketplace, Government, Finance, Quartermaster, and Warehouse are **optional** — toggle them per deployment in the admin console.
+Everything updates live across clients via Supabase Realtime. Modules like Academy, Marketplace, Government, Finance, Quartermaster, Warehouse, and Star Comms are **optional** — toggle them per deployment in the admin console.
 
 ## 🏗️ Architecture
 

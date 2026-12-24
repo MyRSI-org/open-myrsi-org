@@ -280,6 +280,11 @@ export function stripSecrets(state: any): any {
     // Remove raw geminiKey if present (from getAllSettings)
     delete cleaned.geminiKey;
 
+    // The Star Comms shard address + Owner key (ciphertext at rest). lib/settingsProjection.ts already
+    // withholds the whole key; this is the second lock, because the SECRET_KEY backstop below does not
+    // match a camelCase `apiKey`. The admin console reads a keyless summary by RPC instead.
+    delete cleaned.starCommsConfig;
+
     // Alliances: the singleton local pairing code is half of a handshake secret —
     // it rides the settings blob (getAllSettings reduces every settings row), so it
     // must NEVER reach the browser. The SELF-PROFILE is no longer deleted here: the

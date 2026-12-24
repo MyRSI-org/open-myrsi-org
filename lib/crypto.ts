@@ -72,8 +72,9 @@ export type DecryptProbe =
 /**
  * Decrypt against every configured key. NEVER throws — including on a non-string input, which
  * the rotation pass can hand it because it walks raw jsonb values rather than pre-guarded
- * strings. Returns the plaintext, so it is reachable only from the rotation pass; anything that
- * only needs to know WHICH key a value is under must use probeSecretKeyState instead.
+ * strings. Returns the plaintext, so it is for the rotation pass and for lib/db/starcomms.ts (a
+ * polled read, where decryptSecret would log an error on every poll). Anything that only needs to
+ * know WHICH key a value is under must use probeSecretKeyState instead.
  */
 export function tryDecryptSecret(value: string): DecryptProbe {
     if (typeof value !== 'string' || !value) return { ok: true, plaintext: value, underCurrentKey: true };
@@ -166,7 +167,7 @@ export function decryptSecret(value: string): string {
  *
  *  CAUTION for anything that iterates this table generically (e.g. the rotation pass):
  *  `aiConfig` is DECLARED BUT DEAD. encryptConfigSecrets/decryptConfigSecrets are only ever
- *  called with 'discordConfig' and 'radioConfig'; updateAIConfig stores the Gemini key in its
+ *  called with 'discordConfig', 'radioConfig' and 'starCommsConfig'; updateAIConfig stores the Gemini key in its
  *  own row instead, and lib/secrets.ts reads aiConfig.apiKey WITHOUT decrypting. So nothing
  *  writes it encrypted, and anything that "helpfully" encrypts it would start handing a raw
  *  `enc:…` blob to the Gemini API. Never opportunistically encrypt a value found here —
@@ -174,6 +175,7 @@ export function decryptSecret(value: string): string {
 export const SENSITIVE_FIELDS: Record<string, string[]> = {
     discordConfig: ['clientSecret', 'botToken'],
     radioConfig: ['apiKey', 'apiSecret'],
+    starCommsConfig: ['apiKey'],
     aiConfig: ['apiKey'],
 };
 

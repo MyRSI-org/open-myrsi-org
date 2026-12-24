@@ -61,6 +61,7 @@ const HelpView: React.FC = () => {
     const financesEnabled = orgMeta?.features?.finances?.enabled === true;
     const quartermasterEnabled = orgMeta?.features?.quartermaster?.enabled === true;
     const warehouseEnabled = orgMeta?.features?.warehouse?.enabled === true;
+    const starCommsEnabled = orgMeta?.features?.starcomms?.enabled === true;
 
     return (
         <div className="h-full flex flex-col overflow-hidden animate-fade-in">
@@ -307,6 +308,13 @@ const HelpView: React.FC = () => {
                             Background tabs may degrade audio quality. For mission-critical comms, keep the tab in the foreground or use the installed PWA.
                         </p>
                     </Section>
+                    {starCommsEnabled && (
+                        <Section title="Star Comms Nets">
+                            <p>
+                                Your org also uses Star Comms, a separate voice network with its own desktop app. Radio managers see its nets in <strong>Radio Control</strong> and on the <strong>My Status</strong> tab of a live operation, where they can open or close the operation, send an ACARS alert, and add or remove members from nets: click a member&apos;s name to manage them. People are matched by Discord account, so anyone who isn&apos;t a member here is listed but can&apos;t be managed.
+                            </p>
+                        </Section>
+                    )}
                 </HelpCard>
 
                 <HelpCard title="Intelligence & Security" icon="fa-solid fa-eye" iconBgClass="bg-amber-500/10" iconColorClass="text-amber-400">

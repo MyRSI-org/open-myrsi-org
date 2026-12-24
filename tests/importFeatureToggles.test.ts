@@ -63,7 +63,7 @@ beforeEach(() => { h.inserts = []; h.updates = []; h.deletes = []; h.settingsRow
 
 const ALL_SEVEN = {
     marketplace: false, warehouse: true, academy: true,
-    starcomms: false, finances: true, quartermaster: true, blueprints: true,
+    starcomms: true, finances: true, quartermaster: true, blueprints: true,
 };
 
 function exportWith(features: unknown, extraRows: string[] = []): string {
@@ -84,7 +84,7 @@ function writtenFeatures(): Record<string, unknown> | null {
 }
 
 describe('module toggles carried on the export header', () => {
-    it('writes the fork\'s six keys in the NESTED { enabled } shape the predicate reads', async () => {
+    it('writes the fork\'s seven keys in the NESTED { enabled } shape the predicate reads', async () => {
         const result = await importOrgData(exportWith(ALL_SEVEN));
         expect(writtenFeatures()).toEqual({
             marketplace: { enabled: false },
@@ -93,16 +93,18 @@ describe('module toggles carried on the export header', () => {
             finances: { enabled: true },
             quartermaster: { enabled: true },
             blueprints: { enabled: true },
+            starcomms: { enabled: true },
         });
-        expect(result.modulesEnabled.sort()).toEqual(['Academy', 'Blueprint Manager', 'Finances', 'Quartermaster', 'Warehouse']);
+        expect(result.modulesEnabled.sort()).toEqual(['Academy', 'Blueprint Manager', 'Finances', 'Quartermaster', 'Star Comms', 'Warehouse']);
     });
 
-    it('ignores hosted-only module keys that do not exist in this fork', async () => {
-        await importOrgData(exportWith(ALL_SEVEN));
+    it('ignores module keys that do not exist in this fork', async () => {
+        await importOrgData(exportWith({ ...ALL_SEVEN, someHostedModule: true }));
         const written = writtenFeatures()!;
-        expect(written).not.toHaveProperty('starcomms');
-        // blueprints IS known here now — the toggle rides, the registry rows do not.
+        expect(written).not.toHaveProperty('someHostedModule');
+        // blueprints and starcomms are known here: the toggle rides, their data does not.
         expect(written).toHaveProperty('blueprints');
+        expect(written).toHaveProperty('starcomms');
         // government is toggled by its own settings row (governmentsConfig), which the
         // export already carries — it must never appear in this blob.
         expect(written).not.toHaveProperty('government');
@@ -149,7 +151,7 @@ describe('module toggles carried on the export header', () => {
     });
 
     it('writes nothing when the header field carries no key this fork knows', async () => {
-        const result = await importOrgData(exportWith({ starcomms: true }));
+        const result = await importOrgData(exportWith({ someHostedModule: true }));
         expect(writtenFeatures()).toBeNull();
         expect(result.modulesEnabled).toEqual([]);
     });
@@ -169,6 +171,19 @@ describe('module toggles carried on the export header', () => {
         expect(result.rowsInserted).toBe(1);                       // the import still succeeds
         expect(result.modulesEnabled).toEqual([]);
         expect(result.warnings.some((w) => w.includes('Optional Features'))).toBe(true);
+    });
+
+    it('carries the Star Comms toggle but never its shard key', async () => {
+        const result = await importOrgData([
+            JSON.stringify({ kind: 'header', version: 1, sourceOrg: { name: 'Acme', features: { starcomms: true } }, tableOrder: ['settings'], manifest: { settings: 2 } }),
+            JSON.stringify({ kind: 'row', t: 'settings', r: { key: 'starCommsConfig', value: { baseUrl: 'https://shard.example.org', apiKey: 'scok_from_another_install' } } }),
+            JSON.stringify({ kind: 'row', t: 'settings', r: { key: 'brandingConfig', value: { name: 'Acme' } } }),
+        ].join('\n'));
+        expect(result.skipBreakdown.deploymentSettings).toBe(1);
+        expect(writtenFeatures()).toEqual({ starcomms: { enabled: true } });
+        expect(JSON.stringify([h.inserts, h.updates])).not.toContain('scok_');
+        // This install's own saved key is not cleared to make room for it either.
+        expect(h.deletes.filter((d) => d.table === 'settings').flatMap((d) => d.arg)).toEqual(['brandingConfig']);
     });
 
     it('still refuses an imported orgFeatures settings ROW — the denylist is unchanged', async () => {

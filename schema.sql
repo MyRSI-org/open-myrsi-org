@@ -5151,7 +5151,7 @@ ON CONFLICT (name) DO NOTHING;
 -- JSON string. BUMP this whenever you change the schema (see AMENDMENT RULES at top);
 -- keep it aligned with the app version where practical.
 INSERT INTO public.settings (key, value)
-VALUES ('schema_version', '"15.7.1-open"'::jsonb)
+VALUES ('schema_version', '"15.8.0-open"'::jsonb)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
 
 -- =============================================================================

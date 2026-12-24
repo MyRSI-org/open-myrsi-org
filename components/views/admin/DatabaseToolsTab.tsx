@@ -120,7 +120,7 @@ const DatabaseToolsTab: React.FC = () => {
     const runRotateSecrets = async () => {
         const confirmed = await confirm({
             title: 'Re-encrypt Stored Secrets',
-            message: 'This re-encrypts every stored credential (Discord, LiveKit, Gemini, alliance keys) under your current SECRETS_ENCRYPTION_KEY, so the previous key can be removed. Anything that cannot be read under either key is left untouched and reported. Safe to run more than once. Continue?',
+            message: 'This re-encrypts every stored credential (Discord, LiveKit, Star Comms, Gemini, alliance keys) under your current SECRETS_ENCRYPTION_KEY, so the previous key can be removed. Anything that cannot be read under either key is left untouched and reported. Safe to run more than once. Continue?',
             confirmText: 'Re-encrypt',
             variant: 'danger',
         });

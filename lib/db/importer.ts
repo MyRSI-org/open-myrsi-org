@@ -992,8 +992,8 @@ const SEEDED_PRECLEAR: { table: string; col: string; val: unknown }[] = [
 // settings pre-clear and the insert, leaving the operator's local values intact.
 const SETTINGS_IMPORT_DENYLIST = new Set<string>([
     // Secret-bearing config (the encrypted-at-rest set in lib/secrets.ts) — Discord
-    // OAuth app, LiveKit, Gemini. geminiKey is a SEPARATE row from aiConfig.
-    'discordConfig', 'radioConfig', 'aiConfig', 'geminiKey',
+    // OAuth app, LiveKit, Gemini, the Star Comms shard key. geminiKey is a SEPARATE row from aiConfig.
+    'discordConfig', 'radioConfig', 'aiConfig', 'geminiKey', 'starCommsConfig',
     // Deployment bootstrap / runtime state — never portable. Importing these would
     // shadow or falsely satisfy THIS install's first-boot + schema state (e.g. an
     // imported admin_setup_code lets an export holder claim Admin; an imported
@@ -1246,10 +1246,10 @@ export const __sanitizeImportedSettingRowForTest = sanitizeImportedSettingRow;
 // WHY THIS IS NOT A HOLE IN SETTINGS_IMPORT_DENYLIST. That denylist blocks an
 // imported `orgFeatures` settings ROW, and it still does — a doctored export cannot
 // write an arbitrary blob into this key. THIS channel is deliberately narrower in
-// every dimension: a fixed allowlist of the five keys this fork actually gates on,
+// every dimension: a fixed allowlist of the keys this fork actually gates on,
 // each value coerced through `=== true` (so no object, string or truthy value can
 // smuggle anything through), rebuilt into the fork's own `{ enabled }` shape rather
-// than passed through. Unknown hosted keys (starcomms) are ignored, and
+// than passed through. Keys this fork does not know are ignored, and
 // the two DEFAULT-ON keys (leaderboard, externalTools) are never named here — the
 // header does not carry them, and writing `false` for an absent key would switch OFF
 // modules the source org never disabled.
@@ -1271,6 +1271,9 @@ const IMPORTABLE_FEATURE_MODULES: Readonly<Record<string, string>> = {
     // state rather than org configuration. An import therefore lands the module in
     // whichever position the source org had it, with an empty registry.
     blueprints: 'Blueprint Manager',
+    // The TOGGLE only. The shard address and key are in SETTINGS_IMPORT_DENYLIST, so an import
+    // that switches this on still shows "not set up" until an Admin enters a key here.
+    starcomms: 'Star Comms',
 };
 
 /**

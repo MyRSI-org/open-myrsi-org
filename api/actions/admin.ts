@@ -48,7 +48,7 @@ type OrgScopedPayload = Record<never, never>;
 // `role`, which toUser infers from the role row's free-text NAME, so a
 // permissionless custom role called "Commander" (or literally "admin") cleared
 // every gate below. Absent ⇒ not Admin, which is the deny direction here.
-type AdminActor = { id?: number; roleId?: number; isSystemAdmin?: boolean; permissions?: string[] | null } | undefined;
+type AdminActor = { id?: number; rsiHandle?: string; roleId?: number; isSystemAdmin?: boolean; permissions?: string[] | null } | undefined;
 
 const NOT_ADMIN = 'Only an Admin may perform this action.';
 
@@ -97,6 +97,14 @@ async function assertAdminRoleFresh(user: AdminActor): Promise<void> {
     if (user?.isSystemAdmin === true) return;
     if (await db.resolveIsSystemAdminFresh(user?.roleId)) return;
     throw new Error(NOT_ADMIN);
+}
+
+/** Records who saved or removed the Star Comms settings. The key is never passed in. Best-effort. */
+function auditStarCommsConfig(event: string, action: string, user: AdminActor, details: { baseUrl?: string }): void {
+    try {
+        // The label outlives the user row, which an org import can delete.
+        void db.recordSecurityEvent({ event, action, actorUserId: user?.id ?? null, actorLabel: user?.rsiHandle ?? null, outcome: 'allowed', details });
+    } catch { /* audit is best-effort; it must never fail the operation */ }
 }
 
 // Domain-scoped destructive resets (treasury / quartermaster wipes) sit on TWO
@@ -148,6 +156,7 @@ type AIConfigPayload = OrgScopedPayload & Partial<AIConfig>;
 // credential-bearing write is not reachable via the operational radio:manage
 // perm (held by the non-Admin Dispatcher for channel CRUD / reboot).
 type RadioConfigPayload = OrgScopedPayload & Partial<RadioConfig> & { user?: AdminActor };
+interface StarCommsConfigPayload extends OrgScopedPayload { user?: AdminActor; baseUrl?: unknown; apiKey?: unknown }
 type WikiHomeConfigPayload = OrgScopedPayload & Partial<WikiHomeConfig>;
 
 interface ListTestimonialCandidatesPayload extends OrgScopedPayload {
@@ -541,6 +550,20 @@ export const adminActions = {
     'admin:update_opengraph_config': async (payload: OpenGraphConfigPayload) => { await db.updateOpenGraphConfig(stripActorFields(payload)); },
     'admin:update_ai_config': async (payload: AIConfigPayload) => { await db.updateAIConfig(stripActorFields(payload)); },
     'admin:update_radio_config': async (payload: RadioConfigPayload) => { assertAdminRole(payload.user); await db.updateRadioConfig(stripActorFields(payload)); },
+    // Star Comms shard settings. The key is write-only: the read says whether one is saved, no more.
+    'admin:get_starcomms_config': ({ user }: StarCommsConfigPayload) => db.getStarCommsConfigSummary(user?.isSystemAdmin === true),
+    'admin:update_starcomms_config': async ({ user, baseUrl, apiKey }: StarCommsConfigPayload) => {
+        assertAdminRole(user);
+        const saved = await db.updateStarCommsConfig({ baseUrl, apiKey });
+        auditStarCommsConfig('starcomms.config.saved', 'admin:update_starcomms_config', user, { baseUrl: saved.baseUrl });
+        return db.getStarCommsConfigSummary(true);
+    },
+    'admin:clear_starcomms_config': async ({ user }: StarCommsConfigPayload) => {
+        assertAdminRole(user);
+        await db.clearStarCommsConfig();
+        auditStarCommsConfig('starcomms.config.removed', 'admin:clear_starcomms_config', user, {});
+        return db.getStarCommsConfigSummary(true);
+    },
     'admin:update_wiki_home_config': async (payload: WikiHomeConfigPayload) => { await db.updateWikiHomeConfig(stripActorFields(payload)); },
 
     // --- ANNOUNCEMENTS ---

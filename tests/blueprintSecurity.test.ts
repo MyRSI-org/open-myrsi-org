@@ -599,7 +599,7 @@ describe('dispatcher wiring', () => {
     });
 
     it('the namespace is protected and feature-gated, with nothing exempt', () => {
-        expect(SERVICES_SRC).toContain("'blueprint:'];");
+        expect(between(SERVICES_SRC, 'PROTECTED_PREFIXES', '];')).toContain("'blueprint:'");
         expect(SERVICES_SRC).toContain("'blueprint:':   { feature: 'blueprints',    source: 'features',   label: 'Blueprint Manager' },");
         const entry = between(SERVICES_SRC, "'blueprint:':   { feature:", '\n');
         expect(entry, 'a features-sourced module carries no exempt actions').not.toContain('exempt');

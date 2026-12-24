@@ -36,6 +36,7 @@ import { notificationActions } from './actions/notifications.js';
 import { academyActions } from './actions/academy.js';
 import { blueprintActions } from './actions/blueprints.js';
 import { banActions } from './actions/bans.js';
+import { starCommsActions } from './actions/starcomms.js';
 import { credentialFromRequest, SESSION_COOKIE_IS_SECURE, buildSessionCookie, clearSessionCookie , appendSetCookie } from '../lib/sessionCookie.js';
 import { checkUserRateLimit } from '../lib/userRateLimit.js';
 import { TOKEN_LIFETIME_MS } from '../lib/auth.js';
@@ -62,7 +63,7 @@ const BAN_EXEMPT_ACTIONS: readonly string[] = ['user:logout', 'ban:my_notice', '
 // actions are gated explicitly (each maps to the user:manage:self pseudo-permission,
 // i.e. any authenticated caller) rather than being implicitly open — that closes the
 // fail-open trap where a map entry on a user:* action would silently do nothing.
-export const PROTECTED_PREFIXES: readonly string[] = ['admin:', 'hr:', 'intel:', 'warrant:', 'unit:', 'operation:', 'request:', 'broadcast:', 'api:', 'wiki:', 'fleet:', 'gov:', 'radio:', 'warehouse:', 'finance:', 'qm:', 'system:', 'discord:', 'org:', 'catalog:', 'alliance:', 'mirror:', 'marketplace:', 'user:', 'notifications:', 'academy:', 'ban:', 'blueprint:'];
+export const PROTECTED_PREFIXES: readonly string[] = ['admin:', 'hr:', 'intel:', 'warrant:', 'unit:', 'operation:', 'request:', 'broadcast:', 'api:', 'wiki:', 'fleet:', 'gov:', 'radio:', 'warehouse:', 'finance:', 'qm:', 'system:', 'discord:', 'org:', 'catalog:', 'alliance:', 'mirror:', 'marketplace:', 'user:', 'notifications:', 'academy:', 'ban:', 'blueprint:', 'starcomms:'];
 
 // Optional-feature namespaces: action prefixes whose WHOLE namespace fails closed
 // server-side when the module is toggled OFF (Admin → Optional Features) — not just
@@ -89,6 +90,7 @@ export const OPTIONAL_FEATURE_NAMESPACES: Readonly<Record<string, {
     'blueprint:':   { feature: 'blueprints',    source: 'features',   label: 'Blueprint Manager' },
     'finance:':     { feature: 'finances',      source: 'features',   label: 'Finances' },
     'qm:':          { feature: 'quartermaster', source: 'features',   label: 'Quartermaster' },
+    'starcomms:':   { feature: 'starcomms',     source: 'features',   label: 'Star Comms' },
     'gov:':         { feature: 'government',     source: 'government', label: 'Government', exempt: ['gov:update_feature_config'] },
 };
 
@@ -229,6 +231,12 @@ export const fullPermissionMap: Record<string, string> = {
     // org's voice URL + API key/secret. Mirrors the per-credential siloing of
     // Discord (admin:config:discord) and Gemini (admin:config:ai).
     'admin:update_radio_config': 'radio:manage',
+    // Star Comms shard address + Owner key, beside the toggle that switches the feature on. The read
+    // returns no part of the key. Saving and removing ALSO require the genuine Admin role
+    // (assertAdminRole): a holder of the toggle permission alone cannot repoint the org's voice network.
+    'admin:get_starcomms_config': 'admin:config:features',
+    'admin:update_starcomms_config': 'admin:config:features',
+    'admin:clear_starcomms_config': 'admin:config:features',
     'admin:update_hero_config': 'admin:config:branding',
     'admin:update_opengraph_config': 'admin:config:metadata',
     'admin:update_ai_config': 'admin:config:ai',
@@ -240,6 +248,12 @@ export const fullPermissionMap: Record<string, string> = {
     'radio:auth': 'user:manage:self',
     'radio:op_auth': 'user:manage:self',
     'radio:status': 'user:manage:self',
+    // Star Comms (external voice network). One bar for reading and driving it: the board names every
+    // connected operator, and the same people already run the LiveKit nets.
+    'starcomms:status':    'radio:manage',
+    'starcomms:operation': 'radio:manage',
+    'starcomms:acars':     'radio:manage',
+    'starcomms:assign':    'radio:manage',
     'system:search_locations': 'user:manage:self',
     // 'system:get_clearances' / 'system:get_markers' entries REMOVED together with their
     // handlers in api/actions/system.ts (Phase 3 item 5, owner decision D3). Both were
@@ -956,6 +970,7 @@ export const actions: Record<string, ActionHandler> = {
     ...academyActions,
     ...blueprintActions,
     ...banActions,
+    ...starCommsActions,
 };
 
 // Validate permission-map coverage against the actions registry.

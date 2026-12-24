@@ -122,11 +122,11 @@ describe('projectSettingsForViewer — the allow-list', () => {
 
     it('3. the open tail — an unknown/imported key drops by default', () => {
         // lib/db/importer.ts filters imported settings rows against a denylist and then
-        // falls through to `default: return row`, so a key this fork has never heard of
-        // (hosted's starCommsConfig, say) is inserted verbatim. Its `apiKey` would survive
-        // stripSecrets' regex backstop, which is underscore-anchored (_api_key|_secret|…)
-        // and therefore blind to camelCase `apiKey`/`apiSecret`. THIS is the test that
-        // would have caught that: the allow-list drops the whole key, named or not.
+        // falls through to `default: return row`, so a key this fork has never heard of is
+        // inserted verbatim. An `apiKey` inside one would survive stripSecrets' regex backstop,
+        // which is underscore-anchored (_api_key|_secret|…) and therefore blind to camelCase
+        // `apiKey`/`apiSecret`. The allow-list drops the whole key, named or not. starCommsConfig
+        // is a key of ours that holds a credential, and must be dropped by exactly the same rule.
         const src = {
             ...fullBlob(),
             starCommsConfig: { apiKey: 'sk-leak', apiSecret: 'shh', baseUrl: 'https://x' },

@@ -10,7 +10,7 @@ This build serves the org dashboard from a single domain. There is **no** billin
 2. **A host** — any Node 24.22.3+ runtime (a VPS, a container, or a PaaS — your choice).
 3. **A domain** — e.g. `yourdomain.com`, pointed at the host. A single record.
 4. **A Discord application** — for login (and optionally a bot for role sync / event posting).
-5. *(Optional)* Google Gemini key, LiveKit credentials, UEX API key.
+5. *(Optional)* Google Gemini key, LiveKit credentials, UEX API key, a Star Comms shard.
 
 ---
 
@@ -53,10 +53,27 @@ Copy `.env.example` to `.env` and fill it in (or set them in your host's environ
 | `DISCORD_BOT_TOKEN` / `DISCORD_GUILD_ID` | Optional — bot features |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web push |
 | `GEMINI_API_KEY`, `LIVEKIT_*`, `UEX_API_KEY` | Optional |
+| `STARCOMMS_BASE_URL` / `STARCOMMS_API_KEY` | Optional. Leave both blank to manage Star Comms in the admin console — see [Connecting Star Comms](#connecting-star-comms) |
 
 The server fails fast on boot if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SECRETS_ENCRYPTION_KEY` or `JWT_SECRET` is missing in production — and also if `SECRETS_ENCRYPTION_KEY` is shorter than 32 characters, if `JWT_SECRET` is shorter than 16 characters or reuses a key that is sent to visitors (the anon or VAPID public key), or if `SUPABASE_ANON_KEY` is actually a secret key. A `JWT_SECRET` of 16–31 characters, or one that reuses the service-role, Supabase JWT or encryption key, does not stop the server: it logs an error at boot and shows a warning in Database Tools until you rotate it. Outside production the same problems are logged instead, so a dev server still starts.
 
 Image uploads work out of the box. If you want to change the defaults, five optional variables let you: `MEDIA_MAX_UPLOAD_BYTES` (largest single image, default 5 MB), `MEDIA_MAX_STORAGE_BYTES` (total space uploads may use, default 250 MB), `MEDIA_GC_DRY_RUN=true` (makes the nightly cleanup only *report* unused images instead of deleting them — handy while you build confidence), and two that control how long a link to a private image stays valid: `MEDIA_SIGN_TTL_SECONDS` (default 900, i.e. 15 minutes — used when a page is shown to a reader) and `MEDIA_SIGN_TTL_EDITOR_SECONDS` (default 3600, i.e. an hour — used for the preview of an image you have just uploaded but not yet saved, so a long editing session doesn't lose it). Both are clamped to between 1 minute and 24 hours. Lowering the first is safe; images simply get re-fetched more often.
+
+### Connecting Star Comms
+
+[Star Comms](https://star-comms.org) is a separate, paid voice network for Star Citizen orgs. If your org runs its own shard, radio managers can see its nets and who is on them from **Radio Control** and the **My Status** tab of a live operation, open or close the operation, send ACARS alerts, and add or remove members from nets. Voice itself stays in the Star Comms desktop app. It is **off by default** and works alongside the built-in LiveKit radio.
+
+1. In Star Comms, create an **Owner API key** (it starts with `scok_` and is shown once). Give it only what you need: `read:status` and `read:roster` to watch, plus `write:operation`, `write:acars` and `write:assignments` to control the shard from here.
+2. In **Admin → Optional Features**, switch on **Star Comms**, enter the shard's address and the key, click **Save**, then use **Test connection**. Only an Admin can save or remove the key; it is stored encrypted and never shown again.
+3. Anyone with the `radio:manage` permission (Dispatcher has it by default) now sees the nets.
+
+Worth knowing:
+
+- **The shard needs a public `https://` address.** Plain `http://` and private or LAN addresses are refused, because the key travels with every request. Put a self-hosted shard behind a reverse proxy with TLS.
+- **The address and key are saved together.** Changing either one means entering the key again, so a saved key can never be sent to a different server.
+- **Keys expire**, and they stop working if the shard subscription lapses. The panel says the shard refused the key when that happens.
+- Members are matched by Discord account. Someone on the shard who is not a member here is listed by name but cannot be managed from here.
+- An org import carries the on/off switch, never the address or key.
 
 ---
 
@@ -157,7 +174,7 @@ Two related things do **not** need changing when you move: Discord OAuth uses th
 
 ### Rotating the encryption key
 
-`SECRETS_ENCRYPTION_KEY` encrypts your stored credentials — the Discord client secret and bot token, the LiveKit key and secret, the Gemini key, and alliance pairing material. If it is ever exposed, you can change it without downtime and without re-entering anything:
+`SECRETS_ENCRYPTION_KEY` encrypts your stored credentials — the Discord client secret and bot token, the LiveKit key and secret, the Star Comms Owner key, the Gemini key, and alliance pairing material. If it is ever exposed, you can change it without downtime and without re-entering anything:
 
 1. **Keep the old key.** Set `SECRETS_ENCRYPTION_KEY_PREVIOUS` to your *current* value, and set `SECRETS_ENCRYPTION_KEY` to the new one. Generate a new key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 2. **Restart.** Everything keeps working immediately: new secrets are written under the new key, and existing ones are still read using the old one.
@@ -179,7 +196,7 @@ There is **no migrations folder** — `schema.sql` is the single, **re-runnable*
 2. **Re-run `schema.sql`** — open **Supabase → SQL Editor**, paste the new `schema.sql`, and run it. It is fully idempotent: every statement is guarded (`CREATE … IF NOT EXISTS`, duplicate-safe `DO` blocks, `CREATE OR REPLACE`, `ON CONFLICT`), so it **adds what's new and leaves your existing data untouched**. Do **not** run `reset_db.sql` (that wipes everything).
 3. **Repair Database** — open **Admin → Database Tools → Repair Database**. This converges the things a schema re-run can't: it re-grants the Admin role every permission, tops up role grants, and refreshes seeded reference data. (This is also the fix if Catalogs or a new feature show "access denied" after an update.)
 
-> **This release narrows database privileges — re-running `schema.sql` is required, not optional.**
+> **Updating from a version before 15.7.0-open: it narrowed database privileges, so re-running `schema.sql` is required, not optional.**
 > The schema used to grant `authenticated` (the role the browser holds for live
 > updates) SELECT on *every* table. It now revokes that and re-grants only the
 > twelve reference tables the live-update channels actually read. Deleting a
@@ -190,8 +207,8 @@ There is **no migrations folder** — `schema.sql` is the single, **re-runnable*
 > PRIVILEGES` only affects defaults recorded for the role that runs it. If live
 > updates stop arriving afterwards, the run did not complete; re-run it.
 
-> **This release also closes reference-table live updates to the org's external
-> customers — so run Repair Database as well, not just when something looks wrong.**
+> **15.7.0-open also closed reference-table live updates to the org's external
+> customers — so, updating from before it, run Repair Database as well, not just when something looks wrong.**
 > The realtime `authenticated_select` policy now requires the caller to be org
 > PERSONNEL as well as a live member, so a Client account no longer reads the role
 > table, the unit tree or the classification taxonomy — including the marker flag
