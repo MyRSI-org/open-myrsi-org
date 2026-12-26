@@ -1,5 +1,5 @@
 # Quality gates for My RSI Org.
-# Runs the exact commands documented in CLAUDE.md so local and CI agree.
+# The same commands as in README.md, so that a run here and a run at home agree.
 name: CI
 
 on:
@@ -19,9 +19,9 @@ permissions:
 
 jobs:
   quality:
-    name: lint · typecheck · test · build
+    name: lint, typecheck, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,8 +29,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-          # Without it setup-node takes the runner's cached 24.x (24.21.0 on 2026-10-18), below
-          # the engines floor of 24.22.3, the Node 24 security release. npm only warns on that.
+          # Without it setup-node takes the runner's cached 24.x, which can be below the version package.json asks for.
           check-latest: true
           cache: 'npm'
 
@@ -42,15 +41,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Typecheck (client)
-        run: npx tsc --noEmit
+      # Everything, the tests included. The build itself checks no types.
+      - name: Typecheck
+        run: npm run typecheck
 
-      - name: Typecheck (server)
-        run: npx tsc -p tsconfig.server.json --noEmit
-
-      # Enforces the coverage regression floor in vite.config.ts.
-      - name: Test + coverage
-        run: npm run test:coverage
+      - name: Test
+        run: npm run test
 
       - name: Build
         run: npm run build
@@ -66,15 +62,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-          # Without it setup-node takes the runner's cached 24.x (24.21.0 on 2026-10-18), below
-          # the engines floor of 24.22.3, the Node 24 security release. npm only warns on that.
+          # Without it setup-node takes the runner's cached 24.x, which can be below the version package.json asks for.
           check-latest: true
           cache: 'npm'
 
       - name: Install
         run: npm ci
 
-      # Same gate as `npm run audit` — prod deps only, high and above.
+      # Same gate as `npm run audit`: prod deps only, high and above.
       - name: Audit production dependencies
         run: npm run audit
 

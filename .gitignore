@@ -12,7 +12,7 @@ dist-server
 CLAUDE.md
 
 # --- Historical migrations -------------------------------------------------
-# A fresh self-hosted install only needs schema.sql (+ optional reset_db.sql).
+# The setup page and the server carry what a database needs: schema.sql, v16-upgrade.sql, setup.sql, v16-undo.sql.
 # The incremental migration trail is kept locally, not shipped in the repo.
 /migrations/
 

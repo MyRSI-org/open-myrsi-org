@@ -41,11 +41,13 @@ interface Props<T extends ComboboxItem> {
     defaultItems?: T[];
     /** Label shown above the default-items list in the dropdown. */
     defaultItemsLabel?: string;
+    /** False: focus alone (a dialog opening on this field) leaves the list shut; a click, typing or ArrowDown opens it. */
+    openOnFocus?: boolean;
 }
 
 const SOURCE_BADGE: Record<string, string> = {
-    custom: 'bg-orange-500/10 text-orange-300 border-orange-500/30',
-    platform: 'bg-slate-700/40 text-slate-300 border-slate-500/30',
+    custom: 'bg-accent-soft text-ink border-accent-line',
+    platform: 'bg-well text-mute border-line',
 };
 
 export default function CatalogSearchCombobox<T extends ComboboxItem>({
@@ -62,6 +64,7 @@ export default function CatalogSearchCombobox<T extends ComboboxItem>({
     allowClear = true,
     defaultItems,
     defaultItemsLabel = 'Your org catalog',
+    openOnFocus = true,
 }: Props<T>) {
     const { rpcAction } = useData();
 
@@ -89,58 +92,44 @@ export default function CatalogSearchCombobox<T extends ComboboxItem>({
         return () => document.removeEventListener('mousedown', onDoc);
     }, [open]);
 
-    // Drive the synchronous search-lifecycle state (results/error/loading) at
-    // render time via the React "adjust state during render" pattern instead
-    // of synchronously inside the search effect. The old effect, on every fire
-    // (deps: open / debouncedQuery / scope), either cleared these when the
-    // query was empty or set loading=true + error=null before kicking off the
-    // async request. We reproduce that exactly by tracking the same trigger
-    // values and reacting only when one of them changes — so the only work
-    // left in the effect is the async fetch and its (already-unflagged) async
-    // sets. Value guards keep each branch self-terminating (no render loop).
-    const [prevOpen, setPrevOpen] = useState(open);
+    // When the debounced query clears, reset the search state synchronously
+    // during render (React-sanctioned previous-value sync) instead of in an
+    // effect. The async search effect below only runs for non-empty queries.
     const [prevDebouncedQuery, setPrevDebouncedQuery] = useState(debouncedQuery);
-    const [prevScope, setPrevScope] = useState(scope);
-    if (open !== prevOpen || debouncedQuery !== prevDebouncedQuery || scope !== prevScope) {
-        setPrevOpen(open);
+    if (debouncedQuery !== prevDebouncedQuery) {
         setPrevDebouncedQuery(debouncedQuery);
-        setPrevScope(scope);
-        if (open) {
-            if (!debouncedQuery) {
-                // Query cleared: reset the lifecycle state (matches the old
-                // effect's clear branch).
-                if (results.length > 0) setResults([]);
-                if (error !== null) setError(null);
-                if (loading) setLoading(false);
-            } else {
-                // New/changed search: show loading and clear any prior error
-                // (matches the old effect's synchronous setLoading(true) /
-                // setError(null) before the async request).
-                if (!loading) setLoading(true);
-                if (error !== null) setError(null);
-            }
+        if (!debouncedQuery) {
+            setResults([]);
+            setError(null);
+            setLoading(false);
         }
     }
 
-    // Fire the search whenever the debounced query or scope changes. Only the
-    // async request + its async result/error/loading sets live here now.
+    // Fire the search whenever the debounced query or scope changes.
     useEffect(() => {
-        if (!open || !debouncedQuery) return;
+        if (!open) return;
+        if (!debouncedQuery) return;
         const seq = ++requestSeqRef.current;
-        rpcAction(rpcName, { query: debouncedQuery, source: scope, limit })
-            .then((rows: any) => {
+        // Run the whole search (including the "begin" loading/error reset)
+        // inside an async function. The pre-await resets still apply before
+        // paint, preserving the spinner UX, while the setState calls no longer
+        // sit directly in the effect body.
+        void (async () => {
+            setLoading(true);
+            setError(null);
+            try {
+                const rows: any = await rpcAction(rpcName, { query: debouncedQuery, source: scope, limit });
                 if (seq !== requestSeqRef.current) return; // stale
                 setResults(Array.isArray(rows) ? rows : []);
                 setHighlight(0);
-            })
-            .catch((err: any) => {
+            } catch (err: any) {
                 if (seq !== requestSeqRef.current) return;
                 setError(err?.message || 'Search failed');
                 setResults([]);
-            })
-            .finally(() => {
+            } finally {
                 if (seq === requestSeqRef.current) setLoading(false);
-            });
+            }
+        })();
     }, [debouncedQuery, scope, open, rpcAction, rpcName, limit]);
 
     const handleSelect = useCallback((item: T) => {
@@ -170,6 +159,9 @@ export default function CatalogSearchCombobox<T extends ComboboxItem>({
             const pick = visibleItems[highlight];
             if (pick) { handleSelect(pick); e.preventDefault(); }
         } else if (e.key === 'Escape') {
+            // The list closes, not the dialog around it: the key's default (a <dialog>'s close watcher) is held only while it is open.
+            e.preventDefault();
+            e.stopPropagation();
             setOpen(false);
         }
     };
@@ -182,18 +174,18 @@ export default function CatalogSearchCombobox<T extends ComboboxItem>({
 
     const renderRow = (item: T, index: number) => {
         const active = index === highlight;
-        const badgeClass = item.source ? SOURCE_BADGE[item.source] || 'bg-slate-800 text-slate-400 border-slate-700' : null;
+        const badgeClass = item.source ? SOURCE_BADGE[item.source] || 'bg-well text-mute border-line' : null;
         return (
             <button
                 type="button"
                 key={`${item.source || 'x'}-${item.id}`}
                 onMouseDown={(e) => { e.preventDefault(); handleSelect(item); }}
                 onMouseEnter={() => setHighlight(index)}
-                className={`w-full text-left px-3 py-2 flex items-center gap-2 ${active ? 'bg-orange-500/10' : 'hover:bg-white/5'} transition-colors`}
+                className={`w-full text-left px-3 py-2 flex items-center gap-2 ${active ? 'bg-accent-soft' : 'hover:bg-ghost'} transition-colors`}
             >
-                <span className="text-sm text-white truncate flex-1">{item.name}</span>
+                <span className="text-[13px] text-ink truncate flex-1">{item.name}</span>
                 {item.category && (
-                    <span className="text-[10px] text-slate-500 font-mono uppercase tracking-widest truncate max-w-[40%]">
+                    <span className="text-[10px] text-mute font-mono uppercase tracking-widest truncate max-w-[40%]">
                         {item.category}
                     </span>
                 )}
@@ -215,18 +207,19 @@ export default function CatalogSearchCombobox<T extends ComboboxItem>({
                         type="text"
                         value={displayValue}
                         onChange={(e) => { setQuery(e.target.value); if (!open) setOpen(true); if (value) onChange(null); }}
-                        onFocus={() => setOpen(true)}
+                        onFocus={() => { if (openOnFocus) setOpen(true); }}
+                        onClick={() => setOpen(true)}
                         onKeyDown={handleKey}
                         placeholder={placeholder}
                         disabled={disabled}
-                        className="w-full bg-slate-900 border border-white/10 rounded-lg pl-9 pr-9 py-2 text-sm text-white focus:outline-hidden focus:border-orange-500/40 disabled:opacity-40"
+                        className="w-full bg-well border border-line rounded-lg pl-9 pr-9 py-[11px] text-[13px] text-ink placeholder:text-mute outline-hidden focus-visible:border-accent-line disabled:opacity-40"
                     />
-                    <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs" />
+                    <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-dim text-xs" aria-hidden="true" />
                     {showClear && (
                         <button
                             type="button"
                             onClick={() => { onChange(null); setQuery(''); setResults([]); inputRef.current?.focus(); }}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-dim hover:text-ink text-xs"
                             aria-label="Clear"
                         >
                             <i className="fa-solid fa-xmark" />
@@ -234,49 +227,49 @@ export default function CatalogSearchCombobox<T extends ComboboxItem>({
                     )}
                 </div>
                 {showScopeToggle && (
-                    <label className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest text-slate-400 whitespace-nowrap cursor-pointer select-none">
+                    <label className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest text-mute whitespace-nowrap cursor-pointer select-none">
                         <input
                             type="checkbox"
                             checked={scope !== 'custom'}
                             onChange={(e) => setScope(e.target.checked ? 'both' : 'custom')}
-                            className="accent-orange-500"
+                            className="accent-accent"
                         />
                         Platform
                     </label>
                 )}
             </div>
-            {helpText && <p className="text-[10px] text-slate-500 mt-1">{helpText}</p>}
+            {helpText && <p className="text-[11.5px] text-mute mt-1">{helpText}</p>}
 
             {open && (
-                <div className="absolute z-50 mt-1 w-full bg-slate-900 border border-white/10 rounded-lg shadow-2xl max-h-80 overflow-y-auto">
+                <div className="absolute z-50 mt-1 w-full bg-panel border border-line-strong rounded-lg shadow-lift max-h-80 overflow-y-auto">
                     {!debouncedQuery && showDefaults && (
                         <>
-                            <div className="px-3 py-2 bg-black/30 text-[10px] font-mono uppercase tracking-widest text-slate-500 sticky top-0 border-b border-white/5">
+                            <div className="px-3 py-2 bg-well text-[10px] font-mono uppercase tracking-widest text-accent sticky top-0 border-b border-line-2">
                                 {defaultItemsLabel} · {visibleItems.length}
                             </div>
-                            <div className="divide-y divide-white/5">
+                            <div className="divide-y divide-line-2">
                                 {visibleItems.map((r, i) => (renderItem ? renderItem(r) : renderRow(r, i)))}
                             </div>
                         </>
                     )}
                     {!debouncedQuery && !showDefaults && (
-                        <div className="px-3 py-3 text-xs text-slate-500 italic">Start typing to search…</div>
+                        <div className="px-3 py-3 text-xs text-mute">Start typing to search…</div>
                     )}
                     {debouncedQuery && loading && (
-                        <div className="px-3 py-3 text-xs text-slate-500 flex items-center gap-2">
+                        <div className="px-3 py-3 text-xs text-mute flex items-center gap-2">
                             <i className="fa-solid fa-spinner animate-spin" /> Searching…
                         </div>
                     )}
                     {debouncedQuery && !loading && error && (
-                        <div className="px-3 py-3 text-xs text-rose-400">{error}</div>
+                        <div className="px-3 py-3 text-xs text-risk">{error}</div>
                     )}
                     {debouncedQuery && !loading && !error && results.length === 0 && (
-                        <div className="px-3 py-3 text-xs text-slate-500 italic">
-                            No matches{showScopeToggle && scope === 'custom' ? ' — try expanding to the platform catalog.' : '.'}
+                        <div className="px-3 py-3 text-xs text-mute">
+                            No matches{showScopeToggle && scope === 'custom' ? '. Try expanding to the game catalogue.' : '.'}
                         </div>
                     )}
                     {debouncedQuery && results.length > 0 && (
-                        <div className="divide-y divide-white/5">
+                        <div className="divide-y divide-line-2">
                             {results.map((r, i) => (renderItem ? renderItem(r) : renderRow(r, i)))}
                         </div>
                     )}

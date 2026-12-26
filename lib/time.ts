@@ -138,8 +138,11 @@ function getCachedFormatters(preset: DateFormatPreset, timezone: string | undefi
 // "01/04/26", but the German DTG spec from user feedback wants space-separated
 // "01 04 26". Replacing all `/` with ` ` is safe — none of the other tokens in
 // these outputs use `/` as a separator.
+// `compact_12h`: newer ICU data gives en-GB a four-letter "Sept"; every other month is three letters, so a list of
+// dates reads "22 Sept" beside "02 Oct". The short month is always three letters here.
 function postProcess(out: string, preset: DateFormatPreset): string {
     if (preset === 'de_24h') return out.replace(/\//g, ' ');
+    if (preset === 'compact_12h') return out.replace(/\bSept\b/g, 'Sep');
     return out;
 }
 
@@ -150,7 +153,7 @@ function postProcess(out: string, preset: DateFormatPreset): string {
  */
 export function formatUserDateTime(iso?: string | null, prefs?: FormatPrefs): string {
     const d = toDate(iso);
-    if (!d) return '—';
+    if (!d) return '·';
     const preset = resolvePreset(prefs?.dateFormat);
     const tz = resolveTimezone(prefs?.timezone);
     return postProcess(getCachedFormatters(preset, tz).dateTime.format(d), preset);
@@ -159,7 +162,7 @@ export function formatUserDateTime(iso?: string | null, prefs?: FormatPrefs): st
 /** Date-only variant of `formatUserDateTime`. */
 export function formatUserDate(iso?: string | null, prefs?: FormatPrefs): string {
     const d = toDate(iso);
-    if (!d) return '—';
+    if (!d) return '·';
     const preset = resolvePreset(prefs?.dateFormat);
     const tz = resolveTimezone(prefs?.timezone);
     return postProcess(getCachedFormatters(preset, tz).date.format(d), preset);
@@ -168,7 +171,7 @@ export function formatUserDate(iso?: string | null, prefs?: FormatPrefs): string
 /** Time-only variant of `formatUserDateTime`. */
 export function formatUserTime(iso?: string | null, prefs?: FormatPrefs): string {
     const d = toDate(iso);
-    if (!d) return '—';
+    if (!d) return '·';
     const preset = resolvePreset(prefs?.dateFormat);
     const tz = resolveTimezone(prefs?.timezone);
     return getCachedFormatters(preset, tz).time.format(d);
@@ -183,7 +186,7 @@ export function formatUserTime(iso?: string | null, prefs?: FormatPrefs): string
 /** "15 Jan 2024, 14:30" in the viewer's zone. Returns '—' if input is falsy/invalid. */
 export function formatOpDateTime(iso?: string | null, prefs?: FormatPrefs): string {
     const d = toDate(iso);
-    if (!d) return '—';
+    if (!d) return '·';
     if (prefs && (prefs.timezone || prefs.dateFormat)) return formatUserDateTime(iso, prefs);
     return d.toLocaleString(undefined, {
         day: '2-digit',
@@ -197,7 +200,7 @@ export function formatOpDateTime(iso?: string | null, prefs?: FormatPrefs): stri
 /** "15 Jan 2024" in the viewer's zone. */
 export function formatOpDate(iso?: string | null, prefs?: FormatPrefs): string {
     const d = toDate(iso);
-    if (!d) return '—';
+    if (!d) return '·';
     if (prefs && (prefs.timezone || prefs.dateFormat)) return formatUserDate(iso, prefs);
     return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
 }
@@ -205,7 +208,7 @@ export function formatOpDate(iso?: string | null, prefs?: FormatPrefs): string {
 /** "14:30" in the viewer's zone. */
 export function formatOpTime(iso?: string | null, prefs?: FormatPrefs): string {
     const d = toDate(iso);
-    if (!d) return '—';
+    if (!d) return '·';
     if (prefs && (prefs.timezone || prefs.dateFormat)) return formatUserTime(iso, prefs);
     return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
@@ -236,6 +239,50 @@ export function fromLocalDatetimeValue(local: string | null | undefined): string
     if (!local) return null;
     const d = new Date(local);
     return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+// The wall-clock parts of `ms` in `timeZone`, or null when the zone is not one Intl knows.
+function zonedParts(ms: number, timeZone: string): { y: number; mo: number; d: number; h: number; mi: number } | null {
+    try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).formatToParts(ms);
+        const n = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+        return { y: n('year'), mo: n('month'), d: n('day'), h: n('hour') % 24, mi: n('minute') };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * `toLocalDatetimeValue` read in the viewer's `timezone` preference instead of the device's, so a datetime-local
+ * input shows the same clock as every formatter here. No preference (or an unknown zone): the device's zone.
+ */
+export function toZonedDatetimeValue(iso: string | null | undefined, prefs?: FormatPrefs): string {
+    const tz = resolveTimezone(prefs?.timezone);
+    const d = toDate(iso);
+    if (!d) return '';
+    const p = tz ? zonedParts(d.getTime(), tz) : null;
+    if (!p) return toLocalDatetimeValue(iso);
+    return `${p.y}-${pad(p.mo)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}`;
+}
+
+/** The inverse of `toZonedDatetimeValue`: a datetime-local value read as a wall clock in the viewer's zone, to UTC. */
+export function fromZonedDatetimeValue(local: string | null | undefined, prefs?: FormatPrefs): string | null {
+    if (!local) return null;
+    const tz = resolveTimezone(prefs?.timezone);
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local);
+    if (!tz || !m || !zonedParts(0, tz)) return fromLocalDatetimeValue(local);
+    const wall = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+    if (!Number.isFinite(wall)) return null;
+    const offset = (ms: number): number => {
+        const p = zonedParts(ms, tz);
+        return p ? Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi) - Math.floor(ms / 60_000) * 60_000 : 0;
+    };
+    // Two passes settle the offset across a daylight-saving change.
+    let t = wall - offset(wall);
+    t = wall - offset(t);
+    return new Date(t).toISOString();
 }
 
 /** "in 2h", "3d ago", "just now". */
@@ -279,7 +326,7 @@ export function getUserTimezoneLabel(prefs?: FormatPrefs): string {
 /** "14:30 GMT" — local time with the viewer's zone abbreviation appended. */
 export function formatOpTimeWithZone(iso?: string | null, prefs?: FormatPrefs): string {
     const time = formatOpTime(iso, prefs);
-    if (time === '—') return time;
+    if (time === '·') return time;
     const zone = getUserTimezoneLabel(prefs);
     return zone ? `${time} ${zone}` : time;
 }
@@ -287,7 +334,7 @@ export function formatOpTimeWithZone(iso?: string | null, prefs?: FormatPrefs): 
 /** "15 Jan 2024, 14:30 GMT" */
 export function formatOpDateTimeWithZone(iso?: string | null, prefs?: FormatPrefs): string {
     const dt = formatOpDateTime(iso, prefs);
-    if (dt === '—') return dt;
+    if (dt === '·') return dt;
     const zone = getUserTimezoneLabel(prefs);
     return zone ? `${dt} ${zone}` : dt;
 }
@@ -392,16 +439,15 @@ export function isValidTimezone(value: unknown): value is string {
 
 /**
  * Countdown to an instant, at seconds granularity: "2d 04:13:57", "04:13:57",
- * "13:57". Returns null once the target has passed, and for a null target.
+ * "13:57". Returns null once the target has passed.
  *
  * formatRelativeTime is unusable for this — it collapses everything under 45
  * seconds to "just now", which is precisely the stretch a countdown exists to
  * show. Deliberately clock-agnostic: it takes `now` as an argument so the caller
- * decides the tick rate (useNow), and so this stays a pure function.
+ * decides the tick rate, and so this stays a pure function.
  *
- * COSMETIC ONLY. Every ban check re-evaluates expiry against the SERVER clock
- * (lib/db/bans.ts); a client whose clock says its own ban has run out gets no
- * further than the gate.
+ * Cosmetic ONLY. Every ban check re-evaluates expiry against the server clock;
+ * a client whose clock says the ban has run out gets no further than the gate.
  */
 export function formatCountdown(target: string | number | Date | null | undefined, now: number = Date.now()): string | null {
     if (target == null) return null;

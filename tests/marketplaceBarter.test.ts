@@ -1,366 +1,332 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-// MARKETPLACE BARTER — mixed aUEC + goods terms.
+// =============================================================================
+// Marketplace barter / mixed-consideration security guards
+// =============================================================================
+// Regression-locks the design red-team's confirmed findings + the Rule-2/Rule-5
+// guards for the aUEC + item/commodity consideration feature:
+//   - BOLA: a barter leg may pin a PLATFORM-GLOBAL catalog row only; an org-custom
+//     / foreign qm_catalog row is rejected (assertPlatformCatalogRef).
+//   - REPLACE BOLA: updateMarketplaceListing's consideration replace requires a
+//     confirmed-ownership assert (never the silent-no-op UPDATE).
+//   - Mass-assignment: legs are rebuilt from an allowlist (no client id/parent-key).
+//   - Bounds: leg cap, quantity bounds, negative/over-max price all reject.
+//   - Feature gate: barter payloads are ignored when barter is disabled.
+//   - Freeze: propose snapshots the proposer's legs onto the contract.
 //
-// A leg is a LABEL AND A QUANTITY: a documented term of the deal, in the same
-// trust class as price_uec. It never touches warehouse stock, and it carries no
-// catalog reference. Three properties carry the weight:
-//
-//  1. THE REPLACE MUST BE COMPLETE. updateMarketplaceListing holds no lock. The
-//     obvious shape — read the old ids, insert, delete those ids — needs a CAPPED
-//     read to satisfy the order ratchet, and a capped delete is an incomplete
-//     delete: two concurrent updates both read the same <=10 old ids, both insert
-//     <=10, both delete the same 10, and the surplus is permanent. MAX_CONSIDERATIONS
-//     would stop being a bound at all, on a surface reachable with a
-//     CUSTOMER-GRANTABLE permission and re-read on every board refresh. Deleting by
-//     EXCLUSION is complete however many stale rows exist.
-//
-//  2. VALIDATION RUNS BEFORE THE WRITE IT GATES. Hosted validates the legs after
-//     the parent UPDATE has committed, so a bad bundle leaves a half-updated
-//     listing and tells the caller it failed.
-//
-//  3. THE AGREED TERMS ARE PARTY-ONLY. They ride CONTRACT_SELECT, which is reached
-//     only through the two party-gated reads. REPORT_SELECT must never carry them —
-//     a marketplace:admin moderator is not a party to the contract.
+// Behaviour-true supabase stub (mirrors tests/handoffWriteSideGuards.test.ts) —
+// inserts land in a queryable store so post-insert re-reads resolve.
 
-const h = vi.hoisted(() => ({
-    tables: {} as Record<string, Array<Record<string, unknown>>>,
-    nextId: 1,
-    deletes: [] as Array<{ table: string; filters: Record<string, unknown>; notIn?: string[] }>,
+const h = vi.hoisted(() => {
+    const state = {
+        rows: {} as Record<string, Array<Record<string, unknown>>>,
+        inserted: {} as Record<string, Array<Record<string, unknown>>>,
+    };
+    // Inject a DB failure on the INSERT for the named table(s) — lets tests exercise
+    // the compensating-rollback / insert-before-delete paths (red-team: those were
+    // previously unverifiable, giving false confidence about atomicity).
+    const errorOnInsert = new Set<string>();
+
+    function makeBuilder(table: string) {
+        const preds: Array<[string, unknown]> = [];
+        let verb: 'select' | 'insert' | 'update' | 'delete' = 'select';
+        let payload: unknown = null;
+
+        const matched = () =>
+            (state.rows[table] || []).filter(r => preds.every(([c, v]) => String(r[c]) === String(v)));
+
+        const settle = (): { data: Array<Record<string, unknown>>; error: unknown } => {
+            if (verb === 'insert') {
+                if (errorOnInsert.has(table)) return { data: [], error: { message: 'injected insert failure' } };
+                const arr = (Array.isArray(payload) ? payload : [payload]) as Array<Record<string, unknown>>;
+                const base = (state.rows[table] || []).length;
+                const out = arr.map((p, i) => ({ id: `gen-${table}-${base + i + 1}`, ...p }));
+                state.rows[table] = (state.rows[table] || []).concat(out);
+                (state.inserted[table] = state.inserted[table] || []).push(...arr);
+                return { data: out, error: null };
+            }
+            if (verb === 'update') {
+                const rows = matched();
+                rows.forEach(r => Object.assign(r, payload));
+                return { data: rows, error: null };
+            }
+            if (verb === 'delete') {
+                const keep = (state.rows[table] || []).filter(r => !preds.every(([c, v]) => String(r[c]) === String(v)));
+                state.rows[table] = keep;
+                return { data: [], error: null };
+            }
+            return { data: matched(), error: null };
+        };
+
+        const builder: Record<string, unknown> = {
+            select: () => builder,
+            insert: (p: unknown) => { verb = 'insert'; payload = p; return builder; },
+            update: (p: unknown) => { verb = 'update'; payload = p; return builder; },
+            delete: () => { verb = 'delete'; return builder; },
+            eq: (c: string, v: unknown) => { preds.push([c, v]); return builder; },
+            or: () => builder, in: () => builder, is: () => builder, ilike: () => builder,
+            order: () => builder, limit: () => builder,
+            single: async () => { const { data, error } = settle(); return { data: data[0] ?? null, error }; },
+            maybeSingle: async () => { const { data, error } = settle(); return { data: data[0] ?? null, error }; },
+            then: (resolve: (v: { data: unknown; error: unknown }) => unknown) => resolve(settle()),
+        };
+        return builder;
+    }
+
+    const supabaseStub = {
+        from: (table: string) => makeBuilder(table),
+        channel: () => ({ subscribe: (cb?: (s: string) => void) => { cb?.('SUBSCRIBED'); return undefined; }, send: () => undefined }),
+        removeChannel: () => undefined,
+    };
+    return { state, supabaseStub, errorOnInsert };
+});
+
+vi.mock('../lib/supabaseServer.js', () => ({
+    supabase: h.supabaseStub,
+    handleSupabaseError: ({ error }: { error: unknown }) => { if (error) throw new Error('db error'); },
 }));
 
-vi.mock('../lib/db/common', () => {
-    function builder(table: string) {
-        const state = {
-            op: 'select' as string,
-            values: null as unknown,
-            filters: {} as Record<string, unknown>,
-            isFilters: {} as Record<string, unknown>,
-            inFilters: {} as Record<string, Set<unknown>>,
-            notInFilters: {} as Record<string, Set<string>>,
-        };
-        const rows = () => (h.tables[table] ?? []).filter((r) => {
-            for (const [c, v] of Object.entries(state.filters)) if (r[c] !== v) return false;
-            for (const [c, v] of Object.entries(state.isFilters)) {
-                if (v === null && r[c] !== null && r[c] !== undefined) return false;
-            }
-            for (const [c, set] of Object.entries(state.inFilters)) if (!set.has(r[c])) return false;
-            for (const [c, set] of Object.entries(state.notInFilters)) if (set.has(String(r[c]))) return false;
-            return true;
-        });
-        const b: Record<string, unknown> = {};
-        b.select = () => b;
-        b.update = (v: Record<string, unknown>) => { state.op = 'update'; state.values = v; return b; };
-        b.insert = (v: unknown) => { state.op = 'insert'; state.values = v; return b; };
-        b.delete = () => { state.op = 'delete'; return b; };
-        b.eq = (c: string, v: unknown) => { state.filters[c] = v; return b; };
-        b.is = (c: string, v: unknown) => { state.isFilters[c] = v; return b; };
-        b.in = (c: string, vals: unknown[]) => { state.inFilters[c] = new Set(vals); return b; };
-        b.not = (c: string, op: string, val: string) => {
-            if (op === 'in') state.notInFilters[c] = new Set(String(val).replace(/^\(|\)$/g, '').split(',').filter(Boolean));
-            return b;
-        };
-        b.or = () => b; b.order = () => b; b.limit = () => b; b.ilike = () => b;
-        const settle = (mode: 'many' | 'single') => {
-            const list = (h.tables[table] = h.tables[table] ?? []);
-            if (state.op === 'select') {
-                const data = rows().map((r) => ({
-                    ...r,
-                    // Emulate the to-many embeds the real selects carry.
-                    ...(table === 'marketplace_listings'
-                        ? { considerations: (h.tables.marketplace_listing_considerations ?? []).filter((c) => c.listing_id === r.id) }
-                        : {}),
-                    ...(table === 'marketplace_contracts'
-                        ? { considerations: (h.tables.marketplace_contract_considerations ?? []).filter((c) => c.contract_id === r.id) }
-                        : {}),
-                }));
-                return Promise.resolve({ data: mode === 'single' ? (data[0] ?? null) : data, error: null });
-            }
-            if (state.op === 'insert') {
-                const incoming = Array.isArray(state.values)
-                    ? (state.values as Array<Record<string, unknown>>)
-                    : [state.values as Record<string, unknown>];
-                const written = incoming.map((v) => { const row = { id: h.nextId++, ...v }; list.push(row); return row; });
-                return Promise.resolve({ data: mode === 'single' ? (written[0] ?? null) : written, error: null });
-            }
-            if (state.op === 'update') {
-                const affected = rows();
-                for (const r of affected) Object.assign(r, state.values as Record<string, unknown>);
-                const ids = affected.map((r) => ({ id: r.id }));
-                return Promise.resolve({ data: mode === 'single' ? (ids[0] ?? null) : ids, error: null });
-            }
-            if (state.op === 'delete') {
-                h.deletes.push({
-                    table,
-                    filters: { ...state.filters },
-                    notIn: Object.values(state.notInFilters).flatMap((set) => [...set]),
-                });
-                const doomed = new Set(rows());
-                h.tables[table] = list.filter((r) => !doomed.has(r));
-            }
-            return Promise.resolve({ data: null, error: null });
-        };
-        b.single = () => settle('single');
-        b.maybeSingle = () => settle('single');
-        b.then = (r: (v: unknown) => unknown, j: (e: unknown) => unknown) => settle('many').then(r, j);
-        return b;
-    }
-    return {
-        supabase: { from: (t: string) => builder(t), rpc: () => Promise.resolve({ data: 'ok', error: null }) },
-        handleSupabaseError: ({ error, message }: { error: unknown; message: string }) => { if (error) throw new Error(message); },
-        broadcastToOrg: () => {}, broadcastToChannel: () => {},
-        safeFetch: async () => [], getSystemRoles: async () => ({}),
-    };
-});
-
 import {
-    createMarketplaceListing, updateMarketplaceListing, proposeMarketplaceContract, getMarketplaceListing,
+    createMarketplaceListing,
+    updateMarketplaceListing,
+    proposeMarketplaceContract,
 } from '../lib/db/marketplace';
 
-const SELLER = 10, BUYER = 20;
-const legs = () => h.tables.marketplace_listing_considerations ?? [];
+// Distinct orgs with STABLE features (hasFeature caches per org).
+const ORG_ON = '11111111-1111-4111-8111-111111111111';   // barter enabled
+const ORG_OFF = '22222222-2222-4222-8222-222222222222';  // barter disabled
+const SELLER = 7;
+const BUYER = 3;
+const L1 = 'a1000000-0000-4000-8000-000000000001'; // a listing id is a UUID (the listing read refuses any other shape as the ONE 404)
 
-function seedListing(over: Record<string, unknown> = {}) {
-    h.tables.marketplace_listings = [{
-        id: 'L1', seller_id: SELLER, kind: 'item', listing_type: 'sell', title: 'Widget',
-        quantity: 10, quantity_claimed: 0, status: 'active', warehouse_stock_id: null,
-        moderation_closed_at: null, ...over,
-    }];
-}
+const listingInput = (over: Record<string, unknown> = {}) => ({
+    kind: 'item' as const, listingType: 'sell' as const, categoryId: null,
+    title: 'Quantum Drive', quantity: 1, priceUec: 1000, priceType: 'fixed' as const,
+    visibility: 'internal' as const, ...over,
+});
 
-beforeEach(() => { h.tables = {}; h.nextId = 1; h.deletes = []; });
+beforeEach(() => {
+    h.state.rows = {};
+    h.state.inserted = {};
+    h.errorOnInsert.clear();
+    h.state.rows.organizations = [
+        { id: ORG_ON, features: { marketplace: { enabled: true, barter_enabled: true } } },
+        { id: ORG_OFF, features: { marketplace: { enabled: true } } },
+    ];
+    // Platform-global catalog row (org null) vs org-custom row (org set).
+    h.state.rows.quartermaster_catalog = [
+        { id: 100, organization_id: null },        // platform — allowed
+        { id: 200, organization_id: ORG_OFF },     // foreign org-custom — must be rejected
+        { id: 300, organization_id: ORG_ON },      // own org-custom — still rejected (platform-only)
+    ];
+    h.state.rows.warehouse_platform_commodities = [{ id: 50 }];
+    h.state.rows.marketplace_listings = [];
+    h.state.rows.marketplace_contracts = [];
+});
 
-describe('creating a listing with barter terms', () => {
-    it('writes the legs and returns them on the listing', async () => {
-        const listing = await createMarketplaceListing({
-            kind: 'item', listingType: 'sell', title: 'Ore', quantity: 5,
-            considerations: [{ label: 'Titanium', quantity: 500 }, { componentType: 'offer', label: 'Laranite', quantity: 200 }],
-        }, SELLER);
-        expect(legs().length).toBe(2);
-        expect(listing.considerations?.map((c) => c.label)).toEqual(['Titanium', 'Laranite']);
-        expect(listing.considerations?.[1].componentType).toBe('offer');
+describe('barter BOLA — catalog legs must be platform-global', () => {
+    it('rejects an item leg pinned to a FOREIGN org-custom qm_catalog row', async () => {
+        await expect(createMarketplaceListing(
+            listingInput({ considerations: [{ componentType: 'item', label: 'X', quantity: 1, qmCatalogId: 200 }] }),
+            SELLER, ORG_ON,
+        )).rejects.toThrow(/game catalogue/i);
+        expect(h.state.inserted.marketplace_listing_considerations || []).toHaveLength(0);
     });
 
-    it('sanitises the label AND the notes — this board is customer-readable', async () => {
-        await createMarketplaceListing({
-            kind: 'item', listingType: 'sell', title: 'Ore', quantity: 5,
-            considerations: [{ label: '<b>Titanium</b>', quantity: 1, notes: '<script>x</script>pure' }],
-        }, SELLER);
-        expect(String(legs()[0].label)).not.toContain('<');
-        expect(String(legs()[0].notes)).not.toContain('<');
+    it('rejects an item leg pinned to the caller\'s OWN org-custom row (platform-only)', async () => {
+        await expect(createMarketplaceListing(
+            listingInput({ considerations: [{ componentType: 'item', label: 'X', quantity: 1, qmCatalogId: 300 }] }),
+            SELLER, ORG_ON,
+        )).rejects.toThrow(/game catalogue/i);
     });
 
-    it('refuses an invalid bundle BEFORE writing the listing', async () => {
-        // Hosted validates after the parent write, leaving a half-created row.
-        await expect(createMarketplaceListing({
-            kind: 'item', listingType: 'sell', title: 'Ore', quantity: 5,
-            considerations: [{ label: 'Titanium', quantity: 0 }],
-        }, SELLER)).rejects.toThrow(/quantity/i);
-        expect(h.tables.marketplace_listings ?? [], 'nothing may be written').toEqual([]);
+    it('rejects a commodity leg pinned to a nonexistent commodity id', async () => {
+        await expect(createMarketplaceListing(
+            listingInput({ considerations: [{ componentType: 'commodity', label: 'X', quantity: 1, commodityId: 9999 }] }),
+            SELLER, ORG_ON,
+        )).rejects.toThrow(/commodity/i);
     });
 
-    it('bounds the bundle', async () => {
-        const many = Array.from({ length: 11 }, (_, i) => ({ label: `Item ${i}`, quantity: 1 }));
-        await expect(createMarketplaceListing({
-            kind: 'item', listingType: 'sell', title: 'Ore', quantity: 5, considerations: many,
-        }, SELLER)).rejects.toThrow(/at most 10/i);
-    });
-
-    it('requires a name on every leg', async () => {
-        await expect(createMarketplaceListing({
-            kind: 'item', listingType: 'sell', title: 'Ore', quantity: 5,
-            considerations: [{ label: '   ', quantity: 1 }],
-        }, SELLER)).rejects.toThrow(/needs a name/i);
+    it('accepts a platform qm_catalog leg + a free-text leg', async () => {
+        await createMarketplaceListing(
+            listingInput({ considerations: [
+                { componentType: 'item', label: 'Ares Ion', quantity: 2, qmCatalogId: 100 },
+                { componentType: 'commodity', label: 'Titanium', quantity: 500 },
+            ] }),
+            SELLER, ORG_ON,
+        );
+        const legs = h.state.inserted.marketplace_listing_considerations || [];
+        expect(legs).toHaveLength(2);
+        expect(legs[0].qm_catalog_id).toBe(100);
+        expect(legs[1].commodity_id).toBeNull();
     });
 });
 
-describe('replacing the legs on an update', () => {
-    it('deletes by EXCLUSION, not by a capped list of old ids', async () => {
-        // The property that makes the replace complete however many stale rows
-        // exist — and therefore the property that keeps MAX_CONSIDERATIONS a bound.
-        seedListing();
-        h.tables.marketplace_listing_considerations = Array.from({ length: 25 }, (_, i) => ({
-            id: 1000 + i, listing_id: 'L1', component_type: 'want', label: `Old ${i}`, quantity: 1, notes: null, sort_order: i,
-        }));
-        h.nextId = 5000;
-        await updateMarketplaceListing('L1', { considerations: [{ label: 'New', quantity: 1 }] }, SELLER);
-        expect(legs().length, '25 stale rows must all go, not 10 of them').toBe(1);
-        expect(legs()[0].label).toBe('New');
-
-        const del = h.deletes.find((d) => d.table === 'marketplace_listing_considerations')!;
-        expect(del, 'no delete was issued').toBeTruthy();
-        expect(del.notIn, 'the delete must exclude the rows just inserted').toEqual(['5000']);
+describe('barter mass-assignment + bounds', () => {
+    it('rebuilds each leg from an allowlist (drops client id / parent-key / injected sort_order)', async () => {
+        await createMarketplaceListing(
+            listingInput({ considerations: [{
+                componentType: 'item', label: '  Ares Ion  ', quantity: 2, notes: 'clean',
+                // hostile extras — must NOT survive:
+                id: 'evil', listing_id: 'evil-listing', sort_order: 999, commodityId: 50,
+            } as never] }),
+            SELLER, ORG_ON,
+        );
+        const leg = (h.state.inserted.marketplace_listing_considerations || [])[0];
+        expect(Object.keys(leg).sort()).toEqual(
+            ['commodity_id', 'component_type', 'label', 'listing_id', 'notes', 'qm_catalog_id', 'quantity', 'sort_order'].sort(),
+        );
+        expect(leg.id).toBeUndefined();
+        expect(leg.listing_id).not.toBe('evil-listing'); // server-set to the real listing id
+        expect(leg.sort_order).toBe(0);                  // index, not the injected 999
+        expect(leg.label).toBe('Ares Ion');              // trimmed
+        expect(leg.commodity_id).toBeNull();             // item kind → commodity FK nulled
     });
 
-    it('inserts BEFORE deleting, so a failure cannot leave the listing bare', async () => {
-        seedListing();
-        h.tables.marketplace_listing_considerations = [
-            { id: 1, listing_id: 'L1', component_type: 'want', label: 'Old', quantity: 1, notes: null, sort_order: 0 },
-        ];
-        // Above the seeded ids, or the mock hands the new row the same id as the stale
-        // one and the exclusion filter spares it — a harness artefact, not a defect.
-        h.nextId = 100;
-        await updateMarketplaceListing('L1', { considerations: [{ label: 'New', quantity: 2 }] }, SELLER);
-        expect(legs().map((r) => r.label)).toEqual(['New']);
+    it('rejects more than 10 legs', async () => {
+        const many = Array.from({ length: 11 }, (_, i) => ({ componentType: 'item' as const, label: `L${i}`, quantity: 1 }));
+        await expect(createMarketplaceListing(listingInput({ considerations: many }), SELLER, ORG_ON))
+            .rejects.toThrow(/at most 10/i);
     });
 
-    it('an EMPTY array clears them', async () => {
-        seedListing();
-        h.tables.marketplace_listing_considerations = [
-            { id: 1, listing_id: 'L1', component_type: 'want', label: 'Old', quantity: 1, notes: null, sort_order: 0 },
-        ];
-        await updateMarketplaceListing('L1', { considerations: [] }, SELLER);
-        expect(legs()).toEqual([]);
+    it('rejects a leg with quantity 0 or negative', async () => {
+        await expect(createMarketplaceListing(
+            listingInput({ considerations: [{ componentType: 'item', label: 'X', quantity: 0 }] }), SELLER, ORG_ON,
+        )).rejects.toThrow(/quantity/i);
     });
 
-    it('NULL means unchanged — not "wipe the bundle"', async () => {
-        // `updates` reaches the db layer as an untyped Record and null is a very
-        // ordinary "unchanged" encoding. Treating it as a clear would silently delete
-        // the seller's whole advertised bundle and report success.
-        seedListing();
-        h.tables.marketplace_listing_considerations = [
-            { id: 1, listing_id: 'L1', component_type: 'want', label: 'Keep', quantity: 1, notes: null, sort_order: 0 },
-        ];
-        await updateMarketplaceListing('L1', { title: 'Renamed', considerations: null }, SELLER);
-        expect(legs().map((r) => r.label)).toEqual(['Keep']);
+    it('rejects a negative price', async () => {
+        await expect(createMarketplaceListing(listingInput({ priceUec: -5 }), SELLER, ORG_ON))
+            .rejects.toThrow(/between 0 and/i);
     });
 
-    it('an omitted field also means unchanged', async () => {
-        seedListing();
-        h.tables.marketplace_listing_considerations = [
-            { id: 1, listing_id: 'L1', component_type: 'want', label: 'Keep', quantity: 1, notes: null, sort_order: 0 },
-        ];
-        await updateMarketplaceListing('L1', { title: 'Renamed' }, SELLER);
-        expect(legs().map((r) => r.label)).toEqual(['Keep']);
-    });
-
-    it('a bad bundle refuses with the PARENT ROW UNTOUCHED', async () => {
-        // The whole reason validation is hoisted above every write in this function.
-        seedListing();
-        await expect(updateMarketplaceListing('L1', {
-            title: 'Renamed', considerations: [{ label: 'Titanium', quantity: -5 }],
-        }, SELLER)).rejects.toThrow(/quantity/i);
-        expect(h.tables.marketplace_listings[0].title, 'the title change must not have committed').toBe('Widget');
-    });
-
-    it('a non-owner is refused before any of it', async () => {
-        seedListing();
-        await expect(updateMarketplaceListing('L1', { considerations: [{ label: 'X', quantity: 1 }] }, BUYER))
-            .rejects.toThrow(/not found or access denied/i);
-        expect(legs()).toEqual([]);
+    it('rejects an over-ceiling price (JS-precision overflow guard)', async () => {
+        await expect(createMarketplaceListing(listingInput({ priceUec: 9_000_000_000_000_000 }), SELLER, ORG_ON))
+            .rejects.toThrow(/between 0 and/i);
     });
 });
 
-describe('a proposal freezes its terms onto the contract', () => {
-    it('copies the legs rather than referencing the listing', async () => {
-        // The listing can be edited or deleted afterwards; a signed deal cannot.
-        seedListing();
-        const contract = await proposeMarketplaceContract({
-            listingId: 'L1', quantity: 1,
-            considerations: [{ label: 'Laranite', quantity: 200 }],
-        }, BUYER);
-        const frozen = h.tables.marketplace_contract_considerations ?? [];
-        expect(frozen.length).toBe(1);
-        expect(frozen[0].contract_id).toBe(contract.id);
-        expect(contract.considerations?.[0].label).toBe('Laranite');
-    });
-
-    it('records them as the PROPOSER offer side', async () => {
-        seedListing();
-        await proposeMarketplaceContract({
-            listingId: 'L1', quantity: 1, considerations: [{ componentType: 'want', label: 'Laranite', quantity: 1 }],
-        }, BUYER);
-        expect((h.tables.marketplace_contract_considerations ?? [])[0].component_type).toBe('offer');
-    });
-
-    it('refuses a bad bundle before the contract is written', async () => {
-        seedListing();
-        await expect(proposeMarketplaceContract({
-            listingId: 'L1', quantity: 1, considerations: [{ label: '', quantity: 1 }],
-        }, BUYER)).rejects.toThrow(/needs a name/i);
-        expect(h.tables.marketplace_contracts ?? []).toEqual([]);
+describe('barter feature gate', () => {
+    it('ignores consideration payloads when barter is disabled', async () => {
+        await createMarketplaceListing(
+            listingInput({ considerations: [{ componentType: 'item', label: 'X', quantity: 1 }] }),
+            SELLER, ORG_OFF,
+        );
+        expect(h.state.inserted.marketplace_listing_considerations || []).toHaveLength(0);
     });
 });
 
-describe('display order is imposed, not inherited from the planner', () => {
-    it('sorts by sort_order then id', async () => {
-        seedListing();
-        h.tables.marketplace_listing_considerations = [
-            { id: 3, listing_id: 'L1', component_type: 'want', label: 'C', quantity: 1, notes: null, sort_order: 2 },
-            { id: 1, listing_id: 'L1', component_type: 'want', label: 'A', quantity: 1, notes: null, sort_order: 0 },
-            { id: 2, listing_id: 'L1', component_type: 'want', label: 'B', quantity: 1, notes: null, sort_order: 1 },
+describe('listing-consideration REPLACE BOLA (red-team HIGH)', () => {
+    beforeEach(() => {
+        h.state.rows.marketplace_listings = [
+            { id: L1, organization_id: ORG_ON, seller_id: SELLER, by_org: false, status: 'active' },
         ];
-        const listing = await getMarketplaceListing('L1', BUYER);
-        expect(listing?.considerations?.map((c) => c.label)).toEqual(['A', 'B', 'C']);
+    });
+
+    it('a non-owner cannot wipe/rewrite the listing bundle (the one 404 before anything is read, no child write)', async () => {
+        await expect(updateMarketplaceListing(
+            L1,
+            { considerations: [{ componentType: 'item', label: 'HIJACK', quantity: 1 }] },
+            ORG_ON, /* callerUserId (not the owner) */ 999, /* canModerate */ false,
+        )).rejects.toMatchObject({ clientCode: 'RECORD_GONE', httpStatus: 404 });
+        expect(h.state.inserted.marketplace_listing_considerations || []).toHaveLength(0);
+    });
+
+    it('the owner CAN replace their own listing bundle', async () => {
+        await updateMarketplaceListing(
+            L1,
+            { considerations: [{ componentType: 'item', label: 'Ares Ion', quantity: 3, qmCatalogId: 100 }] },
+            ORG_ON, SELLER, false,
+        );
+        const legs = h.state.inserted.marketplace_listing_considerations || [];
+        expect(legs).toHaveLength(1);
+        expect(legs[0].qm_catalog_id).toBe(100);
     });
 });
 
-describe('the read boundary', () => {
-    const src = readFileSync(resolve(__dirname, '..', 'lib', 'db', 'marketplace.ts'), 'utf8');
-
-    it('the agreed terms ride CONTRACT_SELECT and NOT the moderator projection', () => {
-        // A marketplace:admin moderator is not a party to the contract. REPORT_SELECT
-        // deliberately embeds only five contract identity fields, and widening it here
-        // would be the one real leak this port could introduce.
-        const report = src.slice(src.indexOf('const REPORT_SELECT'), src.indexOf(';', src.indexOf('const REPORT_SELECT')));
-        expect(report).not.toMatch(/consideration/);
-        expect(src.slice(src.indexOf('const CONTRACT_SELECT'), src.indexOf(';', src.indexOf('const CONTRACT_SELECT'))))
-            .toMatch(/considerations:marketplace_contract_considerations/);
-    });
-
-    it('the moderator projection embeds only contract IDENTITY, not its body', () => {
-        // Stated as the shape rather than as an absence, so adding any embed to
-        // REPORT_SELECT has to come through here deliberately.
-        const report = src.slice(src.indexOf('const REPORT_SELECT'), src.indexOf(';', src.indexOf('const REPORT_SELECT')));
-        expect(report).toMatch(/contract:marketplace_contracts\(id, title, status, seller_id, buyer_id\)/);
-    });
-
-    it('the propose ACTION forwards the legs — it is a field-by-field forward', () => {
-        // The db layer takes the whole object on create and update, but the propose
-        // ACTION destructures explicitly, so a new input field is silently dropped
-        // there and nowhere else. The db-layer tests above cannot see this.
-        const actions = readFileSync(resolve(__dirname, '..', 'api', 'actions', 'marketplace.ts'), 'utf8');
-        const handler = actions.slice(actions.indexOf("'marketplace:propose'"), actions.indexOf("'marketplace:accept'"));
-        expect(handler).toMatch(/considerations: p\.considerations/);
-        // …and the payload interface has to carry it, or TypeScript drops it earlier.
-        expect(actions).toMatch(/interface ProposePayload[^\n]*considerations\?:/);
-    });
-
-    it('carries no catalog reference at all', () => {
-        // A pin would route qm:view-gated catalog names onto a marketplace:view
-        // surface, and marketplace:view is customer-grantable.
-        const fields = src.slice(src.indexOf('const CONSIDERATION_FIELDS'), src.indexOf(';', src.indexOf('const CONSIDERATION_FIELDS')));
-        expect(fields).not.toMatch(/catalog|commodity/i);
-    });
-
-    it('never touches warehouse stock', () => {
-        const builder = src.slice(src.indexOf('function buildConsiderationRows'), src.indexOf('interface CategoryRow'));
-        expect(builder).not.toMatch(/warehouse/i);
-    });
-});
-
-describe('the moderator projection really is narrow, in behaviour not just in source', () => {
-    it('a report carries no leg field', async () => {
-        // The source scrape above is brittle — listMarketplaceReports builds through a
-        // builder variable, so a rename passes it while the query changes. This is the
-        // assertion that actually holds the line.
-        const { listMarketplaceReports } = await import('../lib/db/marketplace');
-        h.tables.marketplace_contracts = [{
-            id: 'C1', listing_id: 'L1', seller_id: SELLER, buyer_id: BUYER, kind: 'item',
-            title: 'T', status: 'accepted', proposed_by_id: BUYER,
+describe('propose freezes the proposer bundle onto the contract', () => {
+    beforeEach(() => {
+        h.state.rows.marketplace_listings = [{
+            id: L1, organization_id: ORG_ON, seller_id: SELLER, kind: 'item', listing_type: 'sell',
+            title: 'Quantum Drive', quantity: 5, quantity_claimed: 0, price_uec: 1000, price_type: 'fixed',
+            visibility: 'internal', status: 'active', warehouse_stock_id: null,
+            created_at: '2026-07-01T00:00:00Z', updated_at: '2026-07-01T00:00:00Z',
+            seller: null, category: null, organization: null, considerations: [],
         }];
-        h.tables.marketplace_contract_considerations = [
-            { id: 1, contract_id: 'C1', component_type: 'offer', label: 'SECRET-LEG', quantity: 1, notes: null, sort_order: 0 },
+    });
+
+    it('snapshots the proposer legs + uses the offered aUEC', async () => {
+        await proposeMarketplaceContract(
+            { listingId: L1, quantity: 2, considerations: [{ componentType: 'commodity', label: 'Gold', quantity: 10 }], offeredPriceUec: 750 },
+            BUYER, ORG_ON,
+        );
+        const contract = (h.state.inserted.marketplace_contracts || [])[0];
+        expect(contract.agreed_price_uec).toBe(750);           // proposer-offered, validated
+        const legs = h.state.inserted.marketplace_contract_considerations || [];
+        expect(legs).toHaveLength(1);
+        expect(legs[0].label).toBe('Gold');
+    });
+
+    it("names the listing's own org as the contract's listing org (036: the org pair onto the listing; a CHECK refuses a listing without it)", async () => {
+        await proposeMarketplaceContract({ listingId: L1, quantity: 1 }, BUYER, ORG_ON);
+        const contract = (h.state.inserted.marketplace_contracts || [])[0];
+        expect(contract.listing_id).toBe(L1);
+        expect(contract.listing_org_id).toBe(ORG_ON);
+        expect(contract.listing_org_id).toBe(contract.seller_org_id);   // a sell listing's owner is the seller side
+    });
+
+    it('ignores barter payloads on propose when barter is disabled', async () => {
+        h.state.rows.marketplace_listings[0].organization_id = ORG_OFF;
+        await proposeMarketplaceContract(
+            { listingId: L1, quantity: 1, considerations: [{ componentType: 'commodity', label: 'Gold', quantity: 10 }], offeredPriceUec: 1 },
+            BUYER, ORG_OFF,
+        );
+        expect(h.state.inserted.marketplace_contract_considerations || []).toHaveLength(0);
+        const contract = (h.state.inserted.marketplace_contracts || [])[0];
+        expect(contract.agreed_price_uec).toBe(1000);          // listing-derived, not the offered 1
+    });
+});
+
+describe('barter insert-failure rollback (atomicity)', () => {
+    it('createMarketplaceListing rolls back the listing when the consideration insert fails', async () => {
+        h.errorOnInsert.add('marketplace_listing_considerations');
+        await expect(createMarketplaceListing(
+            listingInput({ considerations: [{ componentType: 'item', label: 'X', quantity: 1 }] }),
+            SELLER, ORG_ON,
+        )).rejects.toThrow();
+        // The just-created listing must NOT survive — the compensating delete ran.
+        expect(h.state.rows.marketplace_listings || []).toHaveLength(0);
+    });
+
+    it('updateMarketplaceListing preserves the prior bundle when the new insert fails (insert-before-delete)', async () => {
+        h.state.rows.marketplace_listings = [{ id: L1, organization_id: ORG_ON, seller_id: SELLER, by_org: false, status: 'active' }];
+        h.state.rows.marketplace_listing_considerations = [
+            { id: 'old1', listing_id: L1, component_type: 'item', label: 'OLD-A', qm_catalog_id: null, commodity_id: null, quantity: 1, notes: null, sort_order: 0 },
+            { id: 'old2', listing_id: L1, component_type: 'commodity', label: 'OLD-B', qm_catalog_id: null, commodity_id: null, quantity: 2, notes: null, sort_order: 1 },
         ];
-        h.tables.marketplace_reports = [{
-            id: 1, listing_id: null, contract_id: 'C1', reporter_id: 99, reason_category: 'spam',
-            details: null, status: 'open', created_at: 'now', resolved_at: null, resolved_by_id: null, resolution_note: null,
+        h.errorOnInsert.add('marketplace_listing_considerations');
+        await expect(updateMarketplaceListing(
+            L1, { considerations: [{ componentType: 'item', label: 'NEW', quantity: 5 }] }, ORG_ON, SELLER, false,
+        )).rejects.toThrow();
+        // The old bundle is intact — the id-scoped delete never ran (insert threw first).
+        const legs = h.state.rows.marketplace_listing_considerations || [];
+        expect(legs.map(l => l.label).sort()).toEqual(['OLD-A', 'OLD-B']);
+    });
+
+    it('propose rolls back the pending contract when the barter leg insert fails', async () => {
+        h.state.rows.marketplace_listings = [{
+            id: L1, organization_id: ORG_ON, seller_id: SELLER, kind: 'item', listing_type: 'sell',
+            title: 'Quantum Drive', quantity: 5, quantity_claimed: 0, price_uec: 1000, price_type: 'fixed',
+            visibility: 'internal', status: 'active', warehouse_stock_id: null,
+            created_at: '2026-07-01T00:00:00Z', updated_at: '2026-07-01T00:00:00Z',
+            seller: null, category: null, organization: null, considerations: [],
         }];
-        const reports = await listMarketplaceReports('all');
-        expect(reports.length).toBe(1);
-        expect(JSON.stringify(reports), 'a moderator must not receive the agreed barter terms')
-            .not.toContain('SECRET-LEG');
+        h.errorOnInsert.add('marketplace_contract_considerations');
+        await expect(proposeMarketplaceContract(
+            { listingId: L1, quantity: 1, considerations: [{ componentType: 'commodity', label: 'Gold', quantity: 10 }] },
+            BUYER, ORG_ON,
+        )).rejects.toThrow();
+        // The just-created 'proposed' contract must NOT survive the failed leg insert.
+        expect(h.state.rows.marketplace_contracts || []).toHaveLength(0);
     });
 });

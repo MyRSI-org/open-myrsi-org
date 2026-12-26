@@ -1,4 +1,8 @@
-// Import-boundary re-exports of Government domain types. Canonical definitions live in the root types.ts.
+// Re-exports of Government domain types for future-PR cleanliness.
+// This file establishes the import boundary for the Government domain so consumers
+// can migrate from `import { GovernmentConfig, ... } from '../types'` to
+// `import { GovernmentConfig, ... } from '../types/government'` over time.
+// No types are moved yet — these are pure re-exports from the canonical types.ts.
 
 export type {
     GovernmentConfig,

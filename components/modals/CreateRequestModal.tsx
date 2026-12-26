@@ -1,36 +1,90 @@
-
 import React, { useState, useCallback, useMemo } from 'react';
-import { ServiceType, UrgencyLevel, ThreatLevel, HydratedServiceRequest, ServiceRequestStatus } from '../../types';
+import { refusalWords } from '../shared/ui/surface/refusalWords';
+import { ServiceType, UrgencyLevel, ThreatLevel } from '../../types';
+import type { DutyMode } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRequests } from '../../contexts/RequestsContext';
 import { useData } from '../../contexts/DataContext';
 import { useMembers } from '../../contexts/MembersContext';
 import { useConfig } from '../../contexts/ConfigContext';
+import { useNavActions } from '../../contexts/useNavActions';
+import { useNotification } from '../../contexts/NotificationContext';
+import { readFiledRequest, FILED_UNREAD_TITLE, FILED_UNREAD_WORDS } from './readFiledRequest';
+import { useIsClient } from '../../hooks/useIsClient';
 
 import LocationInput from '../ui/LocationInput';
-import WindowFrame from '../layout/WindowFrame';
-import { useNavigation } from '../../contexts/NavigationContext';
-import { mayRaiseRequest } from '../../lib/requestLifecycle';
+import { Banner, Modal, ActionButton, Field, Select, TextInput, TextArea } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
+import { ACTIVE_REQUEST_STATUSES } from '../../lib/requestStates';
+import { REQUEST_PARTY_HANDLES_MAX, REQUEST_PARTY_INFO_MAX, partyHandleOf } from '../../lib/requestParty';
+import { normaliseHandleInput } from '../../lib/rsiHandle';
+import { REQUEST_LOCK_FLOOR, REQUEST_LOCK_WORDS } from '../../lib/reputation';
+import { clientInviteOf } from '../../lib/brandIdentity';
 
 interface CreateRequestModalProps {
     isOpen: boolean;
     onClose: () => void;
 }
 
+const EYEBROW = 'Service request';
+
+/**
+ * The one reading, said in words above an OPEN form. Nobody on duty is a warning, never a
+ * refusal: the request still goes and waits as Submitted. Mode off says the org does not run
+ * shifts; mode availability with nobody up says so and that a crew may come on. Both request
+ * forms render this so the two copies cannot drift; a viewer with somebody on duty sees
+ * nothing. A reading that could not be taken says that, never that nobody is on duty.
+ */
+export const RequestDutyWarning: React.FC<{ mode: DutyMode | undefined; onDutyCount: number; unread?: boolean; orgName: string }> = ({ mode, onDutyCount, unread = false, orgName }) => {
+    if (unread) {
+        return (
+            <Banner tone="info" title={`Couldn't read who is on duty at ${orgName}.`} data-testid="duty-warning">
+                You can still send this. It will wait until a crew picks it up, and it is possible nobody will be able to respond.
+            </Banner>
+        );
+    }
+    if (mode === 'off') {
+        return (
+            <Banner tone="info" title="This org does not run shifts." data-testid="duty-warning">
+                You can still send this. It will wait for a member to see it, and it is possible nobody will be able to respond.
+            </Banner>
+        );
+    }
+    if (onDutyCount === 0) {
+        return (
+            <Banner tone="warn" title={`No units are on duty at ${orgName} right now.`} data-testid="duty-warning">
+                You can still send this. It will wait until a crew comes on shift, and it is possible nobody will be able to respond. If it is urgent, try another org.
+            </Banner>
+        );
+    }
+    return null;
+};
+
+/**
+ * The client-home door (the server stamps the door). Every field stays, the duty warning
+ * stays, the two edge frames stay.
+ */
 const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose }) => {
+    const discardQuestion = useDiscardQuestion();
     const { currentUser } = useAuth();
     const { createRequest } = useRequests();
-    const { refreshRequests, refreshMainState, hydratedServiceRequests } = useData();
-    const { anyStaffOnDuty } = useMembers();
-    const { brandingConfig, heroCardConfig, serviceTypes } = useConfig();
-    const { viewRequestDetails } = useNavigation();
+    const { refreshRequests, hydratedServiceRequests } = useData();
+    const { onDutyCount, dutyMode, dutyUnknown } = useMembers();
+    const { brandingConfig, heroCardConfig, publicPageConfig, serviceTypes } = useConfig();
+    // The invite clients see: Clients' different invite, else the one on Branding › Identity.
+    const clientInvite = clientInviteOf(heroCardConfig, publicPageConfig);
+    const { viewRequestDetails, setActiveView } = useNavActions();
+    const { addToast } = useNotification();
 
+    // Only refresh the active-request gate on open. The duty reading (dutyMode /
+    // onDutyCount) and service-type/config state this modal reads are already kept
+    // fresh over the baseline realtime channel (duty_update / settings_update), so the
+    // previous force-refetch of the whole heavy 'main' subset on every open was pure waste.
     React.useEffect(() => {
         if (isOpen) {
-            refreshMainState();
             refreshRequests();
         }
-    }, [isOpen, refreshMainState, refreshRequests]);
+    }, [isOpen, refreshRequests]);
 
     // Default to the first available active service type or fall back to empty string (which will require selection)
     const activeServiceTypes = useMemo(() => serviceTypes.filter(t => t.isActive), [serviceTypes]);
@@ -47,37 +101,40 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
     const [isLoading, setIsLoading] = useState(false);
     const [submissionError, setSubmissionError] = useState<string | null>(null);
 
-    const isClient = currentUser?.role === 'Client';
+    // Server-backed reading, not `members.some(...)`. A Client is no longer sent the roster
+    // (api/query.ts projects it to their own row), so deriving this from `members` would always read
+    // nobody for the very users the warning is FOR. The v15 block ("Service Unavailable") stood here
+    // for Clients; the same audience, a different answer. The Client ROLE ID (useIsClient), never
+    // the derived tier: a permission-light member role reads as 'Client' by tier and would be shown
+    // the client's warnings and the reputation floor.
+    const isClient = useIsClient();
+    const dutyUnread = dutyUnknown && dutyMode !== 'off';
+    const showDutyWarning = isClient && (dutyMode === 'off' || dutyUnread || onDutyCount === 0);
 
+    // One active request per client (server-enforced too). The active set is the shared
+    // module's, so a QUEUED row (Submitted + reason) counts — a client cannot stack
+    // requests while nobody is on duty.
     const clientHasActiveRequest = useMemo(() => {
         if (!currentUser || currentUser.role !== 'Client') return false;
-        return hydratedServiceRequests.some(r =>
-            r.clientId === currentUser.id &&
-            [
-                ServiceRequestStatus.Submitted,
-                ServiceRequestStatus.Triaged,
-                ServiceRequestStatus.Accepted,
-                ServiceRequestStatus.InProgress
-            ].includes(r.status)
-        );
+        return hydratedServiceRequests.some(r => r.clientId === currentUser.id && ACTIVE_REQUEST_STATUSES.includes(r.status));
     }, [currentUser, hydratedServiceRequests]);
 
     const handleAddHandle = (e: React.MouseEvent | React.KeyboardEvent) => {
         e.preventDefault();
-        const trimmed = currentHandle.trim();
-        if (trimmed && !partyHandles.includes(trimmed)) {
-            setPartyHandles([...partyHandles, trimmed]);
-            setCurrentHandle('');
-        }
+        // The server's rule (lib/requestParty.ts): an RSI-handle-shaped name, once whatever its case, the party bounded.
+        const handle = partyHandleOf(normaliseHandleInput(currentHandle));
+        if (!handle || partyHandles.length >= REQUEST_PARTY_HANDLES_MAX) return;
+        if (!partyHandles.some((h) => h.toLowerCase() === handle.toLowerCase())) setPartyHandles([...partyHandles, handle]);
+        setCurrentHandle('');
     };
 
     const handleRemoveHandle = (handle: string) => {
         setPartyHandles(partyHandles.filter(h => h !== handle));
     };
 
-    const handleSubmit = useCallback(async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleSubmit = useCallback(async () => {
         if (!currentUser) return;
+        if (isClient && !tosAgreed) return;
 
         if (description.trim() && location.trim()) {
             setIsLoading(true);
@@ -87,344 +144,199 @@ const CreateRequestModal: React.FC<CreateRequestModalProps> = ({ isOpen, onClose
                     threatLevel, partyInfo: partyInfo.trim() || undefined,
                     secondaryClientHandles: partyHandles
                 });
-
-                await refreshRequests();
-
-                // Optimistic UI
-                const dummyReq: HydratedServiceRequest = {
-                    id: newId, serviceType, location, description, status: ServiceRequestStatus.Submitted,
-                    urgency, threatLevel, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-                    client: currentUser, clientId: currentUser.id, assignedMembers: [], assignedMemberIds: [],
-                    secondaryClientHandles: partyHandles, statusHistory: [], hydratedStatusHistory: [],
-                    partyInfo: partyInfo.trim() || undefined,
-                    rated: false, clientRating: undefined, clientFeedback: undefined
-                };
-
+                // The detail opens on the row the server holds, read back by id; never one made up here.
+                const filed = await readFiledRequest(newId);
                 onClose();
-                viewRequestDetails(dummyReq);
-            } catch (err: any) {
-                console.error("Failed to create request:", err);
-                const msg = err?.message || err?.toString() || '';
-                // Order matters: the standing refusal also contains "Action Blocked", so it
-                // has to be matched FIRST or it renders as the active-request copy — telling a
-                // permanently-blocked account to wait for a request it does not have.
-                if (msg.toLowerCase().includes('standing')) {
-                    setSubmissionError('Your standing is too low to raise a service request. Contact command to have it reviewed — retrying will not help.');
-                } else if (msg.toLowerCase().includes('already have an active') || msg.toLowerCase().includes('action blocked')) {
+                if (filed) viewRequestDetails(filed);
+                else {
+                    setActiveView('requests');
+                    addToast(FILED_UNREAD_TITLE, null, '', { variant: 'success', description: FILED_UNREAD_WORDS });
+                }
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err ?? '');
+                if (msg.toLowerCase().includes('already have an active') || msg.toLowerCase().includes('action blocked')) {
                     setSubmissionError('You already have an active service request. Please use "Log Ad-Hoc" for additional requests, or wait for your current request to complete.');
                 } else {
-                    setSubmissionError('Failed to create request. Please try again or contact support if the issue persists.');
+                    setSubmissionError(refusalWords(err, 'The request could not be sent. Try again.'));
                 }
             } finally {
                 setIsLoading(false);
             }
         }
-    }, [createRequest, serviceType, location, description, urgency, threatLevel, partyInfo, partyHandles, onClose, viewRequestDetails, currentUser, refreshRequests]);
+    }, [createRequest, serviceType, location, description, urgency, threatLevel, partyInfo, partyHandles, onClose, viewRequestDetails, setActiveView, addToast, currentUser, isClient, tosAgreed]);
 
-    // Check for Low Reputation Standing
-    // Shared with the server (lib/requestLifecycle.ts). Behaviour-identical to the old
-    // inline `reputation <= 10`, because types.ts declares reputation as a required number
-    // and the mapper coerces a missing column to 0.
-    if (currentUser && !mayRaiseRequest(currentUser.reputation)) {
+    const dirty = location !== '' || description !== '' || partyInfo !== '' || partyHandles.length > 0 || currentHandle !== '';
+
+    // The reputation floor (server-enforced in createServiceRequest; mirrored here so the form is
+    // not offered). The word is "reputation", never "standing". Clients only: a member's own request
+    // is never floored on reputation, here or on the server. One floor and one sentence with the
+    // server's refusal (lib/reputation.ts).
+    if (isClient && currentUser && currentUser.reputation !== undefined && currentUser.reputation <= REQUEST_LOCK_FLOOR) {
         return (
-            <WindowFrame
-                isOpen={isOpen}
+            <Modal
+                open={isOpen}
                 onClose={onClose}
-                title="Access Restricted"
-                subtitle="Standing Protocol"
-                icon="fa-solid fa-user-lock"
-                color="red"
-                width="max-w-md"
+                eyebrow={EYEBROW}
+                title="Access restricted"
+                tone="danger"
+                size="confirm"
+                footer={(
+                    <>
+                        <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
+                        {clientInvite && (
+                            <ActionButton href={clientInvite} target="_blank" icon={<i className="fa-brands fa-discord" />}>Open Discord</ActionButton>
+                        )}
+                    </>
+                )}
             >
-                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6">
-                    <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center text-red-500 border border-red-500/20 shadow-[0_0_30px_rgba(239,68,68,0.1)]">
-                        <i className="fa-solid fa-user-lock text-4xl"></i>
-                    </div>
-                    <div>
-                        <h3 className="text-white font-bold text-xl uppercase tracking-wider">Service Access Restricted</h3>
-                        <p className="text-slate-400 text-sm mt-3 leading-relaxed">
-                            Your account reputation standing is currently too low to initiate automated service requests.
-                            Please contact <span className="text-white font-bold">{brandingConfig.name || 'Organisation'}</span> command via Discord to review your standing.
-                        </p>
-                    </div>
-                    <a
-                        href={heroCardConfig.discordUrl || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full py-4 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-lg text-xs uppercase tracking-[0.2em] flex items-center justify-center group transition-all"
-                    >
-                        <i className="fa-brands fa-discord mr-2 text-base group-hover:animate-pulse"></i> Open Discord Uplink
-                    </a>
-                    <p className="text-[10px] text-slate-600 font-mono uppercase tracking-widest">ERROR_CODE: REP_LOW_RESTRICT</p>
-                </div>
-            </WindowFrame>
+                <p className="text-ink-2">
+                    {REQUEST_LOCK_WORDS}{' '}
+                    Contact <span className="text-ink font-semibold">{brandingConfig.name || 'the org'}</span> command via Discord to have it reviewed.
+                </p>
+            </Modal>
         );
     }
 
-    // Check for Existing Active Request
+    // One active request at a time.
     if (isClient && clientHasActiveRequest) {
         return (
-            <WindowFrame
-                isOpen={isOpen}
+            <Modal
+                open={isOpen}
                 onClose={onClose}
-                title="Active Request Found"
-                subtitle="System Override"
-                icon="fa-solid fa-ban"
-                color="slate"
-                width="max-w-md"
+                eyebrow={EYEBROW}
+                title="You already have an active request"
+                size="confirm"
+                footer={<ActionButton onClick={onClose}>Acknowledge</ActionButton>}
             >
-                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6 h-full">
-                    <div className="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center text-slate-500 mb-2 ring-4 ring-slate-800 shadow-inner">
-                        <i className="fa-solid fa-spinner animate-spin-slow text-3xl"></i>
-                    </div>
-                    <div>
-                        <h3 className="text-white font-bold text-xl">Mission In Progress</h3>
-                        <p className="text-slate-400 text-sm mt-3 leading-relaxed">
-                            You already have an active service request in the queue.
-                            Please wait for your current operation to conclude before submitting a new one.
-                        </p>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="w-full py-4 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-lg text-xs uppercase tracking-[0.2em] flex items-center justify-center group transition-all"
-                    >
-                        Acknowledge
-                    </button>
-                </div>
-            </WindowFrame>
+                <p className="text-ink-2">
+                    Wait for your current request to close before raising a new one.
+                </p>
+            </Modal>
         );
     }
-
-    // Availability unknown: the server's probe faulted. Deny the form — unknown must
-    // not widen — but do NOT tell the customer there is nobody on duty, which would
-    // assert a fact we do not have. Retry re-runs the {force:true} refreshMainState()
-    // the mount effect above uses.
-    if (isClient && anyStaffOnDuty === null) {
-        return (
-            <WindowFrame
-                isOpen={isOpen}
-                onClose={onClose}
-                title="Availability Unknown"
-                subtitle="Could not confirm unit availability"
-                icon="fa-solid fa-triangle-exclamation"
-                color="slate"
-                width="max-w-md"
-            >
-                <div className="p-6 text-center space-y-4">
-                    <p className="text-slate-400 text-sm leading-relaxed">
-                        We could not confirm whether any {brandingConfig.name || 'organization'} units are on duty.
-                    </p>
-                    <button
-                        type="button"
-                        onClick={() => { void refreshMainState(); }}
-                        className="text-xs font-bold text-sky-400 hover:text-white uppercase tracking-widest"
-                    >
-                        Retry
-                    </button>
-                </div>
-            </WindowFrame>
-        );
-    }
-
-    // Check for No Service Availability for Clients
-    if (isClient && !anyStaffOnDuty) {
-        return (
-            <WindowFrame
-                isOpen={isOpen}
-                onClose={onClose}
-                title="Service Unavailable"
-                subtitle="Offline Status"
-                icon="fa-solid fa-store-slash"
-                color="slate"
-                width="max-w-md"
-            >
-                <div className="flex flex-col items-center justify-center p-8 text-center space-y-6 h-full">
-                    <div className="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center text-slate-500 mb-2 ring-4 ring-slate-800 shadow-inner">
-                        <i className="fa-solid fa-store-slash text-3xl"></i>
-                    </div>
-                    <div>
-                        <h3 className="text-white font-bold text-xl">No Units Available</h3>
-                        <p className="text-slate-400 text-sm mt-3 leading-relaxed">
-                            There are currently no {brandingConfig.name || 'organization'} units on duty to respond to new requests.
-                            Please check back later or contact us via Discord for immediate assistance.
-                        </p>
-                    </div>
-                    <a
-                        href={heroCardConfig.discordUrl || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full py-4 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-lg text-xs uppercase tracking-[0.2em] flex items-center justify-center group transition-all"
-                    >
-                        <i className="fa-brands fa-discord mr-2 text-base group-hover:animate-pulse"></i> Contact Command
-                    </a>
-                </div>
-            </WindowFrame>
-        );
-    }
-
-    const inputClass = "w-full bg-slate-950/50 border border-slate-700 rounded-lg p-2.5 text-white text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500/50 outline-hidden transition-all";
-    const labelClass = "block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5";
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Create Service Request"
-            subtitle="New Mission Profile"
-            icon="fa-solid fa-satellite-dish"
-            color="sky"
-            width="max-w-xl"
+            eyebrow={EYEBROW}
+            title="Create a service request"
+            consequence="The crew reads what you write here, verbatim."
+            size="wide"
+            dirty={dirty}
+            confirmDiscard={discardQuestion}
+            onSubmit={() => { void handleSubmit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton type="submit" loading={isLoading} disabled={isClient && !tosAgreed}>
+                        {showDutyWarning && !dutyUnread ? 'Send anyway' : 'Submit request'}
+                    </ActionButton>
+                </>
+            )}
         >
-            <form onSubmit={handleSubmit} className="flex flex-col h-full">
-                <div className="p-6 space-y-5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div>
-                            <label className={labelClass}>Service Type</label>
-                            <select
-                                value={serviceType}
-                                onChange={(e) => setServiceType(e.target.value)}
-                                className={inputClass}
-                                disabled={isLoading}
-                            >
-                                {activeServiceTypes.map(t => (
-                                    <option key={t.id} value={t.name}>{t.name}</option>
-                                ))}
-                            </select>
-                        </div>
-                        {!isClient && (
-                            <div>
-                                <label className={labelClass}>Urgency</label>
-                                <select
-                                    value={urgency}
-                                    onChange={(e) => setUrgency(e.target.value as UrgencyLevel)}
-                                    className={inputClass}
-                                    disabled={isLoading}
-                                >
-                                    {Object.values(UrgencyLevel).map(level => <option key={level} value={level}>{level}</option>)}
-                                </select>
-                            </div>
-                        )}
-                    </div>
+            <div className="space-y-5">
+                {showDutyWarning && (
+                    <RequestDutyWarning mode={dutyMode} onDutyCount={onDutyCount} unread={dutyUnread} orgName={brandingConfig.name || 'this org'} />
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <Field label="Service type">
+                        <Select value={serviceType} onChange={(e) => setServiceType(e.target.value)} disabled={isLoading}>
+                            {activeServiceTypes.map(t => (
+                                <option key={t.id} value={t.name}>{t.name}</option>
+                            ))}
+                        </Select>
+                    </Field>
+                    {!isClient && (
+                        <Field label="Urgency">
+                            <Select value={urgency} onChange={(e) => setUrgency(e.target.value as UrgencyLevel)} disabled={isLoading}>
+                                {Object.values(UrgencyLevel).map(level => <option key={level} value={level}>{level}</option>)}
+                            </Select>
+                        </Field>
+                    )}
+                </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                        <div>
-                            <label className={labelClass}>Location</label>
-                            <LocationInput value={location} onChange={setLocation} disabled={isLoading} />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Threat Level</label>
-                            <select
-                                value={threatLevel}
-                                onChange={(e) => setThreatLevel(e.target.value as ThreatLevel)}
-                                className={inputClass}
-                                disabled={isLoading}
-                            >
-                                {Object.values(ThreatLevel).map(level => <option key={level} value={level}>{level}</option>)}
-                            </select>
-                        </div>
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <Field label="Location">
+                        <LocationInput value={location} onChange={setLocation} disabled={isLoading} />
+                    </Field>
+                    <Field label="Threat level">
+                        <Select value={threatLevel} onChange={(e) => setThreatLevel(e.target.value as ThreatLevel)} disabled={isLoading}>
+                            {Object.values(ThreatLevel).map(level => <option key={level} value={level}>{level}</option>)}
+                        </Select>
+                    </Field>
+                </div>
 
-                    {/* Party Section */}
-                    <div className="bg-slate-800/30 p-4 rounded-xl border border-slate-700/50">
-                        <label className={labelClass}>Additional Party Members</label>
-                        <div className="flex gap-2 mb-3">
-                            <input
+                {/* Party */}
+                <div className="bg-well border border-line rounded-[10px] p-4 space-y-3">
+                    <Field label="Additional party members">
+                        <div className="flex gap-2">
+                            <TextInput
                                 type="text"
+                                autoComplete="off"
                                 value={currentHandle}
                                 onChange={(e) => setCurrentHandle(e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') handleAddHandle(e); }}
                                 placeholder="RSI Handle (e.g. Maverick)"
-                                className={inputClass}
                                 disabled={isLoading}
                             />
-                            <button
-                                type="button"
-                                onClick={handleAddHandle}
-                                disabled={!currentHandle.trim() || isLoading}
-                                className="px-4 bg-slate-700 hover:bg-slate-600 text-sky-400 rounded-lg transition-colors border border-slate-600"
-                            >
-                                <i className="fa-solid fa-plus"></i>
-                            </button>
+                            <ActionButton variant="ghost" onClick={handleAddHandle} disabled={!partyHandleOf(normaliseHandleInput(currentHandle)) || partyHandles.length >= REQUEST_PARTY_HANDLES_MAX || isLoading} aria-label="Add party member" icon={<i className="fa-solid fa-plus" />} />
                         </div>
+                    </Field>
 
-                        <div className="flex flex-wrap gap-2 mb-3">
+                    {partyHandles.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
                             {partyHandles.map(handle => (
-                                <span key={handle} className="bg-slate-900 text-slate-300 px-2 py-1 rounded-sm text-xs border border-slate-700 flex items-center">
+                                // Not a Chip: the kit chip uppercases, and a handle is spelled the way the client typed it.
+                                <span key={handle} className="inline-flex items-center gap-1.5 bg-panel text-ink-2 border border-line rounded-md px-2 py-1 text-[12px] font-mono">
                                     {handle}
-                                    <button onClick={() => handleRemoveHandle(handle)} className="ml-2 text-red-400 hover:text-red-300"><i className="fa-solid fa-xmark"></i></button>
+                                    <button type="button" onClick={() => handleRemoveHandle(handle)} aria-label={`Remove ${handle}`} className="text-mute hover:text-risk">
+                                        <i className="fa-solid fa-xmark" aria-hidden="true" />
+                                    </button>
                                 </span>
                             ))}
                         </div>
-                        <input
+                    )}
+                    <Field label="Party status">
+                        <TextInput
                             type="text"
+                            autoComplete="off"
                             value={partyInfo}
+                            maxLength={REQUEST_PARTY_INFO_MAX}
                             onChange={(e) => setPartyInfo(e.target.value)}
                             placeholder="Party Status / Context (e.g. All injured, 1 ship)"
-                            className={inputClass}
                             disabled={isLoading}
                         />
-                    </div>
-
-                    <div>
-                        <label className={labelClass}>Description</label>
-                        <textarea
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            rows={4}
-                            placeholder="Provide detailed briefing..."
-                            className={`${inputClass} resize-none`}
-                            required
-                            disabled={isLoading}
-                        />
-                    </div>
-
-                    {isClient && (
-                        <label className="flex items-center space-x-3 text-slate-300 cursor-pointer group p-2 rounded-sm hover:bg-slate-800/50 transition-colors">
-                            <input
-                                type="checkbox"
-                                checked={tosAgreed}
-                                onChange={(e) => setTosAgreed(e.target.checked)}
-                                className="h-4 w-4 rounded-sm bg-slate-900 border-slate-600 text-sky-500 focus:ring-sky-500 transition-colors"
-                                disabled={isLoading}
-                            />
-                            <span className="text-xs">I agree to the Terms of Service.</span>
-                        </label>
-                    )}
+                    </Field>
                 </div>
 
-                {/* Footer */}
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex flex-col gap-3 rounded-b-xl">
-                    {submissionError && (
-                        <div className="flex items-start gap-3 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
-                            <i className="fa-solid fa-circle-exclamation text-red-400 mt-0.5 shrink-0"></i>
-                            <div className="flex-1">
-                                <p className="text-sm text-red-300">{submissionError}</p>
-                            </div>
-                            <button onClick={() => setSubmissionError(null)} className="text-red-400/60 hover:text-red-300 shrink-0">
-                                <i className="fa-solid fa-xmark text-xs"></i>
-                            </button>
-                        </div>
-                    )}
-                    <div className="flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors"
+                <Field label="Description" required>
+                    <TextArea
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="Provide detailed briefing..."
                         disabled={isLoading}
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={isLoading || (isClient && !tosAgreed)}
-                        className="px-6 py-2 bg-sky-500/10 text-sky-400 border border-sky-500/50 hover:bg-sky-500/20 hover:shadow-[0_0_15px_rgba(14,165,233,0.3)] rounded-lg text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Submit Request'}
-                    </button>
-                    </div>
-                </div>
-            </form>
-        </WindowFrame>
+                    />
+                </Field>
+
+                {isClient && (
+                    <label className="flex items-center gap-3 text-ink-2 cursor-pointer">
+                        <input
+                            type="checkbox"
+                            checked={tosAgreed}
+                            onChange={(e) => setTosAgreed(e.target.checked)}
+                            className="size-4 rounded-sm bg-well border-line accent-accent"
+                            disabled={isLoading}
+                        />
+                        <span className="text-[12.5px]">I agree to the Terms of Service.</span>
+                    </label>
+                )}
+
+                {submissionError && (
+                    <Banner tone="risk" title={submissionError} action={<ActionButton variant="link" onClick={() => setSubmissionError(null)}>Dismiss</ActionButton>} />
+                )}
+            </div>
+        </Modal>
     );
 };
 

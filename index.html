@@ -3,39 +3,41 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>My RSI Org - Star Citizen Organization Management Dashboard</title>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>My RSI Org - Star Citizen Organisation Management Dashboard</title>
+    
     <!-- Dynamic PWA Manifest (Loads from DB Config via API) -->
     <link rel="manifest" href="/api/manifest" id="manifest-link">
     
-    <!-- Fallback/Default Icons (Will be overridden by SSR or Manifest) -->
-    <link rel="apple-touch-icon" href="/icon.svg">
-    <link rel="icon" href="/icon.svg">
+    <!-- The MyRSI icons (lib/pwaIcons.ts HOUSE_HEAD_ICON_LINKS); the server puts an org's own in their place -->
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
     
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#060a12">
+    <meta name="color-scheme" content="dark">
 
     <!-- Open Graph / Social Media Meta Tags (Placeholders for SSR Injection) -->
     <meta name="description" content="The ultimate operations dashboard for your Star Citizen organization. Manage membership, handle service requests, coordinate operations and share intelligence with allied orgs."/>
-    <meta property="og:title" content="My RSI Org - Star Citizen Organization Management Dashboard" />
+    <meta property="og:title" content="My RSI Org - Star Citizen Organisation Management Dashboard" />
     <meta property="og:description" content="The ultimate operations dashboard for your Star Citizen organization. Manage membership, handle service requests, coordinate operations and share intelligence with allied orgs." />
-    <meta property="og:image" content="/media/opengraph.jpg" />
+    <meta property="og:image" content="/media/myrsi_org.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="My RSI Org" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="My RSI Org - Star Citizen Organization Management Dashboard" />
+    <meta name="twitter:title" content="My RSI Org - Star Citizen Organisation Management Dashboard" />
     <meta name="twitter:description" content="The ultimate operations dashboard for your Star Citizen organization. Manage membership, handle service requests, coordinate operations and share intelligence with allied orgs." />
-    <meta name="twitter:image" content="/media/opengraph.jpg" />
-    <meta property="og:url" content="https://yourdomain.com/" />
+    <meta name="twitter:image" content="/media/myrsi_org.png" />
     <meta name="keywords" content="Star Citizen, organization management, org dashboard, RSI, Star Citizen org tool, fleet management, personnel management, Star Citizen operations, SC org manager" />
 
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
 <link rel="stylesheet" href="/index.css">
 </head>
-  <body class="bg-slate-900 text-slate-300">
+  <body class="bg-ground">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
     <script src="/pwa-init.js" defer></script>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { stripHtml, stripHtmlSingleLine } from '../lib/textSanitize';
-import { requireUuid, requireIntId } from '../lib/pgrest';
+import { requireUuid, requireIntId, requireStripeId } from '../lib/pgrest';
 import { sanitizePublicLinkUrl } from '../lib/linkUrl';
 
 describe('stripHtml', () => {
@@ -69,6 +69,18 @@ describe('requireIntId', () => {
         expect(() => requireIntId(1.5)).toThrow();
         expect(() => requireIntId(NaN)).toThrow();
         expect(() => requireIntId(Infinity)).toThrow();
+    });
+});
+
+describe('requireStripeId', () => {
+    it('accepts typical Stripe IDs', () => {
+        expect(requireStripeId('price_1SvRGEPuMG7ViqiaDx3EbsgG')).toBe('price_1SvRGEPuMG7ViqiaDx3EbsgG');
+    });
+
+    it('rejects injection payloads', () => {
+        expect(() => requireStripeId('price_1,x.eq.y')).toThrow();
+        expect(() => requireStripeId('price_1.anything')).toThrow();
+        expect(() => requireStripeId('')).toThrow();
     });
 });
 

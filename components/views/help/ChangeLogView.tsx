@@ -1,210 +1,465 @@
-
-import React from 'react';
-import CallsignChip from '../../shared/ui/CallsignChip';
+import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { onWhatChangedWhole, takeHelpLanding, takeWhatChangedWhole } from '../../../lib/help/landing';
+import { ActionButton, EmptyNote, MonoLabel, Panel, ReadFailed, SectionHead, Segmented } from '../../shared/ui';
+import FilterBar from '../../shared/ui/surface/FilterBar';
+import PageBody from '../../shared/ui/surface/PageBody';
+import { cx } from '../../shared/ui/surface/cx';
+import { useAuth } from '../../../contexts/AuthContext';
+import { useData } from '../../../contexts/DataContext';
+import { useConfig } from '../../../contexts/ConfigContext';
+import { useNavActions } from '../../../contexts/useNavActions';
+import { useViewGateContext } from '../../../hooks/useJumpTo';
+import apiService from '../../../services/apiService';
+import { moduleSpec } from '../../../lib/modules';
+import { parseAddress, takeHeldChangelogAnchor, viewForLink } from '../../../lib/addressable';
+import { consoleAddressPage } from '../../../lib/navManifest';
+import { prefersReducedMotion } from '../../../lib/motion';
+import { briefingViewerAllowed } from '../../../lib/releaseBriefing';
+import { RELEASE_KEY } from '../../../lib/version';
+import {
+    PERMISSION_WORDS, RELEASES, releaseAnchor, releaseIsoDate,
+    type ChangelogLink, type Release, type ReleaseLine,
+} from '../../../lib/changelog/releases';
+import { compareVersions } from '../../../lib/changelog/compareVersions';
+import {
+    affectsReader, lastReadRelease, linkOpens, readLastRead, readReadChoice, writeLastRead, writeReadChoice, type ReadChoice,
+} from '../../../lib/changelog/readerFacts';
+import {
+    SEARCH_MAX, branchRelease, forYouIdOf, isPrevious, kindIdOf, kindsOf, lineIdOf, lineMatches, releaseTreatment, searchWords,
+    timelineNodes, whatChangedHome, type RailKind,
+} from '../../../lib/changelog/pageShape';
+import { landCredits, type CreditPerson } from '../../../lib/changelog/credits';
+import WhatChangedForYou, { type WhatChangedLanding, type WhatChangedState } from './WhatChangedForYou';
+import HelpFrame from './HelpFrame';
+import ReleaseSection, { type ReleaseView } from './changelog/ReleaseSection';
+import ReleaseRail from './changelog/ReleaseRail';
+import WhereBar from './changelog/WhereBar';
+import { useReleaseSpy, type SpiedPart } from './changelog/useReleaseSpy';
+import { LinePageContext, type LinePage } from './changelog/linePage';
 
 interface ChangeLogViewProps {
-    onBack: () => void;
+    /** The release list (tests stand in for it); the real one by default. */
+    releases?: readonly Release[];
 }
 
-// Deterministic, render-pure pseudo-random archive id derived from the (unique, stable) version string.
-const archiveId = (version: string): string => {
-    let hash = 0;
-    for (let i = 0; i < version.length; i++) {
-        hash = (Math.imul(31, hash) + version.charCodeAt(i)) | 0;
+type CreditsRead = { state: 'none' } | { state: 'reading' } | { state: 'failed' } | { state: 'done'; byKey: Map<string, readonly CreditPerson[]> };
+
+/**
+ * Reported by: the reader's own org's members who reported what a line fixed and ticked "Name me on the changelog". Read
+ * once when the changelog opens, for a signed-in member who is not a Client (by the system Client ROLE ID; the server
+ * refuses a Client too). A read that fails says so once, above the releases, never a line claiming nobody reported it.
+ */
+function useCredits(read: boolean): { credits: CreditsRead; retry: () => void } {
+    const [credits, setCredits] = useState<CreditsRead>({ state: 'reading' });
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        if (!read) return undefined;
+        let live = true;
+        apiService.getStateSubset('changelog_credits')
+            .then((raw: unknown) => {
+                if (!live) return;
+                const byKey = landCredits(raw);
+                setCredits(byKey ? { state: 'done', byKey } : { state: 'failed' });
+            })
+            .catch(() => { if (live) setCredits({ state: 'failed' }); });
+        return () => { live = false; };
+    }, [read, attempt]);
+    const retry = useCallback(() => {
+        setCredits({ state: 'reading' });
+        setAttempt((n) => n + 1);
+    }, []);
+    return { credits: read ? credits : { state: 'none' }, retry };
+}
+
+/** The anchor the address names after its #, or null (none, or one that cannot be read). */
+function anchorInAddress(): string | null {
+    try {
+        const raw = window.location.hash.slice(1);
+        return raw === '' ? null : decodeURIComponent(raw);
+    } catch {
+        return null;
     }
-    return (hash >>> 0).toString(36).padStart(8, '0').slice(0, 8).toUpperCase();
-};
+}
 
-const VersionCard: React.FC<{ version: string; title: string; children: React.ReactNode; isLatest?: boolean; date?: string }> = ({ version, title, children, isLatest, date }) => (
-    <section className={`bg-slate-900/80 backdrop-blur-md border rounded-xl p-5 sm:p-6 space-y-4 shadow-lg transition-all ${isLatest ? 'border-sky-500/50 shadow-sky-900/20' : 'border-slate-700/50 hover:border-slate-600'}`}>
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-white/5 pb-3">
-            <div>
-                <div className="flex items-center gap-3 flex-wrap">
-                    <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">{`Version ${version}`}</h2>
-                    {isLatest && <span className="bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black px-2 py-0.5 rounded-sm uppercase tracking-widest">Current Release</span>}
-                </div>
-                <p className="text-[10px] text-sky-300 font-black uppercase tracking-widest mt-1">{title}</p>
-            </div>
-            <p className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">{date ? `Released ${date} · ` : ''}Archive ID: {archiveId(version)}</p>
-        </div>
-        <ul className="list-none space-y-3 text-slate-300 text-sm">
-            {children}
-        </ul>
-    </section>
-);
-
-const ChangeLogView: React.FC<ChangeLogViewProps> = ({ onBack }) => {
+/** "You last read 15.5.0": between the cards, or a row inside the Previous releases panel. */
+function SinceDivider({ version, inside }: { version: string; inside: boolean }) {
     return (
-        <div className="h-full flex flex-col overflow-hidden animate-fade-in">
-            <div className="shrink-0 relative overflow-hidden border-b border-white/5 bg-linear-to-b from-sky-950/30 via-slate-950/80 to-slate-950">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-sky-500/10 rounded-full blur-[120px] pointer-events-none" aria-hidden />
-
-                <div className="relative px-4 sm:px-8 pt-10 pb-8">
-                    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-                        <div className="min-w-0">
-                            <CallsignChip label="MODULE · CHANGELOG" icon="fa-scroll" accent="sky" />
-                            <h1 className="mt-3 text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight">
-                                System Changelog
-                            </h1>
-                            <p className="mt-2 text-sm text-slate-400 max-w-2xl">
-                                Operational updates and version history of the platform.
-                            </p>
-                        </div>
-                        <div className="flex shrink-0">
-                            <button
-                                onClick={onBack}
-                                className="flex items-center gap-2 px-3 py-2 text-xs font-bold uppercase tracking-widest text-slate-300 bg-slate-900/60 border border-slate-700 rounded-lg hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-300 transition-colors"
-                            >
-                                <i className="fa-solid fa-arrow-left"></i> Back to Help
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full space-y-6">
-
-                <VersionCard version="15.8.0-open" title="Star Comms" date="24 Dec 2026" isLatest>
-                    <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">Star Comms nets.</strong> If your org has its own Star Comms shard, members with the <code className="text-slate-200">radio:manage</code> permission (Dispatchers have it by default) can now see its nets and who is on them, in Radio Control and on the My Status tab of a live operation. From there they can open or close the Star Comms operation, which controls whether people can connect to the shard and does not affect your operations here. They can also send an ACARS alert to every connected overlay, and add or remove connected members from nets. Voice itself stays in the Star Comms desktop app, and the built-in radio keeps working alongside it. Off by default: an Admin switches it on in Admin → Optional Features and enters the shard address and an Owner API key.</li>
-                    <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">The shard key stays on the server.</strong> The Owner API key is stored encrypted, is never sent back to a browser, and can only be saved or removed by an Admin. The address and key are always saved together, so a saved key cannot be pointed at a different server. The shard must be on a public https address.</li>
-                    <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">AI models updated and locked to a list.</strong> The Gemini models Admins can choose from are new, and the server refuses any other. A model saved by an older version moves to a current one by itself: 2.5 Flash and 2.5 Flash-Lite become 3.5 Flash-Lite, and 2.5 Pro becomes 3.8 Flash. AI settings also warn that Google may use what you send on a free-tier key to improve its products, so use a paid key for sensitive material.</li>
-                    <li><strong className="text-sky-400">[Maintenance]</strong> <strong className="font-semibold text-slate-100">Dependency updates.</strong> tiptap 3.35.1, Google GenAI 3.7.0, Supabase client 2.120.0, LiveKit client 2.26.2 and server SDK 2.20.1, web-push 4.0.0, undici 8.14.1, and the build and test tooling.</li>
-                    <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> If you are on 15.7.1-open, the database structure has not changed, so nothing stops working when you update the code. Re-run <code className="text-slate-200">schema.sql</code> when convenient to record the new version; until then, Run Diagnostics in Database Tools reports a Schema Version warning. If you are on an older version, re-run <code className="text-slate-200">schema.sql</code> as part of the update: it is required. To use Star Comms, follow &quot;Connecting Star Comms&quot; in the deployment guide. The minimum Node version is now 24.22.3.</li>
-                </VersionCard>
-
-                <div className="space-y-6">
-                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-[0.3em] flex items-center">
-                        <span className="h-px bg-slate-700 grow mr-4"></span>
-                        Version History
-                        <span className="h-px bg-slate-700 grow ml-4"></span>
-                    </h3>
-
-                    <VersionCard version="15.7.1-open" title="Security & Privacy Patch">
-                        <li><strong className="font-semibold text-slate-100">A security and privacy patch.</strong> Apart from the fixes listed below, day-to-day use does not change. Most of this tightens who gets to see what, and a few server settings are now checked when the server starts. If you run your own server, there is one required step at the bottom.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Restricted intel stays off Discord and lock screens.</strong> Intel bulletins that carry a limiting marker are no longer posted in full to Discord or pushed to staff lock screens. If the markers cannot be attached when a bulletin is created, the bulletin is not saved at all, rather than going out without them.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Live tactical-board updates need operations access.</strong> Live updates to an operation&apos;s tactical board now go only to members with the <code className="text-slate-200">operations:view</code> permission. This takes effect once <code className="text-slate-200">schema.sql</code> has been re-run.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Join PINs are much harder to guess.</strong> On a special operation protected by a join PIN, five wrong attempts within 15 minutes lock that member out of joining that operation until the 15 minutes are up. New or changed PINs must be at least 6 characters.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Signing out means signed out.</strong> Signing out now also stops push notifications to that browser and always clears the session cookie, including during a maintenance window. If signing out fails, you are told so, instead of being left signed in without knowing.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Rejection reasons stay with finance approvers.</strong> When a ledger entry is rejected, the reason is now visible only to finance approvers. The member who submitted it is told it was rejected and to contact a finance officer for details.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Push subscriptions no longer keep a profile copy.</strong> The records that let the platform send you push notifications no longer keep a copy of your member profile. Re-running <code className="text-slate-200">schema.sql</code> removes the copies already stored.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Unsafe server keys are caught at startup.</strong> In production the server refuses to start if <code className="text-slate-200">JWT_SECRET</code> is shorter than 16 characters or is a copy of a key that is sent to every visitor (the anon or VAPID public key), or if <code className="text-slate-200">SUPABASE_ANON_KEY</code> is actually a secret key. A <code className="text-slate-200">JWT_SECRET</code> that is merely weaker than recommended, or an anon key the server does not recognise, still starts, with an error in the server log and a warning in Database Tools.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Uploads check who you are first.</strong> Org import and media upload now check who you are before accepting the upload, and only one org import can run at a time.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Outbound requests refuse reserved addresses.</strong> Federation peers, intel feeds and RSI checks now refuse any host that resolves to a reserved or internal address range (for example documentation, benchmarking, local NAT64 and multicast ranges), not just the private ranges refused before. Public links and branding URLs that point straight at such an address are refused when saved.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">A veto can no longer be overridden.</strong> A bill or motion can now only be concluded while it is being voted on, so concluding a vetoed bill, a cancelled motion or a draft is refused. Results are decided from a fresh recount of the ballots.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Election ties are never settled by chance.</strong> A tie for the last seat, including in ranked-choice counts, now ends the election with no clear winner, or goes to a runoff that includes everyone tied if runoffs are allowed. It used to seat whoever happened to sort first. Large ranked-choice elections now conclude instead of being refused.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Former operation participants keep access.</strong> Members who were on a special operation&apos;s roster when it concluded can still open it, see it on the live board, and add After Action Review entries. Concluded operations show their full roster, with a &quot;Former&quot; marker. Clearance and limiting markers still apply, and all other actions stay limited to active participants.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Saves that could half-apply now apply completely or not at all.</strong> Changing an operation&apos;s limiting markers and saving a role&apos;s permissions now happen in a single database step. Applying a government template really replaces the old structure, and is refused, with a message saying why, while executive orders exist. HR interview, panel and template saves report failures instead of losing data quietly.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Notifications that went missing.</strong> &quot;Loadout ready&quot; and &quot;Withdrawal fulfilled&quot; now reach the member for every request, not only the newest one. The &quot;Executive order issued&quot; and vote-concluded alerts now say what happened, and the operation settings form now shows when a Discord event did not sync.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Smaller hardening.</strong> Warehouse CSV exports and location names are protected against spreadsheet formula injection, private images are only kept in your browser&apos;s cache for a short time, and several error messages and rich-text inputs were hardened.</li>
-                        <li><strong className="text-sky-400">[Maintenance]</strong> <strong className="font-semibold text-slate-100">Dependency updates.</strong> tiptap 3.32.1, Google GenAI 2.32.0, express-rate-limit 8.7.2, LiveKit server SDK 2.19.2, and the lint tooling.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> Re-run <code className="text-slate-200">schema.sql</code> in your Supabase SQL editor: the whole file, which is safe to run more than once. That is the only required step. Until you do, changing an operation&apos;s limiting markers and saving role permissions are refused with a message asking you to re-run it; nothing is changed when that happens. If you set up <code className="text-slate-200">JWT_SECRET</code> with <code className="text-slate-200">openssl rand -hex 32</code> as the setup guide says, there is nothing to change. If the server refuses to start or Database Tools shows a Session Secret warning, it says exactly why; follow &quot;Rotating the session secret&quot; in the deployment guide (it signs everyone out once).</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.7.0-open" title="Another Major Fast-Forward">
-                        <li><strong className="font-semibold text-slate-100">A big jump.</strong> The open build had fallen a long way behind the hosted platform again, and this release closes the whole gap in one step — six new modules, a long list of fixes, and a great deal of work on who can see what. Where the two builds disagreed, this one now does the safer thing; several of the changes here have no counterpart in the hosted version at all.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">Blueprint Manager.</strong> A registry of what your members can make, and a crafting board on top of it. Register a blueprint, opt in to craft it for others, and anyone can raise a request against it — a crafter claims it, marks it ready and delivered, and the person who asked confirms they received it. Nobody can close that last step on their behalf, not even an admin: confirming receipt is the whole point of a two-sided handover. Offering to craft is always your own choice. Off by default; enable it in Admin → Optional Features.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">Organisation bans, with appeals.</strong> A banned member is refused at login, at every read and at every write, and is shown why and for how long rather than a blank error. Appeals route to the people who can hear them, and a banned member can still reach their own notice and appeal form — nothing else.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">Ship seats on operations.</strong> Define the seats a ship needs, let people apply, and assign them. Seat counts are enforced by the database, so two people cannot take the last seat at the same moment.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">Academy 1.2.</strong> Members can ask for a place on a gated course instead of waiting to be noticed, and instructors get a queue with an approve/decline note. Modules, lessons and outcomes can be reordered — as one operation, so a reorder can never half-apply — and a course sent back for revision now carries a mandatory explanation the author can actually read. Four Learning-Manager reports read back the sign-off trail the module has always recorded and never showed you: completions, per-course activity, who holds a certification, and one member&apos;s full training record.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">Marketplace: barter, and sellers who can manage their own listings.</strong> Listings and contracts can now ask for goods instead of money — or as well as it. Sellers can edit, pause, resume and close their own listings rather than deleting and starting again, with a new My Listings panel, and clicking a seller&apos;s name opens their trader profile.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">The notification bell finally has things to say.</strong> Thirteen new alerts: being assigned to a request or named lead responder, being added to or removed from an operation, being given a task or a command role, having a finance entry approved or rejected, and having a course approved or sent back.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">Armoury filtering that works on the whole catalogue.</strong> Filters now run in the database rather than over whatever happened to be on the current page, so a filtered count is the real count.</li>
-                        <li><strong className="text-emerald-400">[New]</strong> <strong className="font-semibold text-slate-100">For whoever runs the server.</strong> You can change your encryption key now — it used to come with a warning never to touch it. API keys have a life cycle: limited to what they are for, expiring, and revoked in a way that keeps the record rather than deleting it. There is a proper <code className="text-slate-200">/healthz</code> address your hosting can watch, a new Security Audit tab showing refused attempts, and Database Tools now tells you if your database is behind the code.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Updating no longer greets people with a red error screen.</strong> When you deployed an update, anyone with the app already open went looking for a file that no longer existed. The app had three separate ways to recover from that, and one old line of code was quietly stopping all three. That line is gone, and the app now notices a new version and offers a small prompt instead. It never reloads on its own, so nothing you are part-way through typing is lost.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Things that were simply broken.</strong> Squad and mission voice channels could never be joined at all — the server rejected the exact channel names its own interface was creating. Operation reminders were written but never delivered. On a brand new install, Finances, Warehouse, the Armoury and the Academy were admin-only because the starting roles were never given permissions for them. Pasted YouTube links were deleted on save. All fixed.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Long lists could quietly show you the wrong rows.</strong> When a list was capped at, say, the newest 200 entries, the database was never told precisely enough what &quot;newest&quot; meant — so where several rows shared a timestamp it could hand back any of them, and two people looking at the same screen could see different entries. Sixty places had this. The same fault could make an org import mismatch items in a large catalogue. All of them now specify an exact order.</li>
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Everyday corrections.</strong> &quot;Set new total&quot; on a stock count now sends the number you typed and lets the server do the arithmetic, so two people correcting the same item cannot land it somewhere neither intended. Editing a wiki page can no longer take the whole dashboard down. Toggling maintenance mode no longer switches off your force-logout. And you get one notification for a new request, not two.</li>
-                        <li><strong className="text-sky-400">[Polish]</strong> <strong className="font-semibold text-slate-100">Quicker, and more honest about numbers.</strong> Thirty new database indexes on the links between records, so the database stops re-reading whole tables to answer ordinary questions. Treasury totals are now calculated by the database rather than added up in the app, where a busy org could be shown a total quietly missing entries.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">A substantial hardening pass, and then another one.</strong> Two rounds of work on who can see and do what. The headline changes: your clients are no longer handed your member roster, clearance levels or role list; a role&apos;s NAME no longer grants it authority, so a custom role is exactly as powerful as the permissions you actually gave it and nothing more; your sign-in no longer sits where a script on the page could read it; and restricted operations no longer post their full briefing to a general Discord channel. Beyond those, we further tightened the bolts on data minimisation — a long tail of small over-shares closed across HR, intel, the marketplace, government and operations, several places that failed in the wrong direction when the database hiccupped, and a set of rules the interface showed you but the server never actually enforced. None of it changes how the platform is used day to day.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> Re-running <code className="text-slate-200">schema.sql</code> is REQUIRED on this release, not optional — it adds new tables, new permissions, new database functions and thirty indexes, and narrows what the database hands out. It is safe to run more than once and will not touch your data, though creating indexes briefly locks the tables involved, so pick a quiet moment if your org is large. Then run Repair Database once from the admin console so the Member and Dispatcher roles receive the new permissions; anything you have deliberately revoked stays revoked.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.4.1-open" title="The Catch-Up Update">
-                        <li><strong className="font-semibold text-slate-100">A fast-forward for the open build.</strong> The open-source build had drifted a few versions behind the hosted one while these features were built and proven there. This release brings the two back into line in a single jump, so everything below has already been running on the hosted platform and is now yours to self-host.</li>
-                        <li><strong className="text-sky-400">[New]</strong> <strong className="font-semibold text-slate-100">A proper notifications inbox.</strong> The bell in the top bar now keeps a running history of the things that concern you, such as a service request you raised moving forward, being handed a recruitment case, or gear being issued to you. Instead of a single message that flashes once and is gone, it fills in as you go and tidies itself up over time.</li>
-                        <li><strong className="text-sky-400">[New]</strong> <strong className="font-semibold text-slate-100">An Academy.</strong> A full training module: build courses and lessons, run sessions with rosters, enrol your members, and award certifications on completion. It is an optional feature and ships turned off. Switch it on under Admin, Optional Features, when you want it.</li>
-                        <li><strong className="text-sky-400">[New]</strong> <strong className="font-semibold text-slate-100">Upload images directly.</strong> Anywhere the app used to ask for an image link, you can now upload a picture straight from your device instead. That covers org branding, ranks, units, awards, quartermaster items, wiki and government pages, and more. Uploads are re-encoded and stored on your own Supabase project, and images on private pages stay private, handed out only to people allowed to see them.</li>
-                        <li><strong className="text-sky-400">[New]</strong> <strong className="font-semibold text-slate-100">Your own accent colour.</strong> You can set an org accent colour under Admin, Appearance, and the interface re-tints to match. Optional and off by default.</li>
-                        <li><strong className="text-sky-400">[Polish]</strong> <strong className="font-semibold text-slate-100">A tidy-up of the interface.</strong> The admin appearance settings now sit behind one tab, duty-roster rows click straight through to a member's service record, HR case management swapped its row of tabs for a cleaner dropdown, and a few settings screens were reorganised into clearer sections.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Optional features now truly turn off.</strong> When you disable an optional module, whether that is the marketplace, warehouse, finances, quartermaster, government, or the new Academy, the server now refuses it outright, not just the menu that leads to it. Before, "off" only hid the navigation while the underlying actions could still be reached by anyone whose role allowed them. This closes that gap. It is invisible in normal use, and tests were added to keep it that way.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> This release adds new tables, a couple of new permissions, and two image-storage buckets, so re-run schema.sql in your Supabase SQL editor after updating. It is idempotent, so it is safe to run more than once. Then use Repair Database, under Admin, Database Tools, so your Admin role picks up the new permissions. The Academy and the custom accent colour are optional and ship turned off; enable them under Admin when you want them. Image uploads work out of the box; per-file and total size limits can be set with environment variables if you want to cap them.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.2.1-open" title="Dependencies & Hardening">
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">15.2.1 patch - database connectivity.</strong> A follow-up to the library refresh below. The updated networking library changed how the server opens its outbound connections, which in some setups stopped it from reaching its database on startup. This patch lines the two back up so the connection is made cleanly again. It is a code-only change, with no effect on your data or on how the app is used day to day.</li>
-                        <li><strong className="text-sky-400">[Maintenance]</strong> <strong className="font-semibold text-slate-100">Fresh foundations.</strong> I updated the underlying libraries the platform is built on to their current, best-supported versions, and reworked the parts of the code that needed it so everything fits the newer versions cleanly. None of this changes what you see or do day to day. It keeps the foundation current and secure, and makes the project easier to look after going forward.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Another security pass, layer by layer.</strong> I went back through the platform once more as a defence-in-depth review and tightened a broad set of access, validation, and data-handling checks. As with the passes before it, almost none of this is visible in everyday use. The point is simply that information and actions stay with the people they are meant for. Tests were added to keep it that way.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> This release touches the database. After updating, re-run schema.sql in your Supabase SQL editor to pick up the changes. It is idempotent, so it is safe to run more than once.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.1.5-open" title="Privacy & Access Hardening">
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">This one was about privacy and keeping authority where it belongs.</strong> A restricted unit's voice room is now as private as its text channel, so only its members can drop in and listen. Added additional verification backstop before RSI handle is stamped as verified. Running the government can no longer be turned into a way to quietly hand yourself one of the top seats, only an admin can fill those. Nothing looks different in daily use, and I wired in tests to keep it that way.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Tighter internal data handling.</strong> I brought the data layer in line with the hosted version. Every database read now asks for exactly the fields it needs instead of pulling whole rows. This is the gate and scope work done for the hosted version, and in this case is defence in depth downstream. This ensures that a column added to the database later can't quietly flow somewhere it should not.</li>
-                        <li><strong className="font-semibold text-slate-100">Application spam is capped.</strong> Recruitment and job applications now have a sensible per-person limit, the same job can't be applied to twice, and a flood of them can no longer bury the HR team in notifications.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> There are database changes in this release, so re-run schema.sql in your Supabase SQL editor once you have updated. It is safe to run more than once.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.1.4-open" title="Security Hardening">
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Another security pass, and a review that went looking for ways to break in.</strong> A few things came up and I fixed them. A partnered org can no longer take over a joint operation you are sharing with them. The RSI handle check can no longer be fooled into linking a handle you do not own. Starting or cancelling a service request now stays with the people actually on it. And a sign-in now stays valid for about a day instead of a week, so a stolen session stops working much sooner. None of this changes how the app works from day to day. I added tests so it stays that way.</li>
-                        <li><strong className="font-semibold text-slate-100">Safer if you do not run a proxy.</strong> Rate limiting and abuse blocking used to assume there was a reverse proxy sitting in front of the app. They now work correctly on their own, so a plain setup is protected with no extra config. If you do put a proxy in front, set TRUST_PROXY_HOPS to how many there are so the app sees each visitor's real address.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> This one touches the database. After updating, re-run schema.sql in your Supabase SQL editor. Running it again is safe.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.1.3-open" title="Access Hardening">
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">A small round of hardening.</strong> I brought a handful of improvements across from the hosted version. The main one: when an admin revokes someone's sessions or removes their account, that now takes effect right away for reading data too, not just for making changes. Around it are some quieter safeguards: a person's clearance can only be changed through the proper, logged path; an extra safety net keeps any future secret setting from ever reaching the browser; and a few list and search queries were tidied up. It is all invisible day to day; the point is that access stays with the people it is meant for. Tests were added to keep it that way.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> This is a code-only update. There are no database changes, so you do not need to re-run schema.sql for this update.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.1.2-open" title="Sign-In Fix">
-                        <li><strong className="text-sky-400">[Fix]</strong> <strong className="font-semibold text-slate-100">Discord sign-in fix.</strong> The hardening in 15.1.1 added a server-side safety check to the sign-in handshake, but the app was handing that handshake back in a slightly different shape than the check expected, so it could turn people away when they tried to log in with Discord. This release lines the two halves back up, so sign-in completes normally again with the new protection still fully in place, and adds a test so the two can't quietly drift apart again. Thanks to witherfork from the community for spotting and providing a fix.</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> This one is a code-only fix. There are no database changes, so you do not need to re-run schema.sql for this update.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.1.1-open" title="Hardening Pass">
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Another round of hardening.</strong> I worked back through the platform and tightened a wide range of access and validation checks across operations, intel, the marketplace, alliance sharing, and sign-in and session handling. This closed a number of edge cases found in a deep review. Almost all of it is invisible day to day; the point is that data and actions stay with the people they are meant for. Tests were added to keep it that way. These reflect improvements made in the hosted version of myrsi.org since the release of 15.1.0-open</li>
-                        <li><strong className="font-semibold text-slate-100">For self-hosters.</strong> This update adds a few database columns and helper functions. After updating, re-run schema.sql in your Supabase SQL editor to pick them up. It is idempotent, so it is safe to run.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.1.0-open" title="Marketplace + Hardening">
-                        <li><strong className="text-sky-400">[Marketplace]</strong> <strong className="font-semibold text-slate-100">Restored Marketplace feature with new chrome.</strong> This one speaks for itself. The marketplace is back and looking a fair bit better.</li>
-                        <li><strong className="text-sky-400">[Security]</strong> <strong className="font-semibold text-slate-100">Another security pass.</strong> I went back through the platform again and tightened the checks on who can see what across operations, intelligence, HR, the marketplace, and alliance sharing. Most of this is invisible day to day, which is the point: information only ever reaches the people it is meant to. Appropriate tests have been wired in.</li>
-                        <li><strong className="font-semibold text-slate-100">Operation templates now respect clearance.</strong> A template saved from a classified operation now inherits that operation's clearance, so its plan can only be seen and reused by people cleared for it, not everyone in the org.</li>
-                    </VersionCard>
-
-                    <VersionCard version="15.0.0-open" title="The Open-Source Release">
-                        <li><strong className="text-green-400">[Release]</strong> <strong className="font-semibold text-slate-100">Open-Source, Self-Hosted Build</strong>: MyRSI.org is now available as a self-hostable build under a source-available, noncommercial licence. One deployment runs one organisation. Bring your own Supabase project and Discord application, drop in your environment config, and a polished first-run setup wizard walks you from a preflight environment check through Discord sign-in, the one-time admin claim code, RSI handle verification, and an optional import of your existing data. The first Discord login that redeems the console setup code becomes Admin.</li>
-                        <li><strong className="font-semibold text-slate-100">A personal note.</strong> This release is my soft close on MyRSI. It is not the final update and I am not disappearing, but it marks the point where I step back from the day to day. I wanted to leave the platform in the best and safest state I could, and to make sure none of you are ever locked in. Here is what that looks like.</li>
-                        <li><strong className="font-semibold text-slate-100">Warrants are now Caution Notes.</strong> Same feature, friendlier name. It flags people your organisation should be wary of and shows a clear warning on any service request that involves them. The old labels are gone, replaced with three simple levels: Caution, High Caution, and Extreme Caution.</li>
-                        <li><strong className="font-semibold text-slate-100">Security and privacy came first.</strong> After the security incident some of you saw earlier, I went back through the entire platform from top to bottom reviewing any point at which data is transacted. This was the single biggest part of the release.</li>
-                        <li><strong className="font-semibold text-slate-100">MyRSI is now open source.</strong> The platform is free and open for anyone to read, run, and build on. The full source for the self hosted version lives at <a href="https://github.com/MyRSI-org/open-myrsi-org" target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:text-sky-200 underline">github.com/MyRSI-org/open-myrsi-org</a>. If you ever want to host your own copy or just see how everything works under the hood, it is all there. Your org owner can export your full organisation's data from the billing portal at any time to take it with you.</li>
-                        <li><strong className="font-semibold text-slate-100">Reliability and tidy up.</strong> I fixed a range of behind the scenes issues that could trip up sign in or pages, made the app much clearer when something goes wrong, and removed a few older tools that were no longer needed.</li>
-                        <li><strong className="font-semibold text-slate-100">Thank you.</strong> Trusting me with your organisations has genuinely meant a lot. The lights stay on, the code is yours, and I am still around. Fly safe.</li>
-                    </VersionCard>
-
-                    <VersionCard version="14.8.0-hosted" title="The Operations & Performance Update">
-                        <li><strong className="text-slate-300">In short:</strong> Added cost and payout tracking to operations, the option to send each type of service request to its own Discord channel, a live level meter for the radio, and a cleaner career timeline, along with faster loading and a range of polish and reliability fixes.</li>
-                    </VersionCard>
-
-                </div>
-
-                {/* ATTRIBUTION CARD - May not be modified under licence and attribution terms*/}
-                <div className="bg-slate-900/80 backdrop-blur-md border border-slate-700/50 rounded-xl p-6 sm:p-8 flex flex-col items-center text-center space-y-4">
-                    <div className="w-16 h-16 bg-sky-500/10 rounded-lg flex items-center justify-center border border-sky-500/30">
-                        <i className="fa-solid fa-code text-2xl text-sky-300"></i>
-                    </div>
-                    <div>
-                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest">Application Attribution</p>
-                        <h3 className="text-xl font-black text-white mt-1 tracking-tight">Built by <span className="text-sky-300">Jenk0</span></h3>
-                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest">Referral Code: <a href="https://www.robertsspaceindustries.com/enlist?referral=STAR-2GNM-TTHD">STAR-2GNM-TTHD</a></p>
-                    </div>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-500 font-mono uppercase tracking-widest pt-3 border-t border-white/5 w-full justify-center">
-                        <span>STC-2955 Compliance Confirmed</span>
-                        <span className="text-slate-700">·</span>
-                        <span><a href="https://github.com/MyRSI-org/open-myrsi-org" target="_blank" rel="noopener noreferrer">Source Available</a> · Noncommercial (with attribution)</span>
-                    </div>
-                </div>
-            </div>
+        <div
+            role="separator"
+            aria-label={`You last read ${version}`}
+            data-testid="changelog-since-divider"
+            className={cx('flex items-center gap-3', inside && 'border-t border-line-2 px-4 py-2 first:border-t-0 @min-[40rem]/rel:px-6')}
+        >
+            <span className="h-px grow bg-accent-line" aria-hidden="true" />
+            <MonoLabel size="sm" tone="accent" weight="bold">{`You last read ${version}`}</MonoLabel>
+            <span className="h-px grow bg-accent-line" aria-hidden="true" />
         </div>
+    );
+}
+
+type Show = 'all' | 'mine';
+
+const viewOf = (r: Release): ReleaseView => ({
+    id: releaseAnchor(r.version), version: r.version, title: r.title, date: r.date, summary: r.summary, yanked: r.yanked === true,
+    lines: r.lines, treatment: releaseTreatment(r),
+});
+
+/**
+ * Help's Changelog (shorter, two columns, a timeline, the history as one-liners). A split page: the filter bar across the top, then the timeline sticking beside
+ * the releases (a bar and a Releases sheet under 800px of content). Each v16 release is a card, and in Short every line is a headline whose lead opens its body in
+ * place (16.0.0's kinds folded past six lines, What changed for you at its head). The eight releases before v16 sit in one Previous releases panel as one-line
+ * rows. Every line keeps its words, key and anchor: a lead opens its body in place, "74 more in Changed" a kind, Read: In full the whole page, and the search any
+ * word; a notice that lands on a line opens it.
+ */
+const ChangeLogView: React.FC<ChangeLogViewProps> = ({ releases = RELEASES }) => {
+    const { currentUser } = useAuth();
+    const { orgMeta } = useData();
+    const { releaseBriefing } = useConfig();
+    const gate = useViewGateContext();
+    const nav = useNavActions();
+    const selfId = typeof currentUser?.id === 'number' ? currentUser.id : null;
+    const newest = releases[0]?.version ?? null;
+    const scrollerRef = useRef<HTMLDivElement>(null);
+
+    // Since you last read: taken once as the page opens, then this visit is the one read.
+    const [lastRead] = useState<string | null>(() => readLastRead(selfId));
+    useEffect(() => { if (newest !== null) writeLastRead(selfId, newest); }, [selfId, newest]);
+    const dividerAbove = lastReadRelease(lastRead, releases);
+    const lastReadVersion = dividerAbove !== null ? lastRead : null;
+    const isNew = (version: string) => lastReadVersion !== null && (compareVersions(version, lastReadVersion) ?? 0) > 0;
+
+    const views = useMemo(() => releases.map(viewOf), [releases]);
+
+    // The filters: Everything or Affects me, the Module facet, the search; and how lines read (kept per member in this browser).
+    const [show, setShow] = useState<Show>('all');
+    const [module, setModule] = useState<string | null>(null);
+    const [term, setTerm] = useState('');
+    const [readMode, setReadMode] = useState<ReadChoice>(() => readReadChoice(selfId));
+    // The box takes each key at once; the page (filtering, drawing every kept line whole, marking) follows a step behind, so
+    // typing never waits on it.
+    const searched = useDeferredValue(term);
+    const words = useMemo(() => searchWords(searched), [searched]);
+    const searching = words.length > 0;
+
+    // A notice naming the line a card shipped in lands on it (lib/help/landing.ts), taken once as the page opens. The page opens on
+    // Everything with no search, the line's kind unfolded and the line open from the first paint; then the line is brought into
+    // view, focused and ringed. A key this build lacks lands on the page as it is.
+    const [landed] = useState(() => takeHelpLanding('changelog'));
+    const [landedAt] = useState(() => {
+        if (landed === null) return null;
+        for (const v of views) {
+            const at = v.lines.findIndex((l) => l.key === landed);
+            if (at >= 0) return { line: lineIdOf(v.id, v.lines[at], at), kind: kindIdOf(v.id, v.lines[at].type) };
+        }
+        return null;
+    });
+    const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(landedAt ? [landedAt.line] : []));
+    const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set(landedAt ? [landedAt.kind] : []));
+    useEffect(() => {
+        if (landed === null) return;
+        const el = document.querySelector<HTMLElement>(`[data-release-line="${landed}"]`);
+        el?.scrollIntoView?.({ block: 'center' });
+        el?.focus({ preventScroll: true });
+    }, [landed]);
+
+    // What changed for you: the home card's See all and fold row and the release band's link land on it with every row drawn
+    // (lib/help/landing.ts). Taken once as the page opens, whoever the viewer (a Client too, so nothing stays held), and heard
+    // while the page is up. A line a notice names comes first.
+    const briefingAllowed = briefingViewerAllowed(currentUser, orgMeta?.clientRoleId);
+    const [wholeAtOpen] = useState(() => takeWhatChangedWhole());
+    const [land, setLand] = useState<WhatChangedLanding>(() => ({ seq: wholeAtOpen ? 1 : 0, scroll: landed === null }));
+    useEffect(() => onWhatChangedWhole(() => setLand((l) => ({ seq: l.seq + 1, scroll: true }))), []);
+    const [forYou, setForYou] = useState<WhatChangedState>(null);
+    const briefingLine = releaseBriefing?.version ?? RELEASE_KEY;
+    const home = useMemo(() => whatChangedHome(releases, briefingLine), [releases, briefingLine]);
+    const homeId = useMemo(() => (home === null ? null : releaseAnchor(home)), [home]);
+    // One element, kept while nothing it shows changes, so the release that holds it is not drawn again as the reader scrolls.
+    const whatChanged = useMemo(() => (homeId === null ? null : (
+        <WhatChangedForYou land={land} id={forYouIdOf(homeId)} className="col-span-full mt-4" onState={setForYou} />
+    )), [land, homeId]);
+
+    // A version's link (`#v16.0.0`, Copy link on its heading) opens the page on that version, taken once as the page opens and
+    // again whenever the address's anchor changes; a notice's line, then a landing on What changed for you, come first. Only a
+    // version's own section is followed. A link opened signed out comes back from the sign-in without its anchor, which the login
+    // parked beside its query (lib/addressable.ts).
+    const follow = useCallback((id: string | null, smooth = false): boolean => {
+        const el = id === null ? null : document.getElementById(id);
+        if (!el?.hasAttribute('data-release-anchor')) return false;
+        el.scrollIntoView?.({ block: 'start', behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto' });
+        el.focus({ preventScroll: true });
+        return true;
+    }, []);
+    const [anchored] = useState(() => { const held = takeHeldChangelogAnchor(); return anchorInAddress() ?? held; });
+    const [followAtOpen] = useState(() => landed === null && !(wholeAtOpen && briefingAllowed));
+    useEffect(() => {
+        if (followAtOpen) follow(anchored);
+        const onHash = () => { follow(anchorInAddress()); };
+        window.addEventListener('hashchange', onHash);
+        return () => window.removeEventListener('hashchange', onHash);
+    }, [anchored, followAtOpen, follow]);
+
+    const { credits, retry } = useCredits(selfId !== null && !gate.isClient);
+
+    const affects = useCallback((l: ReleaseLine) => affectsReader(l, gate), [gate]);
+    const allLines = useMemo(() => releases.flatMap((r) => r.lines), [releases]);
+    const mineCount = allLines.filter(affects).length;
+    const modules = useMemo(() => {
+        const counts = new Map<string, number>();
+        for (const l of allLines) if (l.module !== null) counts.set(l.module, (counts.get(l.module) ?? 0) + 1);
+        return [...counts].map(([key, count]) => ({ value: key, label: moduleSpec(key)?.name ?? key, count }))
+            .sort((a, b) => a.label.localeCompare(b.label));
+    }, [allLines]);
+    const shown = useCallback((l: ReleaseLine) => (show === 'all' || affects(l)) && (module === null || l.module === module)
+        && lineMatches(l, words, l.module === null ? null : moduleSpec(l.module)?.name ?? null, l.permission === null ? null : PERMISSION_WORDS[l.permission] ?? null),
+    [show, affects, module, words]);
+    const narrowed = show !== 'all' || module !== null || searching;
+    const keptTotal = narrowed ? allLines.filter(shown).length : allLines.length;
+    const showEverything = useCallback(() => { setShow('all'); setModule(null); setTerm(''); }, [setShow, setModule, setTerm]);
+
+    const open = useCallback((link: ChangelogLink) => {
+        if (!link.to.startsWith('?')) { nav.setActiveView(viewForLink(link.to)); return; }
+        const address = parseAddress(link.to);
+        if (address.view === 'admin' && address.page !== undefined) {
+            const page = consoleAddressPage(address.page, address.pageFallbacks, gate);
+            if (page !== null) nav.openConsole(page, address.item ?? null, address.recordTab ?? 'record');
+            return;
+        }
+        // v16 Events EB: an Operations address opens the tab it names (Open Events), never the board by default.
+        if (address.view === 'operations') { nav.openOperations(address.opsTab ?? null); return; }
+        if (address.view) nav.setActiveView(address.view);
+    }, [nav, gate]);
+
+    const setLineOpen = useCallback((id: string, isOpen: boolean) => setOpened((s) => {
+        const next = new Set(s);
+        if (isOpen) next.add(id); else next.delete(id);
+        return next;
+    }), []);
+    const setKindOpen = useCallback((id: string, isOpen: boolean) => setUnfolded((s) => {
+        if (s.has(id) === isOpen) return s;
+        const next = new Set(s);
+        if (isOpen) next.add(id); else next.delete(id);
+        return next;
+    }), []);
+    const isUnfolded = useCallback((id: string) => unfolded.has(id), [unfolded]);
+
+    const linePage: LinePage = useMemo(() => ({
+        affects,
+        people: (l) => (l.key !== null && credits.state === 'done' ? credits.byKey.get(l.key) ?? [] : []),
+        link: (l) => (linkOpens(l.link, gate, selfId) ? l.link : null),
+        onOpenLink: open,
+        words,
+        isOpen: (id) => opened.has(id),
+        setOpen: setLineOpen,
+        landed: landedAt === null ? null : landed,
+    }), [affects, credits, gate, selfId, open, words, opened, setLineOpen, landedAt, landed]);
+
+    // Where the reader is: the timeline's light, the lit card and the narrow bar.
+    const releaseIds = useMemo(() => views.map((v) => v.id), [views]);
+    const branchVersion = useMemo(() => branchRelease(releases), [releases]);
+    const branchId = branchVersion === null ? null : releaseAnchor(branchVersion);
+    const branchLines = branchVersion === null ? [] : releases.find((r) => r.version === branchVersion)?.lines ?? [];
+    const branchKinds: RailKind[] = kindsOf(branchLines.filter(shown)).map((k) => ({ type: k.type, kept: k.lines.length }));
+    const parts: SpiedPart[] = [
+        ...(forYou !== null && homeId !== null ? [{ id: forYouIdOf(homeId), release: homeId }] : []),
+        ...(branchId !== null ? branchKinds.map((k) => ({ id: kindIdOf(branchId, k.type), release: branchId })) : []),
+    ];
+    const spy = useReleaseSpy(scrollerRef, releaseIds, parts);
+    const { hold } = spy;
+
+    // A timeline press: its anchor written in place (no history entry, no hashchange), the release brought to the top and focused.
+    // A modified or middle click is the browser's (a new tab opens on the version through the anchor).
+    const [arrival, setArrival] = useState<{ id: string; n: number } | null>(null);
+    // The arrival's hairline draws once: when the reader moves on from that release it is gone, and coming back by scrolling
+    // never draws it again (only another press does).
+    if (arrival !== null && spy.active !== arrival.id) setArrival(null);
+    const go = useCallback((id: string, e?: React.MouseEvent<HTMLAnchorElement>) => {
+        if (e && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+        e?.preventDefault();
+        try {
+            const url = new URL(window.location.href);
+            url.hash = id;
+            window.history.replaceState(window.history.state, '', url.toString());
+        } catch {
+            // An address the browser will not write: the page still goes there.
+        }
+        hold(id);
+        if (follow(id, true)) setArrival((a) => ({ id, n: (a?.n ?? 0) + 1 }));
+    }, [hold, follow]);
+    const toPart = (id: string) => {
+        const heading = homeId !== null && id === forYouIdOf(homeId)
+            ? document.getElementById(id)?.querySelector<HTMLElement>(':scope > h3') ?? null
+            : document.getElementById(`${id}-heading`);
+        if (!heading) return;
+        hold(id);
+        heading.scrollIntoView?.({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        heading.focus({ preventScroll: true });
+    };
+
+    // Read: Short or In full. The release the reader is in comes back to the top, so the page growing above them keeps their place.
+    const readScrollRef = useRef<string | null>(null);
+    const chooseRead = (mode: ReadChoice) => {
+        readScrollRef.current = spy.active;
+        setReadMode(mode);
+        writeReadChoice(selfId, mode);
+    };
+    useLayoutEffect(() => {
+        const id = readScrollRef.current;
+        readScrollRef.current = null;
+        const el = id === null ? null : document.getElementById(id);
+        const scroller = scrollerRef.current;
+        if (!el || !scroller) return;
+        if (el.getBoundingClientRect().top < scroller.getBoundingClientRect().top) el.scrollIntoView?.({ block: 'start' });
+    }, [readMode]);
+
+    const narrowing = narrowed
+        ? [show === 'mine' ? 'Affects me' : null, module === null ? null : moduleSpec(module)?.name ?? module, searching ? `“${searched.trim()}”` : null]
+            .filter((w): w is string => w !== null).join(', ')
+        : null;
+    const railRows = timelineNodes({
+        releases: releases.map((r) => ({
+            id: releaseAnchor(r.version), version: r.version, title: r.title, date: releaseIsoDate(r.date), yanked: r.yanked === true,
+            total: r.lines.length, kept: narrowed ? r.lines.filter(shown).length : r.lines.length,
+        })),
+        dividerAbove,
+        lastRead: lastReadVersion,
+        branch: branchVersion === null ? null : { version: branchVersion, kinds: branchKinds },
+        forYou: forYou !== null && home !== null ? { version: home, count: forYou === 'failed' ? 'failed' : forYou.rows } : null,
+    });
+    const rail = {
+        rows: railRows, narrowed, narrowing, onShowEverything: showEverything, active: spy.active, activePart: spy.activePart, onPart: toPart,
+    };
+    const here = views.find((v) => v.id === spy.active) ?? null;
+
+    const current = views.filter((v) => !isPrevious(v.version));
+    const previous = views.filter((v) => isPrevious(v.version));
+    const previousLit = previous.some((v) => v.id === spy.active);
+    const sectionProps = (v: ReleaseView) => ({
+        release: v,
+        current: v.version === newest,
+        isNew: isNew(v.version),
+        shown,
+        narrowed,
+        mode: readMode,
+        searching,
+        isUnfolded,
+        setUnfolded: setKindOpen,
+        inView: spy.active === v.id,
+        arrived: arrival !== null && arrival.id === v.id ? arrival.n : null,
+        onShowEverything: showEverything,
+    });
+
+    return (
+        <HelpFrame tab="changelog" meta={lastReadVersion !== null ? `You last read ${lastReadVersion}` : undefined}>
+
+            {/* relative: the scroller holds its own positioned parts (each Copy link's sr-only status), so none sizes #main and a jump never scrolls the frame away. */}
+            <div ref={scrollerRef} className="relative min-h-0 flex-1 overflow-y-auto" data-page-scroll="">
+            <PageBody width="split" className="@container/cl py-5 md:py-7">
+            <LinePageContext value={linePage}>
+
+                {/* Releases only: MyRSI's resolved incidents are What's working's. */}
+                <FilterBar
+                    label="Filter the changelog"
+                    search={{ value: term, onChange: (v) => setTerm(v.slice(0, SEARCH_MAX)), placeholder: 'Search changes', label: 'Search the changelog', maxLength: SEARCH_MAX }}
+                    quick={{
+                        label: 'Show',
+                        options: [
+                            { key: 'all', label: 'Everything', count: allLines.length },
+                            { key: 'mine', label: 'Affects me', count: mineCount },
+                        ],
+                        value: show,
+                        onChange: (k) => setShow(k === 'mine' ? 'mine' : 'all'),
+                        defaultValue: 'all',
+                    }}
+                    facets={modules.length > 0 ? [{ key: 'module', name: 'Module', value: module, options: modules, onChange: (v) => setModule(typeof v === 'string' ? v : null), anyLabel: 'Any', anyCount: null }] : undefined}
+                    count={{ shown: keptTotal, total: allLines.length, noun: 'changes', nounOne: 'change', narrowedOnly: true }}
+                    viewLabel="Read"
+                    view={(
+                        <Segmented
+                            label="How lines read"
+                            size="sm"
+                            options={[{ value: 'short', label: 'Short' }, { value: 'full', label: 'In full' }]}
+                            value={readMode}
+                            onChange={(v) => chooseRead(v === 'full' ? 'full' : 'short')}
+                        />
+                    )}
+                    onClearAll={showEverything}
+                />
+
+                <WhereBar
+                    className="mt-4 @min-[50rem]/cl:hidden"
+                    here={here === null ? null : { label: here.version, title: here.title }}
+                    rail={rail}
+                    onGo={go}
+                />
+
+                <div className="mt-4 grid grid-cols-1 items-start [--kind-top:3.75rem] @min-[50rem]/cl:mt-6 @min-[50rem]/cl:[--kind-top:0.75rem] @min-[50rem]/cl:grid-cols-[216px_minmax(0,1fr)] @min-[50rem]/cl:gap-x-7 @min-[60rem]/cl:grid-cols-[248px_minmax(0,1fr)] @min-[60rem]/cl:gap-x-10">
+                    <ReleaseRail {...rail} variant="rail" onGo={go} className="hidden @min-[50rem]/cl:block" />
+
+                    <div className="min-w-0 space-y-4" data-reading-column="">
+                        {credits.state === 'failed' && (
+                            <ReadFailed density="line" words="Couldn’t load who reported these." onRetry={retry} data-testid="changelog-credits-failed" />
+                        )}
+
+                        {narrowed && keptTotal === 0 && (
+                            <EmptyNote
+                                density="block"
+                                words="Nothing in the changelog matches."
+                                action={<ActionButton variant="ghost" size="sm" onClick={showEverything}>Show everything</ActionButton>}
+                            />
+                        )}
+
+                        {current.map((v) => (
+                            <React.Fragment key={v.id}>
+                                {v.version === dividerAbove && lastReadVersion !== null && <SinceDivider version={lastReadVersion} inside={false} />}
+                                <ReleaseSection {...sectionProps(v)} whatChanged={v.version === home ? whatChanged : undefined} />
+                            </React.Fragment>
+                        ))}
+
+                        {previous.length > 0 && (
+                            <>
+                                <SectionHead as="h2" size="xs" rule title="Previous releases" className="pt-4" />
+                                <Panel
+                                    padding="none"
+                                    clip={false}
+                                    className={cx('@container/rel transition-[border-color] duration-200', previousLit && 'border-l-accent')}
+                                    data-release-card="previous"
+                                    data-in-view={previousLit ? '' : undefined}
+                                >
+                                    {previous.map((v, j) => (
+                                        <React.Fragment key={v.id}>
+                                            {v.version === dividerAbove && lastReadVersion !== null && <SinceDivider version={lastReadVersion} inside />}
+                                            <ReleaseSection
+                                                {...sectionProps(v)}
+                                                ruled={j > 0 && v.version !== dividerAbove}
+                                                whatChanged={v.version === home ? whatChanged : undefined}
+                                            />
+                                        </React.Fragment>
+                                    ))}
+                                </Panel>
+                            </>
+                        )}
+
+                        <Panel padding="md" className="@container/attr">
+                            <div className="flex flex-col items-center gap-4 text-center @min-[40rem]/attr:flex-row @min-[40rem]/attr:text-left">
+                                <div className="flex size-12 shrink-0 items-center justify-center rounded-inset border border-accent-line bg-accent-soft">
+                                    <i className="fa-solid fa-code text-[18px] text-accent" aria-hidden="true"></i>
+                                </div>
+                                <div className="min-w-0">
+                                    <MonoLabel as="p" size="xs" tone="accent" weight="bold" className="m-0">Application Attribution</MonoLabel>
+                                    <p className="m-0 mt-1 text-section text-ink">Built by <span className="text-accent">Jenk0</span></p>
+                                    <MonoLabel as="p" size="xs" tone="mute" className="m-0 mt-1">Referral Code: <a href="https://www.robertsspaceindustries.com/enlist?referral=STAR-2GNM-TTHD" className="text-accent hover:underline">STAR-2GNM-TTHD</a></MonoLabel>
+                                </div>
+                                <MonoLabel as="p" size="xs" tone="mute" className="m-0 @min-[40rem]/attr:ml-auto @min-[40rem]/attr:text-right">
+                                    STC-2955 Compliance Confirmed <span className="text-faint">·</span> Source Available, Noncommercial (with attribution)
+                                </MonoLabel>
+                            </div>
+                        </Panel>
+                    </div>
+                </div>
+            </LinePageContext>
+            </PageBody>
+            </div>
+        </HelpFrame>
     );
 };
 

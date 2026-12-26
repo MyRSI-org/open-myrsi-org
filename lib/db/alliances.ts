@@ -1,961 +1,807 @@
-// =============================================================================
-// lib/db/alliances.ts — Alliances federation (Phase 1: directory + handshake)
-// =============================================================================
-// Secure server-to-server federation between independent self-hosted instances.
-// The browser NEVER holds a peer key or talks to a peer — everything here runs
-// on the server under the service-role client.
-//
-// Trust bootstrap: SYMMETRIC DUAL-CODE, code-authenticated X25519 ECDH.
-//   - Each org generates a one-time pairing code (singleton settings value),
-//     swaps it out-of-band, and enters the OTHER org's code when adding a peer.
-//   - Both servers hold both code values → shared secret S = HKDF(canonical(codes)).
-//   - The handshake exchanges ephemeral X25519 public keys + nonces, with the
-//     transcript HMAC-authenticated under S, so a MITM cannot substitute keys
-//     even behind a TLS-terminating proxy. The codes never transit the wire.
-//   - A master secret (ECDH ⊕ S) derives two DIRECTIONAL keys by protocol role
-//     (initiator/responder) — identical on both sides, NEVER transmitted. Our
-//     outbound key is stored encrypted-at-rest; the peer's inbound key is stored
-//     hashed in api_keys so verifyApiKey() matches it on inbound channel calls.
-// =============================================================================
 
-import {
-    randomBytes, createHash, createHmac, hkdfSync, timingSafeEqual,
-    generateKeyPairSync, diffieHellman, createPublicKey,
-} from 'node:crypto';
-import type { KeyObject } from 'node:crypto';
-import { supabase, handleSupabaseError, broadcastToOrg, safeFetch, getSystemRoles } from './common.js';
-import { collectShareableIntel, getMaxShareableClearance, verifyApiKey, FEED_PAIRING_STATES } from './system.js';
+import { supabase, handleSupabaseError, broadcastToOrg, moduleSwitchOf } from './common.js';
 import { SecurityDenial } from '../errors.js';
-import { keyHasScope } from '../apiKeyScopes.js';
-import { requireUuid } from '../pgrest.js';
-import { getCachedAllianceSyncConfig, noteInboundContact, tryConsumeToken } from './allianceSyncState.js';
-import { encryptSecret, decryptSecret } from '../crypto.js';
-import { sanitizePublicLinkUrl } from '../linkUrl.js';
-import { resolveAppUrl } from '../appUrl.js';
-import { sanitizeImageUrl } from '../imageUrl.js';
-import { stripHtml, stripHtmlSingleLine } from '../textSanitize.js';
-import { ssrfSafeFetch } from '../ssrf.js';
-import type {
-    AlliancePeer, AllianceDirectoryEntry, AllianceSelfProfile, AlliancePairingCode, AllianceChannels,
-    AllyRosterMember, AllyRosterData, AllyFleetSummary, AllyFleetGroup,
-} from '../../types.js';
+import { logDiplomaticEvent } from './diplomacy.js';
+import { randomBytes, createHash } from 'node:crypto';
+import { encryptSecret } from '../crypto.js';
+import { revokeApiKey } from './system.js';
 import { log as baseLog } from '../log.js';
+import { requireUuid } from '../pgrest.js';
+import { publicAppUrlOr } from '../ssrfGuard.js';
+import { publicAddress, THE_ORG_ID } from '../installation.js';
+import { allianceGone, assertPartnerInSight, declineAllianceRequest, newRequestStamps, otherPartyOf, allianceRefusal, stillOpenAt } from './alliances/requests.js';
+import { askToBecomeAllies, assertBothSwitchedOn, clearingAsk, readAllyAsk, settleAskOwed, NO_ASK } from './alliances/allyAsk.js';
+import { oweRequest, resolveRequestOwed, tellRequestAnswered, tellStandingChanged, byActor } from './alliances/notices.js';
+import { endAllianceTerms, startJointOps } from './alliances/terms.js';
+import { NEW_AGREEMENT, type AllianceStanding } from '../alliances.js';
+import { orgIsOffline, orgsWithheldFrom } from './alliances/reads/partners.js';
+import type { IntelReaderSource } from '../intelReader.js';
 
 const log = baseLog.child({ module: 'db.alliances' });
 
-const CODE_TTL_MS = 15 * 60_000;       // pairing codes live 15 minutes
-const SELF_PROFILE_KEY = 'allianceSelfProfile';
-const LOCAL_CODE_KEY = 'allianceLocalPairingCode';
-const FETCH_TIMEOUT_MS = 15_000;
+// Our face's save (alliance:update_profile): the one profile's bounded fields, the ladder and its consequences live in
+// lib/db/alliances/profile.ts. The name stays for the barrel's callers.
+export { saveOurFace as upsertOrgDirectoryProfile } from './alliances/profile.js';
 
-const nowIso = () => new Date().toISOString();
+// --- Alliance Lifecycle ---
 
-// =============================================================================
-// Crypto helpers (pure — unit-tested in tests/alliances.crypto.test.ts)
-// =============================================================================
+// The v15 relationships list and its by-id fetcher (the `alliances` and `alliance_detail` subsets,
+// alliance:get_alliances) are retired with the v15 directory (alliance:get_directory): Relations reads the board.
 
-/** Order two strings deterministically so both peers derive identical material. */
-export function canonicalPair(a: string, b: string): [string, string] {
-    return a <= b ? [a, b] : [b, a];
-}
+const STANDINGS: readonly AllianceStanding[] = ['Alliance', 'Neutral', 'Rivalry'];
 
-const PAIR_SALT = Buffer.from('alliance-pair-salt-v1', 'utf8');
+export async function sendAllianceRequest(
+    fromOrgId: string, toOrgId: string, type: string, message: string | null, actorUserId?: number | null, viewer?: IntelReaderSource | null,
+) {
+    if (!fromOrgId) throw new Error('sendAllianceRequest: organizationId is required');
+    const toId = requireUuid(toOrgId, 'toOrgId');
+    if (fromOrgId === toId) throw new Error('Cannot form alliance with yourself');
+    const standing = (type || 'Alliance') as AllianceStanding;
+    if (!STANDINGS.includes(standing)) throw new Error(`Invalid alliance type: ${type}`);
 
-/** Shared secret from both one-time pairing codes (order-independent). */
-export function deriveSharedSecret(localCode: string, peerCode: string): Buffer {
-    const [c1, c2] = canonicalPair(localCode.trim(), peerCode.trim());
-    const ikm = Buffer.from(`${c1}\u0000${c2}`, 'utf8');
-    return Buffer.from(hkdfSync('sha256', ikm, PAIR_SALT, Buffer.from('alliance-pair-v1'), 32));
-}
-
-/** Fresh ephemeral X25519 keypair; public key as SPKI/DER base64. */
-export function genEphemeral(): { publicKeyB64: string; privateKey: KeyObject } {
-    const { publicKey, privateKey } = generateKeyPairSync('x25519');
-    return { publicKeyB64: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), privateKey };
-}
-
-/** ECDH against a peer's SPKI/DER base64 public key. */
-export function ecdhShared(privateKey: KeyObject, peerPublicKeyB64: string): Buffer {
-    const publicKey = createPublicKey({ key: Buffer.from(peerPublicKeyB64, 'base64'), format: 'der', type: 'spki' });
-    return diffieHellman({ privateKey, publicKey });
-}
-
-/** Master secret binds the ECDH output to the code-derived secret S. */
-export function deriveMaster(ecdh: Buffer, S: Buffer): Buffer {
-    return Buffer.from(hkdfSync('sha256', ecdh, S, Buffer.from('alliance-master-v1'), 32));
-}
-
-/**
- * Two directional channel keys, labelled by protocol role (initiator/responder).
- * Both sides derive the same pair from the same master; each keeps one as its
- * outbound key and the other (hashed) as the key it expects inbound.
- */
-export function deriveDirectionalKeys(master: Buffer): { initToResp: string; respToInit: string } {
-    const a = Buffer.from(hkdfSync('sha256', master, Buffer.alloc(0), Buffer.from('alliance-dir:init->resp'), 24));
-    const b = Buffer.from(hkdfSync('sha256', master, Buffer.alloc(0), Buffer.from('alliance-dir:resp->init'), 24));
-    return { initToResp: `ak_${a.toString('base64url')}`, respToInit: `ak_${b.toString('base64url')}` };
-}
-
-/** Initiator's proof of knowledge of S over its ephemeral pub + nonce. */
-export function codeProofMac(S: Buffer, ephemeralPubB64: string, nonceB64: string): Buffer {
-    return createHmac('sha256', S)
-        .update('alliance-init-v1').update('\u0000')
-        .update(ephemeralPubB64).update('\u0000')
-        .update(nonceB64).digest();
-}
-
-/** Responder's MAC binds BOTH ephemeral pubs + nonces under S. */
-export function responderMac(S: Buffer, initPub: string, initNonce: string, respPub: string, respNonce: string): Buffer {
-    return createHmac('sha256', S)
-        .update('alliance-resp-v1').update('\u0000')
-        .update(initPub).update('\u0000').update(initNonce).update('\u0000')
-        .update(respPub).update('\u0000').update(respNonce).digest();
-}
-
-/** Constant-time, length-checked buffer comparison. */
-export function safeEqual(a: Buffer, b: Buffer): boolean {
-    if (!Buffer.isBuffer(a) || !Buffer.isBuffer(b) || a.length !== b.length) return false;
-    return timingSafeEqual(a, b);
-}
-
-// =============================================================================
-// URL / settings helpers
-// =============================================================================
-
-/**
- * Validate a peer base URL and return its origin, or null. Public https only,
- * SSRF-guarded. A dev-only escape hatch (NODE_ENV!=='production' +
- * ALLIANCE_DEV_ALLOW_LOOPBACK=1) permits loopback for two-instance E2E testing.
- */
-function validatePeerBaseUrl(raw: unknown): string | null {
-    const ok = sanitizePublicLinkUrl(raw);
-    if (ok && ok.startsWith('https:')) { try { return new URL(ok).origin; } catch { return null; } }
-    if (process.env.NODE_ENV !== 'production' && process.env.ALLIANCE_DEV_ALLOW_LOOPBACK === '1') {
-        try {
-            const u = new URL(String(raw));
-            if (u.protocol === 'http:' || u.protocol === 'https:') return u.origin;
-        } catch { /* fall through */ }
-    }
-    return null;
-}
-
-async function readSetting<T>(key: string): Promise<T | null> {
-    const { data } = await supabase.from('settings').select('value').eq('key', key).maybeSingle();
-    return (data?.value as T) ?? null;
-}
-
-async function writeSetting(key: string, value: unknown): Promise<void> {
-    const { error } = await supabase.from('settings').upsert({ key, value }, { onConflict: 'key' });
-    handleSupabaseError({ error, message: `Failed to write ${key}` });
-}
-
-async function deleteSetting(key: string): Promise<void> {
-    await supabase.from('settings').delete().eq('key', key);
-}
-
-/**
- * Our own public origin — the value we ADVERTISE to a peer as `fromBaseUrl`, which
- * the peer looks up with an exact `.eq('base_url', origin)` match (see respondToPair).
- * A wrong value therefore fails pairing outright rather than degrading.
- *
- * Resolution is env-first (process.env.APP_URL over settings.systemConfig.appUrl) —
- * see lib/appUrl.ts. It previously read the stored row ONLY, so an install that set
- * APP_URL correctly in .env but never triggered the admin console's write could not
- * federate at all, and a database restored onto a new host advertised the old origin.
- *
- * The resolved value then goes through validatePeerBaseUrl — the SAME public-https +
- * SSRF check we apply to a peer's origin, including its NODE_ENV!=='production' +
- * ALLIANCE_DEV_ALLOW_LOOPBACK=1 hatch for two-instance local E2E. Reusing it (rather
- * than hand-rolling a second check) keeps both sides of the handshake on one rule, and
- * means the localhost fallback from resolveAppUrl is rejected in production instead of
- * being advertised.
- */
-async function getOurOrigin(): Promise<string | undefined> {
-    const sys = await readSetting<{ appUrl?: string }>('systemConfig');
-    const resolved = resolveAppUrl(process.env.APP_URL, sys?.appUrl);
-    return validatePeerBaseUrl(resolved.url) ?? undefined;
-}
-
-// Our singleton one-time pairing code (the code WE generated and shared OOB).
-async function getLocalCode(): Promise<string | null> {
-    const v = await readSetting<{ codeEnc: string; expiresAt: string }>(LOCAL_CODE_KEY);
-    if (!v) return null;
-    if (new Date(v.expiresAt).getTime() < Date.now()) { await deleteSetting(LOCAL_CODE_KEY); return null; }
-    return decryptSecret(v.codeEnc);
-}
-async function clearLocalCode(): Promise<void> { await deleteSetting(LOCAL_CODE_KEY); }
-
-// =============================================================================
-// Row mappers
-// =============================================================================
-
-interface PeerRow {
-    id: string; label: string; base_url: string;
-    peer_org_name: string | null; peer_org_tag: string | null;
-    peer_icon_url: string | null; peer_blurb: string | null;
-    status: AlliancePeer['status']; type: AlliancePeer['type'];
-    inbound_max_clearance: number; outbound_max_clearance: number;
-    channels: AllianceChannels | null; pairing_state: string;
-    outbound_key_enc: string | null; inbound_key_id: string | null;
-    entered_peer_code_enc: string | null; entered_peer_code_expires: string | null;
-    last_contact_at: string | null; created_at: string;
-    // Live-sync engine state (lib/db/allianceSync.ts).
-    sync_health: string | null; sync_failures: number | null;
-    sync_last_ok_at: string | null; sync_next_attempt_at: string | null;
-    sync_alert: string | null;
-    intel_synced_at: string | null; ops_synced_at: string | null;
-}
-
-// STRICT allow-list to the browser — never spread the row. The directory-cache
-// jsonb blobs live in a separate table and deliberately have NO mapping here.
-function mapPeerRow(row: PeerRow): AlliancePeer {
-    return {
-        id: row.id, label: row.label, baseUrl: row.base_url,
-        peerOrgName: row.peer_org_name, peerOrgTag: row.peer_org_tag,
-        peerIconUrl: row.peer_icon_url, peerBlurb: row.peer_blurb,
-        status: row.status, type: row.type,
-        inboundMaxClearance: row.inbound_max_clearance, outboundMaxClearance: row.outbound_max_clearance,
-        channels: row.channels || {}, pairingState: row.pairing_state,
-        hasOutboundKey: !!row.outbound_key_enc,
-        lastContactAt: row.last_contact_at, createdAt: row.created_at,
-        syncHealth: (row.sync_health as AlliancePeer['syncHealth']) ?? 'unknown',
-        syncFailures: row.sync_failures ?? 0,
-        syncLastOkAt: row.sync_last_ok_at ?? null,
-        syncNextAttemptAt: row.sync_next_attempt_at ?? null,
-        syncAlert: row.sync_alert ?? null,
-    };
-}
-
-function mapDirectoryRow(row: Partial<PeerRow>): AllianceDirectoryEntry {
-    return {
-        id: row.id as string, peerOrgName: row.peer_org_name ?? null, peerOrgTag: row.peer_org_tag ?? null,
-        peerIconUrl: row.peer_icon_url ?? null, peerBlurb: row.peer_blurb ?? null,
-        status: row.status as AlliancePeer['status'], type: row.type as AlliancePeer['type'],
-        lastContactAt: row.last_contact_at ?? null,
-    };
-}
-
-// Feed-style rows (legacy backfill + manual subscriptions) are managed in the
-// Alliances tab's "Receive-only Feeds" card; they are excluded from the alliance
-// directory + peer list, which show handshake-paired allies only.
-//
-// Derived from the feed API's own constant rather than restated, so a future
-// third feed state can't land on one side of the table and not the other. This
-// is the PostgREST `in` literal for the .not() form; system.ts holds the array.
-//
-// Built on CALL, not at module scope: this module is pulled in transitively
-// through the lib/db barrel (secrets -> db -> alliances) by suites that
-// factory-mock lib/db/system, and an import-time read of one of its exports
-// would stop those files collecting at all.
-const feedStates = () => `(${FEED_PAIRING_STATES.join(',')})`;
-
-// Peer-half twin of system.ts's FEED_ONLY_MSG. Same reasoning: one message for
-// "no such peer" and "that id is a receive-only feed", so it is not an existence
-// oracle, and it names the API that actually owns the row.
-const PEER_ONLY_MSG = 'No handshake-paired ally with that id. Receive-only feeds are managed from the Alliances feed list.';
-
-// =============================================================================
-// Directory + peer CRUD
-// =============================================================================
-
-export async function listAlliancePeers(): Promise<AlliancePeer[]> {
-    const query = supabase.from('alliance_peers').select('id, label, base_url, peer_org_name, peer_org_tag, peer_icon_url, peer_blurb, status, type, inbound_max_clearance, outbound_max_clearance, channels, pairing_state, outbound_key_enc, inbound_key_id, entered_peer_code_enc, entered_peer_code_expires, last_contact_at, created_at, sync_health, sync_failures, sync_last_ok_at, sync_next_attempt_at, sync_alert, intel_synced_at, ops_synced_at')
-        .not('pairing_state', 'in', feedStates())
-        .order('created_at', { ascending: false });
-    const rows = await safeFetch<PeerRow[]>(query, [], 'Failed to list alliance peers');
-    return rows.map(mapPeerRow);
-}
-
-export async function getAllianceDirectory(): Promise<AllianceDirectoryEntry[]> {
-    const query = supabase.from('alliance_peers')
-        .select('id, peer_org_name, peer_org_tag, peer_icon_url, peer_blurb, status, type, last_contact_at')
-        .not('pairing_state', 'in', feedStates())
-        .neq('status', 'Dissolved')
-        .order('peer_org_name', { ascending: true });
-    const rows = await safeFetch<Partial<PeerRow>[]>(query, [], 'Failed to load alliance directory');
-    return rows.map(mapDirectoryRow);
-}
-
-export interface AlliancePeerUpdates {
-    label?: string;
-    type?: AlliancePeer['type'];
-    inboundMaxClearance?: number;
-    outboundMaxClearance?: number;
-    channels?: AllianceChannels;
-}
-
-export async function updateAlliancePeer(id: string, updates: AlliancePeerUpdates): Promise<void> {
-    const peerId = requireUuid(id, 'peerId');
-    const dbUpdates: Record<string, unknown> = { updated_at: nowIso() };
-    if (updates.label !== undefined) dbUpdates.label = updates.label;
-    if (updates.type !== undefined) dbUpdates.type = updates.type;
-    if (updates.inboundMaxClearance !== undefined) dbUpdates.inbound_max_clearance = updates.inboundMaxClearance;
-    if (updates.outboundMaxClearance !== undefined) dbUpdates.outbound_max_clearance = updates.outboundMaxClearance;
-    if (updates.channels !== undefined) dbUpdates.channels = updates.channels;
-    // Scoped exactly like listAlliancePeers above: an id-addressed write must not
-    // reach a row the list half of this API never shows. Without it the peer API
-    // could retune a receive-only feed's clearance ceilings and channels.
-    const { data, error } = await supabase.from('alliance_peers').update(dbUpdates)
-        .eq('id', peerId)
-        .not('pairing_state', 'in', feedStates())
-        .select('id');
-    handleSupabaseError({ error, message: 'Failed to update alliance peer' });
-    if (!data || data.length === 0) {
-        throw new SecurityDenial(PEER_ONLY_MSG, { auditEvent: 'authz.peer_scope.denied', fields: { peerId } });
-    }
-    broadcastToOrg('alliance_update', { id: peerId });
-}
-
-/** Revoke an alliance: dissolve it and destroy both directions of key material. */
-export async function revokeAlliancePeer(id: string): Promise<void> {
-    const peerId = requireUuid(id, 'peerId');
-    // Scope the read BEFORE any key material is touched: run on a feed row this
-    // would delete its api_keys row and flip pairing_state to 'revoked', which
-    // strands the row — invisible to the feed API (not in FEED_PAIRING_STATES)
-    // and a phantom Dissolved ally in the peer list.
-    const { data: row, error: readError } = await supabase.from('alliance_peers').select('id, inbound_key_id')
-        .eq('id', peerId)
-        .not('pairing_state', 'in', feedStates())
+    // Both orgs listed in the directory, said in one set of words whichever side is not. The sender must be presentable
+    // (the recipient would see "Unknown Org"), and the recipient must have opted IN: without it a request (and its
+    // free-text `message`, logged to the recipient's timeline) could be fired at ANY org UUID, and the one-sided
+    // Pending row would surface an org that left the directory.
+    const { data: senderProfile, error: profileErr } = await supabase.from('org_directory_profiles')
+        .select('display_name, is_listed')
+        .eq('organization_id', fromOrgId)
         .maybeSingle();
-    handleSupabaseError({ error: readError, message: 'Failed to load alliance peer' });
-    if (!row) throw new SecurityDenial(PEER_ONLY_MSG, { auditEvent: 'authz.peer_scope.denied', fields: { peerId } });
-    // Soft-revoke, not delete. The peer row is deliberately kept as the record of the
-    // relationship ("alliance teardown is soft — the row is the record"); the credential that
-    // authenticated it is part of that record. Destroying it left an operator unable to answer
-    // when the ally's key was issued or last used.
-    if (row.inbound_key_id) {
-        await supabase.from('api_keys')
-            .update({ revoked_at: nowIso(), revoked_reason: 'alliance_revoked' })
-            .eq('id', row.inbound_key_id)
-            .is('revoked_at', null);
+    if (profileErr) handleSupabaseError({ error: profileErr, message: 'Failed to verify organization profile' });
+    const { data: targetProfile, error: targetErr } = await supabase.from('org_directory_profiles')
+        .select('is_listed')
+        .eq('organization_id', toId)
+        .maybeSingle();
+    if (targetErr) handleSupabaseError({ error: targetErr, message: 'Failed to verify target organization' });
+    if (!senderProfile?.display_name || senderProfile.is_listed !== true || targetProfile?.is_listed !== true) {
+        throw allianceRefusal(fromOrgId, 'BOTH_LISTED', { partnerOrgId: toId });
     }
-    const { data, error } = await supabase.from('alliance_peers').update({
-        status: 'Dissolved', pairing_state: 'revoked',
-        outbound_key_enc: null, inbound_key_id: null,
-        entered_peer_code_enc: null, entered_peer_code_expires: null,
-        revoked_at: nowIso(), updated_at: nowIso(),
-    })
-        .eq('id', peerId)
-        .not('pairing_state', 'in', feedStates())
-        .select('id');
-    handleSupabaseError({ error, message: 'Failed to revoke alliance peer' });
-    if (!data || data.length === 0) {
-        throw new SecurityDenial(PEER_ONLY_MSG, { auditEvent: 'authz.peer_scope.denied', fields: { peerId } });
+
+    // An org withheld from the sender (its Intelligence subject holds something above them) is the ONE 404, partner or not, before the live pair is looked at, so
+    // LIVE_PAIR never tells a withheld partner from a stranger. The directory draws a withheld org as a stranger, its button too, so this answer is what stops it. The
+    // sender is the session's member; none is the narrowest reader.
+    if ((await orgsWithheldFrom(fromOrgId, viewer, [toId])).has(toId.toLowerCase())) {
+        throw allianceRefusal(fromOrgId, 'RECORD_GONE', { partnerOrgId: toId });
     }
-    broadcastToOrg('alliance_update', { id: peerId });
-}
+    // An org the platform has taken offline (suspended or closed) is refused in words; the directory lists it as
+    // offline with no Request.
+    if (await orgIsOffline(toId)) throw allianceRefusal(fromOrgId, 'ORG_OFFLINE', { partnerOrgId: toId });
 
-// =============================================================================
-// Self profile (the org's own directory card; settings-backed)
-// =============================================================================
+    // Ensure canonical ordering (smaller UUID first) to prevent duplicate reversed entries
+    const [orgA, orgB] = fromOrgId < toId ? [fromOrgId, toId] : [toId, fromOrgId];
 
-const DEFAULT_SELF_PROFILE: AllianceSelfProfile = { orgName: '', directoryVisible: false };
+    // One live row per pair (035's org_alliances_one_live_pair): a waiting request or a live relationship either way is
+    // refused in words before the insert, and the index's 23505 (a request racing this one) the same.
+    const { data: live, error: liveErr } = await supabase.from('org_alliances')
+        .select('id')
+        .eq('org_a_id', orgA).eq('org_b_id', orgB)
+        .in('status', ['Pending', 'Active'])
+        .limit(1);
+    handleSupabaseError({ error: liveErr, message: 'Failed to check for an existing relationship' });
+    if ((live ?? []).length > 0) throw allianceRefusal(fromOrgId, 'LIVE_PAIR', { partnerOrgId: toId });
 
-export async function getAllianceSelfProfile(): Promise<AllianceSelfProfile> {
-    const v = await readSetting<AllianceSelfProfile>(SELF_PROFILE_KEY);
-    return { ...DEFAULT_SELF_PROFILE, ...(v || {}) };
-}
-
-export async function saveAllianceSelfProfile(profile: Partial<AllianceSelfProfile>): Promise<void> {
-    const clean: AllianceSelfProfile = {
-        orgName: String(profile?.orgName || '').slice(0, 120),
-        orgTag: profile?.orgTag ? String(profile.orgTag).slice(0, 32) : undefined,
-        iconUrl: profile?.iconUrl ? (sanitizeImageUrl(profile.iconUrl) || undefined) : undefined,
-        blurb: profile?.blurb ? String(profile.blurb).slice(0, 500) : undefined,
-        contactDiscord: profile?.contactDiscord ? String(profile.contactDiscord).slice(0, 120) : undefined,
-        directoryVisible: !!profile?.directoryVisible,
-    };
-    await writeSetting(SELF_PROFILE_KEY, clean);
-    broadcastToOrg('settings_update', {});
-}
-
-// =============================================================================
-// Handshake — pairing code + add/connect + inbound responder
-// =============================================================================
-
-export async function generatePairingCode(): Promise<AlliancePairingCode> {
-    const code = randomBytes(20).toString('base64url'); // ~160 bits
-    const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
-    await writeSetting(LOCAL_CODE_KEY, { codeEnc: encryptSecret(code), expiresAt });
-    return { code, expiresAt };
-}
-
-export interface AddPeerArgs {
-    label: string;
-    baseUrl: string;
-    peerCode: string;
-    type?: AlliancePeer['type'];
-}
-
-/**
- * Create or update a Pending peer with the OTHER org's code. No network call —
- * both admins do this, then ONE side calls connectPeer to run the handshake.
- */
-export async function createOrUpdatePeer(args: AddPeerArgs): Promise<{ peerId: string }> {
-    const origin = validatePeerBaseUrl(args.baseUrl);
-    if (!origin) throw new Error('Invalid peer URL: must be a public https:// origin.');
-    const peerCode = String(args.peerCode || '').trim();
-    if (!peerCode) throw new Error('Peer pairing code is required.');
-    const label = String(args.label || '').slice(0, 120) || origin;
-    const type = args.type || 'Alliance';
-    const enteredEnc = encryptSecret(peerCode);
-    const enteredExp = new Date(Date.now() + CODE_TTL_MS).toISOString();
-
-    // Exact origin match — new URL().origin already normalizes scheme/host/port,
-    // so .eq() is correct. .ilike() would treat LIKE metacharacters (_ / %) in a
-    // caller-influenced origin as wildcards and could mis-match a DIFFERENT peer.
-    const { data: existing } = await supabase.from('alliance_peers').select('id').eq('base_url', origin).maybeSingle();
-    if (existing) {
-        const { error } = await supabase.from('alliance_peers').update({
-            label, type, entered_peer_code_enc: enteredEnc, entered_peer_code_expires: enteredExp,
-            pairing_state: 'awaiting_peer', status: 'Pending', updated_at: nowIso(),
-        }).eq('id', existing.id);
-        handleSupabaseError({ error, message: 'Failed to update alliance peer' });
-        broadcastToOrg('alliance_update', { id: existing.id });
-        return { peerId: existing.id };
-    }
-    const { data: ins, error } = await supabase.from('alliance_peers').insert({
-        label, base_url: origin, type, status: 'Pending', pairing_state: 'awaiting_peer',
-        entered_peer_code_enc: enteredEnc, entered_peer_code_expires: enteredExp,
+    // .select('id') so the realtime emit below can carry the new row's id
+    // (Phase 4 id-ful targeted hydration).
+    const { data: inserted, error } = await supabase.from('org_alliances').insert({
+        org_a_id: orgA,
+        org_b_id: orgB,
+        type: standing,
+        status: 'Pending',
+        initiated_by: fromOrgId,
+        message: message || null,
+        // It expires REQUEST_DAYS from now (the clock), and the member who sent it hears how it ends.
+        ...newRequestStamps(actorUserId),
     }).select('id').single();
-    handleSupabaseError({ error, message: 'Failed to create alliance peer' });
-    broadcastToOrg('alliance_update', { id: ins!.id });
-    return { peerId: ins!.id };
+    if (error?.code === '23505') throw allianceRefusal(fromOrgId, 'LIVE_PAIR', { partnerOrgId: toId });
+    handleSupabaseError({ error, message: 'Failed to send alliance request' });
+
+    // Timeline — log the request from BOTH sides. Only the requester's event carries
+    // the actor id; the recipient sees the event with actor unknown.
+    const payload = { type: type || 'Alliance', initiatedBy: fromOrgId };
+    await logDiplomaticEvent(fromOrgId, toOrgId, 'alliance_requested', actorUserId ?? null, payload);
+    await logDiplomaticEvent(toOrgId, fromOrgId, 'alliance_requested', null, payload);
+
+    // Owed by the TARGET org's signers, in the target's tenant (resolved by every way it ends: requests.ts).
+    if (inserted?.id) await oweRequest(toOrgId, { allianceId: inserted.id, fromOrgId });
+
+    // id-only payload — each org's client fetches the row through its own
+    // party-scoped by-id endpoint (never row data on the org channel).
+    await broadcastToOrg(fromOrgId, 'alliance_update', { allianceId: inserted?.id, kind: 'request' });
+    await broadcastToOrg(toOrgId, 'alliance_update', { allianceId: inserted?.id, kind: 'request' });
 }
 
-async function markFailed(peerId: string): Promise<void> {
-    await supabase.from('alliance_peers').update({ pairing_state: 'failed', updated_at: nowIso() }).eq('id', peerId);
-    broadcastToOrg('alliance_update', { id: peerId });
-}
+/** A signature that would mint keys whose switches could not both be read. */
+export const SHARING_SWITCH_UNREAD_WORDS = 'Nothing was signed: Alliances could not be checked for both orgs. Try again in a few minutes.';
 
-/**
- * Persist derived directional keys: our outbound key encrypted on the peer row,
- * the peer's inbound key hashed into api_keys (so verifyApiKey matches it).
- */
-async function persistKeys(peerId: string, keys: { outboundKey: string; inboundKey: string }): Promise<void> {
-    const hash = createHash('sha256').update(keys.inboundKey).digest('hex');
-    const { data: prev } = await supabase.from('alliance_peers').select('inbound_key_id').eq('id', peerId).maybeSingle();
-    // Soft-revoke the superseded credential rather than deleting it: re-pairing is one of the
-    // things an operator most wants a record of, and the old key is dead either way because
-    // verifyApiKey refuses a revoked row.
-    if (prev?.inbound_key_id) {
-        await supabase.from('api_keys')
-            .update({ revoked_at: nowIso(), revoked_reason: 'rekeyed' })
-            .eq('id', prev.inbound_key_id)
-            .is('revoked_at', null);
-    }
-    // SCOPED at the mint. Alliance credentials are minted here, NOT through createApiKey — so
-    // scoping only createApiKey would leave every newly paired ally on a NULL (grandfathered)
-    // key forever, on the higher-privilege surface, and the scope column would be decorative
-    // exactly where it matters most.
-    const { data: keyRow, error: keyErr } = await supabase.from('api_keys')
-        .insert({ label: `alliance:${peerId}`, key_hash: hash, scopes: ['alliance'] }).select('id').single();
-    handleSupabaseError({ error: keyErr, message: 'Failed to mint inbound alliance key' });
-    const { error } = await supabase.from('alliance_peers').update({
-        outbound_key_enc: encryptSecret(keys.outboundKey), inbound_key_id: keyRow!.id,
-        status: 'Active', pairing_state: 'active', last_contact_at: nowIso(), updated_at: nowIso(),
-        handshake_nonce: null, handshake_expires: null,
-    }).eq('id', peerId);
-    handleSupabaseError({ error, message: 'Failed to persist alliance keys' });
-}
+const STANDING_PAIR_COLS = 'id, org_a_id, org_b_id, type, status, org_a_api_key_id, org_b_api_key_id, org_a_feed_id, org_b_feed_id';
 
-interface PairResponse { ephemeralPub: string; nonce: string; mac: string }
-
-async function postPair(origin: string, body: Record<string, unknown>): Promise<PairResponse> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    try {
-        // ssrfSafeFetch = resolve-validate-pin + no redirects. No credential on
-        // this pre-handshake call, but a followed redirect would still be an SSRF
-        // into private/metadata targets.
-        const res = await ssrfSafeFetch(`${origin}/api/alliance/pair`, {
-            method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(body), signal: controller.signal,
-        });
-        if (!res.ok) {
-            const txt = await res.text().catch(() => '');
-            throw new Error(`Peer returned ${res.status}${txt ? `: ${txt.slice(0, 200)}` : ''}`);
-        }
-        return await res.json() as PairResponse;
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
-/** Run the outbound handshake for an existing Pending peer (initiator side). */
-export async function connectPeer(peerId: string): Promise<{ peerId: string; status: string }> {
-    const ourOrigin = await getOurOrigin();
-    // Names the env var rather than a settings screen: APP_URL is the source of truth
-    // and there is no App URL field in the admin console to point an operator at.
-    if (!ourOrigin) throw new Error('Set APP_URL to this deployment’s public https origin (in .env) before pairing.');
-    const localCode = await getLocalCode();
-    if (!localCode) throw new Error('Generate a pairing code first (it may have expired).');
-
-    // Same discriminator as the peer list — a receive-only feed row is not a
-    // pairing candidate, and reads by bare id are how the two halves drift.
-    const { data: row } = await supabase.from('alliance_peers').select('entered_peer_code_enc, entered_peer_code_expires, base_url')
-        .eq('id', peerId)
-        .not('pairing_state', 'in', feedStates())
+/** The pair a change of standing acts on, its credential references included, or the ONE 404 (a withheld partner's too). */
+async function standingPairOf(allianceId: string, orgId: string, viewer: IntelReaderSource | null | undefined) {
+    const { data: alliance, error: fetchErr } = await supabase.from('org_alliances')
+        .select(STANDING_PAIR_COLS)
+        .eq('id', allianceId)
         .maybeSingle();
-    if (!row) throw new Error('Alliance peer not found.');
-    if (!row.entered_peer_code_enc) throw new Error('Missing the peer pairing code — re-add the partner.');
-    if (row.entered_peer_code_expires && new Date(row.entered_peer_code_expires).getTime() < Date.now()) {
-        throw new Error('The peer pairing code has expired — re-add the partner.');
+    // 22P02: not a uuid, so no such row. Any other failure is a fault.
+    if (fetchErr && fetchErr.code !== '22P02') handleSupabaseError({ error: fetchErr, message: 'Failed to fetch alliance' });
+    // The alliance row is read by id with NO org filter (it is bilateral and neither side "owns" it), so being a party
+    // is the boundary that replaces the org scope; another pair's alliance is answered as a missing one (allianceGone).
+    if (!alliance || (alliance.org_a_id !== orgId && alliance.org_b_id !== orgId)) throw allianceGone(orgId, allianceId, !!alliance);
+    await assertPartnerInSight(alliance, orgId, viewer);
+    return alliance;
+}
+
+/**
+ * One org changes the standing. Between Neutral and Rivalry, and out of an Alliance, it takes effect at once: leaving takes
+ * one org. Into an Alliance it is only an ask (allyAsk.ts): an Alliance takes both, so the pair changes when the other org
+ * agrees (agreeToBecomeAllies) and never here.
+ */
+export async function updateAllianceType(allianceId: string, orgId: string, newType: string, actorUserId?: number | null, viewer?: IntelReaderSource | null) {
+    if (!['Alliance', 'Neutral', 'Rivalry'].includes(newType)) {
+        throw new Error(`Invalid alliance type: ${newType}`);
     }
-    const origin = validatePeerBaseUrl(row.base_url);
-    if (!origin) throw new Error('Invalid peer URL.');
-    const peerCode = decryptSecret(row.entered_peer_code_enc);
 
-    const S = deriveSharedSecret(localCode, peerCode);
-    const eph = genEphemeral();
-    const nonce = randomBytes(16).toString('base64');
-    const codeProof = codeProofMac(S, eph.publicKeyB64, nonce).toString('base64');
+    const alliance = await standingPairOf(allianceId, orgId, viewer);
+    if (alliance.status !== 'Active') throw new Error('Only active alliances can be reclassified');
+    if (alliance.type === newType) return; // no-op
+    if (standingFederatesIntel(newType)) return askToBecomeAllies(alliance, orgId, actorUserId);
 
-    let resp: PairResponse;
+    // Credentials follow the STANDING: only an Alliance federates intel. They are withdrawn BEFORE the type is written, so a
+    // failure leaves the Alliance as it was with its references to retry by, never a rival holding a live key.
+    await withdrawAllianceCredentials(alliance, orgId, actorUserId);
+
+    // Claim-first on Active and on the type read, so a dissolve or a second change racing this one leaves it matching
+    // nothing. A waiting ask to become allies was asked of the standing that just changed: it goes in the same UPDATE.
+    const fromType = alliance.type;
+    const { data: claimed, error } = await clearingAsk((cleared) => supabase.from('org_alliances').update({
+        ...cleared,
+        type: newType as AllianceStanding,
+        updated_at: new Date().toISOString()
+    }).eq('id', allianceId).eq('status', 'Active').eq('type', fromType).select('id'));
+    handleSupabaseError({ error, message: 'Failed to update alliance type' });
+    if (((claimed ?? []) as unknown[]).length === 0) throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId });
+    // Out of Alliance ends sharing and every term, as an end does (the keys went first, above); propose_term is
+    // NOT_ALLIES from here on.
+    if (fromType === 'Alliance') await endSharingAndTerms(alliance.id, alliance.org_a_id, alliance.org_b_id, orgId, actorUserId);
+    await settleAskOwed(alliance, orgId, actorUserId);
+    await logTypeChanged(alliance, fromType, newType, orgId, actorUserId);
+    // The other org's signers are told (fixed words, in their tenant); ours acted.
+    await tellStandingChanged(otherPartyOf(alliance, orgId), { allianceId });
+
+    await broadcastToOrg(alliance.org_a_id, 'alliance_update', { allianceId, kind: 'relation' });
+    await broadcastToOrg(alliance.org_b_id, 'alliance_update', { allianceId, kind: 'relation' });
+}
+
+/** A changed standing on both timelines, the actor named in their own org's only. */
+async function logTypeChanged(pair: { org_a_id: string; org_b_id: string }, fromType: string, toType: string, orgId: string, actorUserId?: number | null): Promise<void> {
+    const payload = { fromType, toType, changedBy: orgId };
+    await logDiplomaticEvent(pair.org_a_id, pair.org_b_id, 'alliance_type_changed', pair.org_a_id === orgId ? (actorUserId ?? null) : null, payload);
+    await logDiplomaticEvent(pair.org_b_id, pair.org_a_id, 'alliance_type_changed', pair.org_b_id === orgId ? (actorUserId ?? null) : null, payload);
+}
+
+/**
+ * The asked org's signer agrees to become allies: the one writer that turns a live pair into an Alliance. It provisions as an
+ * accept does, and its claim names the partner as the asking org, so an ask withdrawn, answered or replaced between the read
+ * and the claim is never agreed to (what was minted is unwound), and an org's own ask never is.
+ */
+export async function agreeToBecomeAllies(allianceId: string, orgId: string, actorUserId?: number | null, viewer?: IntelReaderSource | null) {
+    const alliance = await standingPairOf(allianceId, orgId, viewer);
+    const partnerId = otherPartyOf(alliance, orgId);
+    const ask = alliance.status === 'Active' && !standingFederatesIntel(alliance.type) ? await readAllyAsk(orgId, alliance.id) : null;
+    if (!ask) throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId });
+    if (ask.by !== partnerId) throw allianceRefusal(orgId, 'ALLY_ASK_OWN', { allianceId });
+    // Both orgs' Alliances switches are read before anything is written (no key, feed, agreement or joint-ops grant), and a
+    // switch that could not be read changes nothing.
+    await assertBothSwitchedOn(orgId, partnerId, allianceId);
+    if (await orgIsOffline(partnerId)) throw allianceRefusal(orgId, 'ORG_OFFLINE', { allianceId });
+
+    // The provisioned ids are written in the SAME update as the type, so a failure never leaves an Alliance whose live keys and
+    // feeds no withdrawal can find. Guarded on ALL four references being absent, so a half-provisioned legacy row is not
+    // double-minted into a second pair that orphans the first.
+    const alreadyProvisioned = !!(alliance.org_a_api_key_id || alliance.org_b_api_key_id
+        || alliance.org_a_feed_id || alliance.org_b_feed_id);
+    const credentials = alreadyProvisioned ? null : await provisionAllianceCredentials(alliance.org_a_id, alliance.org_b_id, alliance.id);
+
+    // Claim-first on what was read: Active, the type, the asking org and (when minting) all four references still empty, so of
+    // two agreeing at once the second matches nothing and what it minted is unwound.
+    const fromType = alliance.type;
+    const claim = supabase.from('org_alliances').update({
+        ...NO_ASK,
+        type: 'Alliance',
+        ...(credentials ? {
+            org_a_api_key_id: credentials.org_a_api_key_id,
+            org_b_api_key_id: credentials.org_b_api_key_id,
+            org_a_feed_id: credentials.org_a_feed_id,
+            org_b_feed_id: credentials.org_b_feed_id,
+        } : {}),
+        updated_at: new Date().toISOString()
+    }).eq('id', allianceId).eq('status', 'Active').eq('type', fromType).eq('ally_asked_by', partnerId);
+    const { data: claimed, error } = await (credentials
+        ? claim.is('org_a_api_key_id', null).is('org_b_api_key_id', null).is('org_a_feed_id', null).is('org_b_feed_id', null)
+        : claim).select('id');
+    const won = !error && ((claimed ?? []) as unknown[]).length > 0;
+    if (!won && credentials) await rollbackProvisionedCredentials(credentials, alliance.org_a_id, alliance.org_b_id);
+    handleSupabaseError({ error, message: 'Failed to update alliance type' });
+    if (!won) throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId });
+    // Both sides' agreements start (again) unsigned: nothing flows until each side's signer signs. And
+    // joint operations run both ways again (each side's own grant, in force).
+    await writeUnsignedAgreements(alliance.org_a_id, alliance.org_b_id, alliance.id);
+    await startJointOps(alliance.id, alliance.org_a_id, alliance.org_b_id);
+    await logTypeChanged(alliance, fromType, 'Alliance', orgId, actorUserId);
+    // Our signers no longer owe it; the org that asked hears it was accepted.
+    await resolveRequestOwed(orgId, allianceId, byActor(actorUserId));
+    await tellRequestAnswered(partnerId, { allianceId, outcome: 'accepted', sentByUserId: ask.userId });
+
+    await broadcastToOrg(alliance.org_a_id, 'alliance_update', { allianceId, kind: 'relation' });
+    await broadcastToOrg(alliance.org_b_id, 'alliance_update', { allianceId, kind: 'relation' });
+}
+
+// --- Alliance credential lifecycle ---
+//
+// An accepted Alliance auto-provisions a bidirectional intel feed: an api_keys row in
+// each org, plus a trusted_intel_feeds row in each org holding the OTHER org's raw key.
+// That makes org_alliances the SECOND place on the platform that mints a federation
+// credential -- the first being the admin:config:api-gated manual path in db/system.ts --
+// so both halves of its lifecycle live here together rather than inline at three sites.
+
+/** The party + credential-reference columns the withdrawal path reads. */
+export type AllianceCredentialRow = {
+    id: string;
+    org_a_id: string;
+    org_b_id: string;
+    org_a_api_key_id: string | null;
+    org_b_api_key_id: string | null;
+    org_a_feed_id: string | null;
+    org_b_feed_id: string | null;
+};
+
+type ProvisionedCredentialIds = {
+    org_a_api_key_id: string | null;
+    org_b_api_key_id: string | null;
+    org_a_feed_id: string | null;
+    org_b_feed_id: string | null;
+};
+
+/** No feed federated -- what every standing other than 'Alliance' now provisions. */
+const NO_CREDENTIALS: Readonly<ProvisionedCredentialIds> = Object.freeze({
+    org_a_api_key_id: null,
+    org_b_api_key_id: null,
+    org_a_feed_id: null,
+    org_b_feed_id: null,
+});
+
+/** Does this standing federate intel? Only a true Alliance does. */
+function standingFederatesIntel(type: string | null | undefined): boolean {
+    return type === 'Alliance';
+}
+
+/**
+ * Mint the bidirectional feed credentials for an Alliance.
+ *
+ * ONLY an 'Alliance' reaches here. Accepting a 'Rivalry' or a 'Neutral' standing used to
+ * run this same block, so declaring an org your rival handed that org a permanent,
+ * working API key on your own intel feed -- and wrote their key into your feed poller.
+ *
+ * Every write is checked. None of them were: each insert dropped its error, so a failed
+ * key insert wrote null into the alliance's key-id column, marked the alliance Active
+ * anyway, and left the partner polling with a credential that had never been persisted.
+ *
+ * FOUR WRITES AND NO TRANSACTION, so a failure part-way through is UNWOUND before the
+ * error propagates. An earlier version of this function simply threw, justified by a
+ * comment claiming the rows left behind were "an inert orphan: its raw value existed only
+ * in memory and is discarded with the throw, so nobody holds it and it authenticates
+ * nobody". That was false, and the order of the writes is exactly why: keyA, keyB, then
+ * feedA WHICH PERSISTS keyB, then feedB. A failure on that last write left org A holding a
+ * working poller against org B's live key -- a real, one-way federation -- and since the
+ * throw came before the alliance recorded the four reference ids, nothing could find it
+ * again. Retrying the accept then minted a second pair alongside the first.
+ *
+ * Every key minted here is stamped with its alliance (`api_keys.alliance_id`; 035's party guard holds the key's org to a
+ * party of it), so the feed reads it as an alliance key, never a manual one, from its first pull.
+ */
+async function provisionAllianceCredentials(orgAId: string, orgBId: string, allianceId: string): Promise<ProvisionedCredentialIds> {
+    const created: ProvisionedCredentialIds = { ...NO_CREDENTIALS };
     try {
-        resp = await postPair(origin, { fromBaseUrl: ourOrigin, ephemeralPub: eph.publicKeyB64, nonce, codeProof });
-    } catch (e) {
-        await markFailed(peerId);
-        throw e;
-    }
+        const { data: profiles } = await supabase.from('org_directory_profiles')
+            .select('organization_id, display_name')
+            .in('organization_id', [orgAId, orgBId]);
+        const nameMap = new Map((profiles || []).map((p) => [p.organization_id, p.display_name]));
+        const orgAName = nameMap.get(orgAId) || 'Partner Org';
+        const orgBName = nameMap.get(orgBId) || 'Partner Org';
 
-    const expected = responderMac(S, eph.publicKeyB64, nonce, String(resp.ephemeralPub), String(resp.nonce));
-    if (!safeEqual(expected, Buffer.from(String(resp.mac || ''), 'base64'))) {
-        await markFailed(peerId);
-        throw new Error('Handshake verification failed — wrong code or tampered response.');
-    }
+        // Org A's key -- Org B is the party that will present it, and vice versa.
+        const keyA = randomBytes(32).toString('hex');
+        const { data: apiKeyA, error: keyAErr } = await supabase.from('api_keys').insert({
+            organization_id: orgAId,
+            alliance_id: allianceId,
+            label: `Alliance: ${orgBName}`,
+            key_hash: createHash('sha256').update(keyA).digest('hex')
+        }).select('id').single();
+        if (keyAErr || !apiKeyA) {
+            log.error('alliance key provisioning failed', { organizationId: orgAId, err: keyAErr });
+            throw new Error('Failed to provision alliance intel sharing');
+        }
+        created.org_a_api_key_id = apiKeyA.id;
 
-    const master = deriveMaster(ecdhShared(eph.privateKey, String(resp.ephemeralPub)), S);
-    const { initToResp, respToInit } = deriveDirectionalKeys(master);
-    // Initiator: we call them with initToResp; they call us with respToInit.
-    await persistKeys(peerId, { outboundKey: initToResp, inboundKey: respToInit });
-    await clearLocalCode();
-    await supabase.from('alliance_peers').update({ entered_peer_code_enc: null, entered_peer_code_expires: null, is_local_initiator: true }).eq('id', peerId);
-    await refreshPeerProfile(peerId).catch((e) => log.warn('peer profile refresh failed', { peerId, err: e }));
-    broadcastToOrg('alliance_update', { id: peerId });
-    return { peerId, status: 'Active' };
-}
+        const keyB = randomBytes(32).toString('hex');
+        const { data: apiKeyB, error: keyBErr } = await supabase.from('api_keys').insert({
+            organization_id: orgBId,
+            alliance_id: allianceId,
+            label: `Alliance: ${orgAName}`,
+            key_hash: createHash('sha256').update(keyB).digest('hex')
+        }).select('id').single();
+        if (keyBErr || !apiKeyB) {
+            log.error('alliance key provisioning failed', { organizationId: orgBId, err: keyBErr });
+            throw new Error('Failed to provision alliance intel sharing');
+        }
+        created.org_b_api_key_id = apiKeyB.id;
 
-export interface RespondToPairArgs {
-    fromBaseUrl: string;
-    ephemeralPub: string;
-    nonce: string;
-    codeProof: string;
-}
+        const { data: settingsA } = await supabase.from('settings')
+            .select('value').eq('organization_id', orgAId).eq('key', 'systemConfig').maybeSingle();
+        const { data: settingsB } = await supabase.from('settings')
+            .select('value').eq('organization_id', orgBId).eq('key', 'systemConfig').maybeSingle();
 
-/** Inbound handshake responder (called by POST /api/alliance/pair). */
-export async function respondToPair(args: RespondToPairArgs): Promise<PairResponse> {
-    const origin = validatePeerBaseUrl(args.fromBaseUrl);
-    if (!origin) throw new Error('invalid_from_url');
-    if (!args.ephemeralPub || !args.nonce || !args.codeProof) throw new Error('malformed_request');
+        const addressOf = (id: string): string => (id === THE_ORG_ID ? publicAddress() ?? '' : '');
 
-    const localCode = await getLocalCode();
-    if (!localCode) throw new Error('no_pending_pairing');
+        // Same read-side guard as getOrgTenantUrl. This is the more dangerous of
+        // the two consumers: the value becomes the URL the PARTNER org's server
+        // polls on a schedule, with a live bearer credential attached.
+        const baseUrlA = publicAppUrlOr(settingsA?.value?.appUrl, addressOf(orgAId));
+        const baseUrlB = publicAppUrlOr(settingsB?.value?.appUrl, addressOf(orgBId));
 
-    // Exact origin match (see createOrUpdatePeer): the initiator-supplied
-    // fromBaseUrl is normalized to an origin, so .eq() is correct and .ilike()
-    // would let an underscore/percent in the origin wildcard-match another peer.
-    const { data: row } = await supabase.from('alliance_peers').select('id, entered_peer_code_enc, entered_peer_code_expires').eq('base_url', origin).maybeSingle();
-    if (!row || !row.entered_peer_code_enc) throw new Error('no_pending_pairing');
-    if (row.entered_peer_code_expires && new Date(row.entered_peer_code_expires).getTime() < Date.now()) {
-        throw new Error('pairing_expired');
-    }
-    const peerCode = decryptSecret(row.entered_peer_code_enc);
-    const S = deriveSharedSecret(localCode, peerCode);
+        // Each org's poller points at the OTHER org's feed and carries the OTHER org's key.
+        // The partner key is encrypted at rest (AES-256-GCM, 'enc:' prefix) exactly as the
+        // manual addTrustedFeed path does; the poll path (intel.ts) decryptSecret()s it.
+        // Writing it raw would leave a live bearer credential in plaintext in the DB and in
+        // every backup until a later sync lazily re-encrypted it.
+        // Each feed names the org it polls (partner_organization_id), so a block on that partner (readBlockedSources)
+        // covers the feed a re-sign reissues as it covered the first.
+        const { data: feedA, error: feedAErr } = await supabase.from('trusted_intel_feeds').insert({
+            organization_id: orgAId,
+            partner_organization_id: orgBId,
+            label: `Alliance: ${orgBName}`,
+            url: `${baseUrlB}/api/query?target=feed`,
+            api_key: encryptSecret(keyB)
+        }).select('id').single();
+        if (feedAErr || !feedA) {
+            log.error('alliance feed provisioning failed', { organizationId: orgAId, err: feedAErr });
+            throw new Error('Failed to provision alliance intel sharing');
+        }
+        created.org_a_feed_id = feedA.id;
 
-    const expectedProof = codeProofMac(S, String(args.ephemeralPub), String(args.nonce));
-    if (!safeEqual(expectedProof, Buffer.from(String(args.codeProof || ''), 'base64'))) {
-        throw new Error('handshake_verification_failed');
-    }
+        const { data: feedB, error: feedBErr } = await supabase.from('trusted_intel_feeds').insert({
+            organization_id: orgBId,
+            partner_organization_id: orgAId,
+            label: `Alliance: ${orgAName}`,
+            url: `${baseUrlA}/api/query?target=feed`,
+            api_key: encryptSecret(keyA)
+        }).select('id').single();
+        if (feedBErr || !feedB) {
+            log.error('alliance feed provisioning failed', { organizationId: orgBId, err: feedBErr });
+            throw new Error('Failed to provision alliance intel sharing');
+        }
+        created.org_b_feed_id = feedB.id;
 
-    const eph = genEphemeral();
-    const nonce = randomBytes(16).toString('base64');
-    const mac = responderMac(S, String(args.ephemeralPub), String(args.nonce), eph.publicKeyB64, nonce);
-
-    const master = deriveMaster(ecdhShared(eph.privateKey, String(args.ephemeralPub)), S);
-    const { initToResp, respToInit } = deriveDirectionalKeys(master);
-    // Responder: we call them with respToInit; they call us with initToResp.
-    await persistKeys(row.id, { outboundKey: respToInit, inboundKey: initToResp });
-    await clearLocalCode();
-    await supabase.from('alliance_peers').update({ entered_peer_code_enc: null, entered_peer_code_expires: null, is_local_initiator: false }).eq('id', row.id);
-    broadcastToOrg('alliance_update', { id: row.id });
-    // Cache the initiator's profile in the background.
-    void refreshPeerProfile(row.id).catch((e) => log.warn('peer profile refresh failed', { peerId: row.id, err: e }));
-
-    return { ephemeralPub: eph.publicKeyB64, nonce, mac: mac.toString('base64') };
-}
-
-// Inbound peer directory-card text caps. A paired-but-hostile peer's advertised
-// orgName/orgTag/blurb are persisted on alliance_peers and re-served to every
-// member with alliance:view (getAllianceDirectory) and rendered in the admin
-// browser. The columns are unconstrained `text`, so without a bound a peer could
-// park multi-MB strings. Mirror the SELF-profile caps (saveAllianceSelfProfile:
-// 120/32/500) — a peer must never advertise a card larger than it could set on
-// itself — and strip markup for parity with other persisted peer-text.
-const MAX_PEER_ORG_NAME = 120;
-const MAX_PEER_ORG_TAG = 32;
-const MAX_PEER_BLURB = 500;
-
-/** PURE: clamp + strip a paired peer's advertised directory-card text fields to
- *  the same caps we enforce on our own profile. Empty/absent → null. Mirrors
- *  sanitizeRosterProjection / sanitizeFleetProjection (unit-tested). */
-export function sanitizePeerProfileText(
-    profile: Partial<AllianceSelfProfile> | null | undefined,
-): { orgName: string | null; orgTag: string | null; blurb: string | null } {
-    const p = profile || {};
-    return {
-        orgName: stripHtmlSingleLine(p.orgName, MAX_PEER_ORG_NAME) || null,
-        orgTag: stripHtmlSingleLine(p.orgTag, MAX_PEER_ORG_TAG) || null,
-        blurb: stripHtml(p.blurb, MAX_PEER_BLURB) || null,
-    };
-}
-
-/** Fetch + cache a paired peer's advertised profile (verified-peer call). */
-export async function refreshPeerProfile(id: string): Promise<void> {
-    const { data: row } = await supabase.from('alliance_peers').select('base_url, outbound_key_enc').eq('id', id).maybeSingle();
-    if (!row?.outbound_key_enc) return;
-    const origin = validatePeerBaseUrl(row.base_url);
-    if (!origin) return;
-    // Same reason as callAlliancePeer: an unreadable key must degrade to "skip this peer",
-    // not throw out of a best-effort profile refresh.
-    let key: string;
-    try {
-        key = decryptSecret(row.outbound_key_enc);
-    } catch (e) {
-        log.warn('peer key undecryptable — skipping profile refresh', { err: e, peerId: id });
-        return;
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    try {
-        // Credentialed — MUST go through ssrfSafeFetch (no redirects, vetted-IP
-        // pinning) or the x-api-key can be exfiltrated.
-        const res = await ssrfSafeFetch(`${origin}/api/alliance/profile`, { headers: { 'x-api-key': key }, signal: controller.signal });
-        if (!res.ok) return;
-        const p = await res.json() as Partial<AllianceSelfProfile>;
-        // Length-cap + strip the inbound text fields (a hostile ally could
-        // otherwise park multi-MB orgName/orgTag/blurb that we re-serve to every
-        // member). iconUrl is clamped separately to a safe https image URL.
-        const text = sanitizePeerProfileText(p);
-        await supabase.from('alliance_peers').update({
-            peer_org_name: text.orgName, peer_org_tag: text.orgTag,
-            // The peer-supplied icon URL is rendered as <img src> in our admin
-            // browser — clamp to a safe https image URL (reject javascript:/data:/
-            // http: and other schemes) or drop it.
-            peer_icon_url: sanitizeImageUrl(p.iconUrl) ?? null, peer_blurb: text.blurb,
-            profile_fetched_at: nowIso(), last_contact_at: nowIso(), updated_at: nowIso(),
-        }).eq('id', id);
-        broadcastToOrg('alliance_update', { id });
-    } finally {
-        clearTimeout(timer);
+        return { ...created };
+    } catch (err) {
+        await rollbackProvisionedCredentials(created, orgAId, orgBId);
+        throw err;
     }
 }
 
 /**
- * Outbound server-to-server call to an Active alliance peer: validates the base
- * URL (SSRF-guarded, with the dev loopback bypass), decrypts our outbound key,
- * and fetches `${origin}${path}` with `x-api-key`. Returns the Response, or null
- * if the peer is missing/inactive/unreachable-by-policy. Reused by P3 joint ops.
+ * Unwind a provision that could not be completed or could not be RECORDED.
+ *
+ * Provisioning is four writes and recording the reference ids on the alliance is a fifth;
+ * none of them share a transaction. Until that fifth write lands, the four rows are live
+ * but anonymous -- the reference columns are the only thing tying them to an alliance, and
+ * every teardown path starts from those columns. So an un-recorded provision must be
+ * unwound here, or it becomes a federation nothing can withdraw.
+ *
+ * Keys are SOFT-revoked rather than deleted, for the same reason revocation is soft
+ * everywhere else on this table: the row is the record that the credential existed. Feed
+ * rows are removed outright -- a poller that was never agreed has no history worth keeping.
+ *
+ * BEST-EFFORT AND NEVER THROWS. It runs while another error is already propagating, and
+ * masking that error would hide the cause of the failure. Anything it cannot clean up is
+ * logged with its id so it can be withdrawn by hand.
  */
-export async function callAlliancePeer(peerId: string, path: string, init?: { method?: string; body?: unknown }): Promise<Response | null> {
-    const { data: peer } = await supabase.from('alliance_peers')
-        .select('base_url, outbound_key_enc').eq('id', peerId).eq('status', 'Active').maybeSingle();
-    if (!peer?.outbound_key_enc) return null;
-    const origin = validatePeerBaseUrl(peer.base_url);
-    if (!origin) return null;
-    // Honour the documented "returns null if the peer is missing/inactive/unreachable"
-    // contract. decryptSecret THROWS, and this sits ABOVE the try below, so an unreadable key
-    // (the normal state mid-rotation) used to throw to every caller instead of returning null.
-    let key: string;
-    try {
-        key = decryptSecret(peer.outbound_key_enc);
-    } catch (e) {
-        log.warn('peer key undecryptable — treating peer as unreachable', { err: e, peerId });
-        return null;
+async function rollbackProvisionedCredentials(
+    created: ProvisionedCredentialIds,
+    orgAId: string,
+    orgBId: string,
+): Promise<void> {
+    const feeds: Array<[string | null, string]> = [
+        [created.org_a_feed_id, orgAId],
+        [created.org_b_feed_id, orgBId],
+    ];
+    for (const [feedId, ownerOrgId] of feeds) {
+        if (!feedId) continue;
+        const { error } = await supabase.from('trusted_intel_feeds')
+            .delete().eq('id', feedId).eq('organization_id', ownerOrgId);
+        if (error) log.error('alliance provision rollback: feed left behind, withdraw by hand', { organizationId: ownerOrgId, feedId, err: error });
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    try {
-        // Credentialed — MUST go through ssrfSafeFetch (no redirects, vetted-IP
-        // pinning) or the x-api-key can be exfiltrated.
-        return await ssrfSafeFetch(`${origin}${path}`, {
-            method: init?.method || 'GET',
-            headers: { 'x-api-key': key, ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}) },
-            body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
-            signal: controller.signal,
-        });
-    } finally {
-        clearTimeout(timer);
+
+    const keys: Array<[string | null, string]> = [
+        [created.org_a_api_key_id, orgAId],
+        [created.org_b_api_key_id, orgBId],
+    ];
+    for (const [keyId, ownerOrgId] of keys) {
+        if (!keyId) continue;
+        try {
+            await revokeApiKey(keyId, ownerOrgId);
+        } catch (err) {
+            log.error('alliance provision rollback: key left live, revoke by hand', { organizationId: ownerOrgId, keyId, err });
+        }
     }
-}
-
-// =============================================================================
-// Intel channel (Phase 2) — inbound peer resolution + outbound projection
-// =============================================================================
-
-/** Resolve the calling peer from its inbound directional key (the x-api-key it
- *  presents). Returns the Active peer that owns that hashed key, or null. */
-export async function getAlliancePeerByInboundKey(key: string): Promise<PeerRow | null> {
-    const verified = await verifyApiKey(key);
-    if (!verified) return null;
-    // SCOPE ENFORCEMENT for the higher-privilege surface. The inbound_key_id + status='Active'
-    // conjunction below is the historical gate and still stands; this makes the capability
-    // DECLARED rather than inferred from which table happens to reference the key. Without it
-    // the scopes column would be added and nothing would read it on the surface that matters
-    // most — which is precisely the gap the plan called out.
-    if (!keyHasScope((verified as { scopes?: unknown }).scopes, 'alliance')) return null;
-    const { data } = await supabase.from('alliance_peers').select('id, label, base_url, peer_org_name, peer_org_tag, peer_icon_url, peer_blurb, status, type, inbound_max_clearance, outbound_max_clearance, channels, pairing_state, outbound_key_enc, inbound_key_id, entered_peer_code_enc, entered_peer_code_expires, last_contact_at, created_at, sync_health, sync_failures, sync_last_ok_at, sync_next_attempt_at, sync_alert, intel_synced_at, ops_synced_at')
-        .eq('inbound_key_id', verified.id).eq('status', 'Active').maybeSingle();
-    const peer = (data as PeerRow) || null;
-    // Live-sync recovery trigger: authenticated contact from a peer we consider
-    // down pulls its next probe forward (fire-and-forget; no-op when healthy).
-    if (peer) noteInboundContact(peer);
-    return peer;
 }
 
 /**
- * Per-peer outbound intel projection. Clearance is bounded by BOTH the org-wide
- * ceiling and this peer's outbound_max_clearance; only this peer's enabled
- * channels are shared; bulletins require the per-item shared_with_allies flag.
+ * Both sides' sharing agreements for an Alliance, written `unsigned` at NEW_AGREEMENT. Neither feed serves until that
+ * side's sign holder signs; the board raises "Sign what we share". A row already there (allies again after leaving)
+ * starts again unsigned: signing again is a fresh signature. Runs after the alliance is recorded, so a failure is
+ * logged and the alliance stands: an absent agreement serves nothing, exactly as an unsigned one does.
  */
-export async function getAllianceShareableData(peer: Pick<PeerRow, 'outbound_max_clearance' | 'channels'>, since?: string) {
-    const globalMax = await getMaxShareableClearance();
-    const peerMax = peer.outbound_max_clearance ?? 0;
-    return collectShareableIntel({
-        maxClearance: Math.min(globalMax, peerMax),
-        channels: peer.channels || {},
-        bulletinsRequireSharedFlag: true,
-        since,
+async function writeUnsignedAgreements(orgAId: string, orgBId: string, allianceId: string): Promise<void> {
+    const now = new Date().toISOString();
+    const side = (organizationId: string, partnerOrgId: string) => ({
+        organization_id: organizationId,
+        alliance_id: allianceId,
+        partner_org_id: partnerOrgId,
+        send_advisories: NEW_AGREEMENT.sendAdvisories,
+        send_reports: NEW_AGREEMENT.sendReports,
+        send_bulletins: NEW_AGREEMENT.sendBulletins,
+        send_places: NEW_AGREEMENT.sendPlaces,
+        report_words: [...NEW_AGREEMENT.reportWords],
+        ceiling: NEW_AGREEMENT.ceiling,
+        state: 'unsigned',
+        inherited: false,
+        signed_by: null,
+        signed_at: null,
+        withdrawn_at: null,
+        updated_at: now,
     });
+    const { error } = await supabase.from('alliance_sharing')
+        .upsert([side(orgAId, orgBId), side(orgBId, orgAId)], { onConflict: 'organization_id,alliance_id' });
+    if (error) log.error('alliance agreements were not written; each reads as unsigned until signed', { allianceId, code: error.code });
 }
 
-// =============================================================================
-// Roster / fleet visibility (Phase 4) — opt-in, minimal, deny-by-default
-// =============================================================================
-
-// PostgREST returns a to-one embed as an object on a live DB but the inferred
-// types can be array-shaped; normalise to a single value.
-function embedOne<T>(v: T | T[] | null | undefined): T | null {
-    return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
+/**
+ * Signing again after a withdrawal issues NEW keys. A withdrawal tore the pair's credentials down
+ * (withdrawAllianceCredentials: both keys revoked first, the feeds dropped or stripped, the four references cleared); this
+ * mints a fresh pair, stamped with the alliance, and records it claim-first on the pair still an Active Alliance with all
+ * four references empty, so two signers at once record one pair: the loser's is unwound and it is RECORD_GONE. The
+ * agreements are the signer's to write (lib/db/alliances/sharing.ts), so none is touched here. Both orgs' Alliances
+ * switches are read before a key or feed is minted into either tenant; ours off is ALLIANCES_OFF_HERE, theirs
+ * ALLIANCES_OFF_THERE_SHARING, and a switch that could not be read mints nothing.
+ */
+export async function reissueAllianceCredentials(alliance: AllianceCredentialRow, actingOrgId: string): Promise<void> {
+    if (alliance.org_a_api_key_id || alliance.org_b_api_key_id || alliance.org_a_feed_id || alliance.org_b_feed_id) return;
+    const partnerId = alliance.org_a_id === actingOrgId ? alliance.org_b_id : alliance.org_a_id;
+    const [mine, theirs] = await Promise.all([moduleSwitchOf(actingOrgId, 'alliances'), moduleSwitchOf(partnerId, 'alliances')]);
+    if (mine === null || theirs === null) throw new Error(SHARING_SWITCH_UNREAD_WORDS);
+    if (!mine) throw allianceRefusal(actingOrgId, 'ALLIANCES_OFF_HERE', { allianceId: alliance.id });
+    if (!theirs) throw allianceRefusal(actingOrgId, 'ALLIANCES_OFF_THERE_SHARING', { allianceId: alliance.id });
+    const credentials = await provisionAllianceCredentials(alliance.org_a_id, alliance.org_b_id, alliance.id);
+    const { data: claimed, error } = await supabase.from('org_alliances').update({
+        org_a_api_key_id: credentials.org_a_api_key_id,
+        org_b_api_key_id: credentials.org_b_api_key_id,
+        org_a_feed_id: credentials.org_a_feed_id,
+        org_b_feed_id: credentials.org_b_feed_id,
+        updated_at: new Date().toISOString(),
+    }).eq('id', alliance.id).eq('status', 'Active').eq('type', 'Alliance')
+        .is('org_a_api_key_id', null).is('org_b_api_key_id', null).is('org_a_feed_id', null).is('org_b_feed_id', null)
+        .select('id');
+    const won = !error && ((claimed ?? []) as unknown[]).length > 0;
+    if (!won) await rollbackProvisionedCredentials(credentials, alliance.org_a_id, alliance.org_b_id);
+    handleSupabaseError({ error, message: 'Failed to record the new sharing keys' });
+    if (!won) throw allianceRefusal(actingOrgId, 'RECORD_GONE', { allianceId: alliance.id });
 }
 
-interface RosterRow {
-    id: number; name: string; rsi_handle: string; avatar_url: string | null; is_duty: boolean;
-    rank: { name: string; icon_url: string | null } | { name: string; icon_url: string | null }[] | null;
-    unit: { id: number; name: string } | { id: number; name: string }[] | null;
-    role: { name: string } | { name: string }[] | null;
-    specializations: { specialization: { name: string; icon: string | null } | { name: string; icon: string | null }[] | null }[] | null;
+/**
+ * An alliance that ends, or leaves Alliance, takes its agreements and terms with it: both sides' sharing rows `withdrawn`,
+ * every term still proposed or in force `ended` and each proposal's owed rows closed in its receiving org
+ * (lib/db/alliances/terms.ts endAllianceTerms). The rows stay as the record. Runs after the end is claimed: a failure is
+ * logged, never thrown (the keys are already revoked, and termInForce and the feed both need an Active Alliance).
+ */
+async function endSharingAndTerms(allianceId: string, orgAId: string, orgBId: string, actingOrgId: string, actorUserId?: number | null): Promise<void> {
+    const now = new Date().toISOString();
+    const { error: sharingErr } = await supabase.from('alliance_sharing')
+        .update({ state: 'withdrawn', withdrawn_at: now, updated_at: now })
+        .eq('alliance_id', allianceId).in('organization_id', [orgAId, orgBId]).in('state', ['unsigned', 'live']);
+    if (sharingErr) log.error('an ended alliance left its agreements open', { allianceId, code: sharingErr.code });
+    await endAllianceTerms(allianceId, orgAId, orgBId, actingOrgId, actorUserId);
 }
 
-/** PURE: project a user row to the ally-safe roster shape. Reads ONLY safe fields;
- *  PII (discord id, notes, clearance, permissions) is never touched. Unit-tested.
- *  `synthId` is a per-share synthetic index — the real internal users.id is
- *  NEVER emitted across the org boundary, mirroring projectOperationSnapshot's
- *  ownerId:0 / participant userId:i+1 id-neutralization. The receiver only needs
- *  a stable React key; it has no use for our internal primary key. */
-export function toAllyRosterMember(row: RosterRow, synthId: number): AllyRosterMember {
-    const rank = embedOne(row.rank);
-    const unit = embedOne(row.unit);
-    const role = embedOne(row.role);
-    const specs = (row.specializations || [])
-        .map((s) => embedOne(s.specialization))
-        .filter((s): s is { name: string; icon: string | null } => !!s?.name)
-        .slice(0, 3)
-        .map((s) => ({ name: s.name, icon: s.icon }));
-    return {
-        id: synthId,
-        rsiHandle: row.rsi_handle,
-        name: row.name,
-        avatarUrl: row.avatar_url ?? null,
-        rankName: rank?.name ?? null,
-        rankIcon: rank?.icon_url ?? null,
-        unitName: unit?.name ?? null,
-        roleName: role?.name ?? null,
-        isDuty: !!row.is_duty,
-        specializations: specs,
-    };
+/** Postgres foreign_key_violation -- something still references the row we tried to delete. */
+function isForeignKeyViolation(e: { code?: string } | null): boolean {
+    return e?.code === '23503';
 }
 
-/** Outbound roster projection for a peer with channels.roster enabled. Excludes
- *  Clients and soft-deleted users. Custom explicit SELECT — never `toUser`. */
-export async function getAllyRosterProjection(peer: Pick<PeerRow, 'channels'>): Promise<AllyRosterData | null> {
-    if (peer.channels?.roster !== true) return null;
-    const roles = await getSystemRoles();
-    let query = supabase.from('users')
-        .select('id, name, rsi_handle, avatar_url, is_duty, rank:rank_id(name, icon_url), unit:unit_id(id, name), role:role_id(name), specializations:user_specializations(specialization:specialization_tags(name, icon))')
-        .is('deleted_at', null);
-    if (roles.client?.id) query = query.neq('role_id', roles.client.id);
-    const rows = await safeFetch<RosterRow[]>(query, [], 'Failed to project ally roster');
-    // Per-share synthetic index instead of the real users.id — the internal PK
-    // must not cross the org boundary (see toAllyRosterMember / op-snapshot path).
-    return { memberCount: rows.length, members: rows.map((row, i) => toAllyRosterMember(row, i + 1)), fetchedAt: nowIso() };
-}
+/**
+ * Withdraw the credentials an Alliance provisioned, and clear the alliance's references
+ * to them. Safe to call on a row that has none.
+ *
+ * STEP 1 IS THE SECURITY BOUNDARY and it runs first, unconditionally. Revoking a key is an
+ * UPDATE, which no foreign key can block and which is idempotent, so both keys are dead
+ * before anything that can fail is attempted. Every surviving feed row is inert from that
+ * moment: the credential it carries no longer authenticates.
+ *
+ * The rest is hygiene, and the references are cleared LAST, only once both feeds are gone or
+ * stripped: a failure anywhere before leaves them naming what is left, so a retry (the feed's
+ * delete pressed again, withdraw_sharing, a dissolve) finds the pair and completes it. Cleared
+ * any earlier, the pair no longer names a feed still standing: the next call short-circuited on
+ * !hasCredentials, and an alliance feed's delete went round the sharing's end (12-06 verify).
+ *
+ * org_alliances' four credential FKs are ON DELETE SET NULL, so they never raise 23503; a feed kept for one is still tried
+ * once more after the clear (step 4). It matters that they are SET NULL for a different reason: it means the old teardown's
+ * four unchecked DELETEs SUCCEEDED, and every dissolution therefore HARD-deleted its api_keys rows -- destroying the record
+ * of who held access and when it was withdrawn by the act of withdrawing it. That is the loss this soft revoke exists to
+ * stop repeating.
+ *
+ * A feed row can ALSO be referenced by imported content -- intel_reports.source_feed_id and
+ * warrants.source_feed_id both point here, and syncTrustedFeeds dedupes imports on that
+ * column. Whether THOSE restrict is not knowable from this repo, and they are the realistic
+ * source of a 23503 here. If they restrict, deleting the feed of an alliance that ever
+ * imported anything is impossible -- and the old code, discarding the error, left the row
+ * AND its credential in place. So a delete that stays blocked strips the credential and
+ * keeps the row: the secret is gone, the provenance link survives (dropping it would
+ * re-import everything that feed ever supplied), and a dissolve is never refused because
+ * the alliance was actually used.
+ *
+ * Exported for the org-delete partner sweep (lib/db/alliances/gone.ts allianceOrgGone), which runs it on every pair of
+ * the departing org before the cascade, so a partner's key is never left live to read as manual.
+ */
+export async function withdrawAllianceCredentials(
+    alliance: AllianceCredentialRow,
+    actingOrgId: string,
+    actorUserId?: number | null,
+): Promise<void> {
+    const hasCredentials = !!(alliance.org_a_api_key_id || alliance.org_b_api_key_id
+        || alliance.org_a_feed_id || alliance.org_b_feed_id);
+    if (!hasCredentials) return;
 
-/** Outbound fleet projection for a peer with channels.fleet enabled. Aggregate
- *  only — ship-type counts + fleet group sizes, NO per-member ship ownership. */
-export async function getAllyFleetProjection(peer: Pick<PeerRow, 'channels'>): Promise<AllyFleetSummary | null> {
-    if (peer.channels?.fleet !== true) return null;
-
-    interface ShipRow { ship: { career: string | null; role: string | null } | { career: string | null; role: string | null }[] | null }
-    const shipRows = await safeFetch<ShipRow[]>(
-        supabase.from('user_ships').select('ship:platform_ships(career, role)').order('id', { ascending: true }).limit(20_000),
-        [], 'Failed to project ally fleet ships');
-    const byCategory = new Map<string, number>();
-    let totalShips = 0;
-    for (const r of shipRows) {
-        const ship = embedOne(r.ship);
-        totalShips += 1;
-        const cat = ship?.career || ship?.role || 'Other';
-        byCategory.set(cat, (byCategory.get(cat) || 0) + 1);
+    // 1. SOFT-revoke each key AS ITS OWNING ORG. The alliance is bilateral but the caller
+    //    is only ever one side of it, and revokeApiKey scopes its UPDATE by
+    //    organization_id -- so passing the caller's org for both would match zero rows on
+    //    the partner's key and return no error, silently leaving live exactly the
+    //    credential this function exists to withdraw.
+    //
+    //    revoked_by is stamped only on the ACTING org's own key. The partner's key was not
+    //    revoked by anyone on their side, and writing this org's user id into their row
+    //    would smear an identity across the tenant boundary to nobody's benefit.
+    if (alliance.org_a_api_key_id) {
+        await revokeApiKey(alliance.org_a_api_key_id, alliance.org_a_id,
+            alliance.org_a_id === actingOrgId ? (actorUserId ?? undefined) : undefined);
+    }
+    if (alliance.org_b_api_key_id) {
+        await revokeApiKey(alliance.org_b_api_key_id, alliance.org_b_id,
+            alliance.org_b_id === actingOrgId ? (actorUserId ?? undefined) : undefined);
     }
 
-    interface GroupRow { name: string; type: string; fleet_group_ships: { id: number }[] | null }
-    const groupRows = await safeFetch<GroupRow[]>(
-        supabase.from('fleet_groups').select('name, type, fleet_group_ships(id)').order('sort_order'),
-        [], 'Failed to project ally fleet groups');
-    const groups: AllyFleetGroup[] = groupRows.map((g) => ({ name: g.name, type: g.type, totalShips: (g.fleet_group_ships || []).length }));
-
-    return {
-        groupCount: groups.length,
-        totalShips,
-        shipsByCategory: Array.from(byCategory.entries()).map(([category, count]) => ({ category, count })).sort((a, b) => b.count - a.count),
-        groups,
-        fetchedAt: nowIso(),
+    const clearReferences = async (): Promise<void> => {
+        const { error } = await supabase.from('org_alliances')
+            .update({
+                org_a_api_key_id: null,
+                org_b_api_key_id: null,
+                org_a_feed_id: null,
+                org_b_feed_id: null,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', alliance.id);
+        if (error) {
+            log.error('alliance credential withdrawal: clearing references failed', { allianceId: alliance.id, err: error });
+            throw new Error('Failed to withdraw alliance intel sharing');
+        }
     };
-}
 
-// =============================================================================
-// Ally directory cache (live-sync D2 slow lane)
-// =============================================================================
-// Background-refreshed copy of a peer's shared roster/fleet projections in
-// alliance_peer_directory_cache (a separate table — the blobs must not ride
-// the alliance_peers select('*') hot path). INBOUND-ONLY: our local copy of
-// data the peer chose to share with US — never re-served to other peers and
-// never read by any outbound projection (pinned by tests). Image URLs are
-// sanitized BEFORE the cache write, so a hostile peer can never park a
-// javascript:/data: URL in our DB (stored-XSS class).
-
-// Inbound directory-cache element caps. A hostile peer's roster/fleet projection
-// is persisted in alliance_peer_directory_cache and rendered in our directory
-// view, so cap members[]/groups[]/shipsByCategory[] to bound storage and admin-
-// browser load. Ceilings are far above any real org's roster/fleet.
-const MAX_CACHED_ROSTER_MEMBERS = 5_000;
-const MAX_CACHED_FLEET_GROUPS = 2_000;
-const MAX_CACHED_FLEET_CATEGORIES = 2_000;
-
-/** PURE: clamp every member avatar URL before caching/serving and cap the
- *  members[] length to a generous ceiling. */
-export function sanitizeRosterProjection(data: AllyRosterData): AllyRosterData {
-    if (data && Array.isArray(data.members)) {
-        return {
-            ...data,
-            members: data.members.slice(0, MAX_CACHED_ROSTER_MEMBERS)
-                .map((m) => ({ ...m, avatarUrl: sanitizeImageUrl(m.avatarUrl) })),
-        };
-    }
-    return data;
-}
-
-/** PURE: cap the aggregate fleet summary's element arrays before caching/serving.
- *  Counts only — no URLs to clamp — so this is purely a length guard. */
-export function sanitizeFleetProjection(data: AllyFleetSummary): AllyFleetSummary {
-    if (!data) return data;
-    return {
-        ...data,
-        shipsByCategory: Array.isArray(data.shipsByCategory) ? data.shipsByCategory.slice(0, MAX_CACHED_FLEET_CATEGORIES) : data.shipsByCategory,
-        groups: Array.isArray(data.groups) ? data.groups.slice(0, MAX_CACHED_FLEET_GROUPS) : data.groups,
+    // 2. Remove the polling configs, BEFORE the references are cleared, so a failure here
+    //    leaves them intact and a retry can still find these rows.
+    const kept: Array<{ feedId: string; ownerOrgId: string }> = [];
+    const { feedHoldsBlock } = await import('./intelSources.js');
+    const dropFeed = async (feedId: string, ownerOrgId: string, partnerOrgId: string): Promise<void> => {
+        // A feed a Block hides is stripped and kept, never deleted: the delete would cascade the Block away and its blocked
+        // bulletins would come back to every reader. Unreadable, nothing is dropped (the withdrawal fails, retried whole).
+        let blocked: boolean;
+        try {
+            blocked = await feedHoldsBlock(ownerOrgId, feedId, partnerOrgId);
+        } catch (e) {
+            log.error('alliance feed removal: its block could not be read', { organizationId: ownerOrgId, feedId, code: (e as { code?: string } | null)?.code ?? null });
+            throw new Error('Failed to withdraw alliance intel sharing', { cause: e });
+        }
+        const { error } = blocked
+            ? { error: null }
+            : await supabase.from('trusted_intel_feeds').delete().eq('id', feedId).eq('organization_id', ownerOrgId);
+        if (blocked || (error && isForeignKeyViolation(error))) {
+            // Imported intel still points at this feed (or a Block hides it). Keep the row for provenance and
+            // strip the credential instead -- the key it held is already revoked by step 1,
+            // and leaving an encrypted secret at rest on a dead poller earns nothing.
+            //
+            // BLANKED, NOT NULLED: trusted_intel_feeds.api_key is NOT NULL, so writing null
+            // raises 23502 and would turn withdrawal into a hard failure for exactly the
+            // alliances that were used most. An empty string reads as "no credential"
+            // everywhere it matters -- getTrustedFeeds derives `hasApiKey: !!api_key`, the
+            // sync path guards on `feed.api_key ?` before decrypting, and verifyApiKey('')
+            // hashes to a value no row carries.
+            const { error: stripErr } = await supabase.from('trusted_intel_feeds')
+                .update({ api_key: '' })
+                .eq('id', feedId)
+                .eq('organization_id', ownerOrgId);
+            if (stripErr) {
+                log.error('alliance feed neutralisation failed', { organizationId: ownerOrgId, feedId, err: stripErr });
+                throw new Error('Failed to withdraw alliance intel sharing');
+            }
+            // Step 4 tries a kept feed's delete again; a blocked one is never tried (its Block would go with it).
+            if (!blocked) kept.push({ feedId, ownerOrgId });
+            return;
+        }
+        if (error) {
+            log.error('alliance feed removal failed', { organizationId: ownerOrgId, feedId, err: error });
+            throw new Error('Failed to withdraw alliance intel sharing');
+        }
     };
-}
 
-function directoryCacheFresh(syncedAt: string | null): boolean {
-    if (!syncedAt) return false;
-    const ageMs = Date.now() - new Date(syncedAt).getTime();
-    if (!Number.isFinite(ageMs)) return false;
-    return ageMs < getCachedAllianceSyncConfig().directoryHours * 3_600_000;
-}
+    if (alliance.org_a_feed_id) await dropFeed(alliance.org_a_feed_id, alliance.org_a_id, alliance.org_b_id);
+    if (alliance.org_b_feed_id) await dropFeed(alliance.org_b_feed_id, alliance.org_b_id, alliance.org_a_id);
 
-async function readDirectoryCache(peerId: string): Promise<{ roster: AllyRosterData | null; fleet: AllyFleetSummary | null; syncedAt: string | null } | null> {
-    const { data } = await supabase.from('alliance_peer_directory_cache')
-        .select('roster, fleet, synced_at').eq('peer_id', peerId).maybeSingle();
-    if (!data) return null;
-    return {
-        roster: (data.roster as AllyRosterData | null) ?? null,
-        fleet: (data.fleet as AllyFleetSummary | null) ?? null,
-        syncedAt: (data.synced_at as string | null) ?? null,
-    };
-}
+    // 3. Clear the references, last: every feed of the pair is gone or stripped by now.
+    await clearReferences();
 
-type DirectoryFetch<T> = { kind: 'data'; data: T } | { kind: 'not-shared' } | { kind: 'unavailable' };
-
-/** Fetch a directory projection from the peer. 403 = the peer doesn't share
- *  this channel with us (a deliberate, cacheable "nothing"); other non-OK =
- *  transient, keep whatever we had. Network errors propagate (health). */
-async function fetchDirectoryProjection<T>(peerId: string, path: string): Promise<DirectoryFetch<T>> {
-    const res = await callAlliancePeer(peerId, path);
-    if (!res) return { kind: 'unavailable' };
-    if (res.status === 403) return { kind: 'not-shared' };
-    if (!res.ok) return { kind: 'unavailable' };
-    return { kind: 'data', data: await res.json() as T };
-}
-
-/** Live roster fetch → sanitize → cache. Returns the fresh value, null when
- *  the peer deliberately doesn't share (cache cleared — fail closed), or
- *  'unavailable' on a transient miss (cache untouched). */
-async function refreshRosterCache(peerId: string): Promise<AllyRosterData | null | 'unavailable'> {
-    const r = await fetchDirectoryProjection<AllyRosterData>(peerId, '/api/alliance/roster');
-    if (r.kind === 'unavailable') return 'unavailable';
-    const roster = r.kind === 'data' ? sanitizeRosterProjection(r.data) : null;
-    await supabase.from('alliance_peer_directory_cache')
-        .upsert({ peer_id: peerId, roster, synced_at: nowIso() }, { onConflict: 'peer_id' });
-    return roster;
-}
-
-async function refreshFleetCache(peerId: string): Promise<AllyFleetSummary | null | 'unavailable'> {
-    const r = await fetchDirectoryProjection<AllyFleetSummary>(peerId, '/api/alliance/fleet');
-    if (r.kind === 'unavailable') return 'unavailable';
-    // Aggregate counts only — no URLs to clamp — but still cap the element-array
-    // lengths so a hostile peer can't park an oversized blob.
-    const fleet = r.kind === 'data' ? sanitizeFleetProjection(r.data) : null;
-    await supabase.from('alliance_peer_directory_cache')
-        .upsert({ peer_id: peerId, fleet, synced_at: nowIso() }, { onConflict: 'peer_id' });
-    return fleet;
-}
-
-/** Member-facing: serve the cached ally roster when fresh, else live-fetch
- *  (budget-gated) and refresh the cache; a transient miss degrades to the
- *  stale cache rather than nothing. Keys never reach the client. */
-export async function fetchPeerRoster(peerId: string): Promise<AllyRosterData | null> {
-    const cached = await readDirectoryCache(peerId);
-    if (cached?.roster && directoryCacheFresh(cached.syncedAt)) return cached.roster;
-    if (!tryConsumeToken(peerId)) return cached?.roster ?? null;
-    try {
-        const live = await refreshRosterCache(peerId);
-        return live === 'unavailable' ? (cached?.roster ?? null) : live;
-    } catch {
-        return cached?.roster ?? null;
-    }
-}
-
-export async function fetchPeerFleet(peerId: string): Promise<AllyFleetSummary | null> {
-    const cached = await readDirectoryCache(peerId);
-    if (cached?.fleet && directoryCacheFresh(cached.syncedAt)) return cached.fleet;
-    if (!tryConsumeToken(peerId)) return cached?.fleet ?? null;
-    try {
-        const live = await refreshFleetCache(peerId);
-        return live === 'unavailable' ? (cached?.fleet ?? null) : live;
-    } catch {
-        return cached?.fleet ?? null;
+    // 4. A feed kept for a 23503 is tried once more, now that the pair's own references are gone (were they ever what
+    //    held it). Still held, by its imported intel, it stays as stripped: the withdrawal is complete either way.
+    for (const { feedId, ownerOrgId } of kept) {
+        const { error } = await supabase.from('trusted_intel_feeds').delete().eq('id', feedId).eq('organization_id', ownerOrgId);
+        if (error) log.warn('alliance feed retained for provenance, credential stripped', { organizationId: ownerOrgId, feedId, code: error.code ?? null });
     }
 }
 
 /**
- * Background directory refresh (live-sync cron, slow cadence): profile card +
- * roster + fleet in one pass. Network errors propagate so the engine can feed
- * the health state machine.
+ * How the target answers: accept as an Alliance (mints the feed, the agreements unsigned; only a request that asked for one) or as Neutral (mints nothing).
+ * The wire's `accept` boolean is retired (alliance:respond answers it in words, api/actions/alliances.ts); `true` and `false` stay this writer's own shorthand
+ * for its server-side callers (the standing the request named, and a decline with no line).
  */
-export async function refreshPeerDirectory(peerId: string): Promise<void> {
-    await refreshPeerProfile(peerId);
-    await refreshRosterCache(peerId);
-    await refreshFleetCache(peerId);
+export type RespondAnswer = 'alliance' | 'neutral' | 'as_asked' | 'decline';
+
+/** An accept whose two Alliances switches could not both be read: nothing was accepted. */
+export const ALLIANCE_SWITCH_UNREAD_WORDS = 'Nothing was accepted: Alliances could not be checked for both orgs. Try again in a few minutes.';
+
+export async function respondToAllianceRequest(allianceId: string, orgId: string, answer: RespondAnswer | boolean, actorUserId?: number | null, viewer?: IntelReaderSource | null) {
+    const as: RespondAnswer = answer === true ? 'as_asked' : answer === false ? 'decline' : answer;
+    // A decline is its own writer (claim-first, closed_reason, the optional line, the owed row resolved, the
+    // requester told), with v15's refusals; respond's `accept: false` runs it with no line.
+    if (as === 'decline') return declineAllianceRequest(allianceId, orgId, null, actorUserId, viewer);
+
+    // Verify org is part of this alliance and is NOT the initiator
+    const { data: alliance, error: fetchErr } = await supabase.from('org_alliances')
+        .select('id, org_a_id, org_b_id, type, status, initiated_by, sent_by_user_id')
+        .eq('id', allianceId)
+        .maybeSingle();
+    // 22P02: not a uuid, so no such row. Any other failure is a fault.
+    if (fetchErr && fetchErr.code !== '22P02') handleSupabaseError({ error: fetchErr, message: 'Failed to fetch alliance' });
+    // The alliance row is read by id with NO org filter (it is bilateral and neither side "owns" it), so being a party
+    // is the boundary that replaces the org scope; another pair's alliance is answered as a missing one (allianceGone).
+    if (!alliance || (alliance.org_a_id !== orgId && alliance.org_b_id !== orgId)) throw allianceGone(orgId, allianceId, !!alliance);
+    await assertPartnerInSight(alliance, orgId, viewer);
+    if (alliance.initiated_by === orgId) {
+        throw new SecurityDenial('Cannot respond to own request', {
+            auditEvent: 'authz.ownership.denied',
+            fields: { organizationId: orgId, allianceId },
+        });
+    }
+    if (alliance.status !== 'Pending') throw new Error('Alliance is not pending');
+
+    // Accepted. Credentials are provisioned ONLY for a true Alliance -- a 'Rivalry' or
+    // 'Neutral' standing now federates nothing. See provisionAllianceCredentials. The
+    // acceptor's `as` sets the standing; accepting as Neutral mints nothing. An Alliance
+    // only on a request that asked for one: its sender agreed to no other.
+    if (as === 'alliance' && alliance.type !== 'Alliance') throw allianceRefusal(orgId, 'NOT_ASKED_FOR_ALLIANCE', { allianceId });
+    const standing: AllianceStanding = as === 'alliance' ? 'Alliance' : as === 'neutral' ? 'Neutral' : alliance.type;
+    // Alliances still on for both orgs, the requester's above all (it may have switched the module off since it asked),
+    // read before anything is written. A switch that could not be read accepts nothing.
+    const [mine, theirs] = await Promise.all([moduleSwitchOf(orgId, 'alliances'), moduleSwitchOf(alliance.initiated_by, 'alliances')]);
+    if (mine === null || theirs === null) throw new Error(ALLIANCE_SWITCH_UNREAD_WORDS);
+    if (!mine) throw allianceRefusal(orgId, 'ALLIANCES_OFF_HERE', { allianceId });
+    if (!theirs) throw allianceRefusal(orgId, 'ALLIANCES_OFF_THERE', { allianceId });
+    if (await orgIsOffline(alliance.initiated_by)) throw allianceRefusal(orgId, 'ORG_OFFLINE', { allianceId });
+    const orgAId = alliance.org_a_id;
+    const orgBId = alliance.org_b_id;
+    const credentials = standingFederatesIntel(standing)
+        ? await provisionAllianceCredentials(orgAId, orgBId, alliance.id)
+        : { ...NO_CREDENTIALS };
+
+    // Recording the reference ids is what makes the credentials withdrawable at all, so a failure here is not survivable:
+    // unwind them rather than leave a live federation that no teardown path can reach. CLAIM-FIRST on Pending, one
+    // conditional UPDATE. A decline, a withdrawal or the clock's expiry that closed the request first leaves this matching
+    // nothing: the accept is refused in words and what it minted is unwound, so the row never ends Active under a closed
+    // request and the requester is told one ending, not two. And only while its expiry is still ahead (stillOpenAt), so an
+    // expired request the clock has not yet closed is never accepted; the accept is RECORD_GONE and what it minted is
+    // unwound.
+    const { data: claimed, error: recordErr } = await supabase.from('org_alliances').update({
+        status: 'Active',
+        type: standing,
+        org_a_api_key_id: credentials.org_a_api_key_id,
+        org_b_api_key_id: credentials.org_b_api_key_id,
+        org_a_feed_id: credentials.org_a_feed_id,
+        org_b_feed_id: credentials.org_b_feed_id,
+        updated_at: new Date().toISOString()
+    }).eq('id', allianceId).eq('status', 'Pending').or(stillOpenAt(new Date())).select('id');
+    if (recordErr) {
+        await rollbackProvisionedCredentials(credentials, orgAId, orgBId);
+        log.error('alliance accept failed to record', { allianceId, err: recordErr });
+        throw new Error('Failed to accept the alliance');
+    }
+    if (((claimed ?? []) as unknown[]).length === 0) {
+        await rollbackProvisionedCredentials(credentials, orgAId, orgBId);
+        throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId });
+    }
+    // An Alliance starts with joint operations on both ways (each side's own grant, in force).
+    if (standingFederatesIntel(standing)) {
+        await writeUnsignedAgreements(orgAId, orgBId, alliance.id);
+        await startJointOps(alliance.id, orgAId, orgBId);
+    }
+
+    const acceptedPayload = { type: standing, acceptedBy: orgId };
+    await logDiplomaticEvent(orgAId, orgBId, 'alliance_accepted', orgAId === orgId ? (actorUserId ?? null) : null, acceptedPayload);
+    await logDiplomaticEvent(orgBId, orgAId, 'alliance_accepted', orgBId === orgId ? (actorUserId ?? null) : null, acceptedPayload);
+
+    // Accepted either way (any standing): our owed rows clear, named to the acceptor; the requester is told.
+    await resolveRequestOwed(orgId, allianceId, byActor(actorUserId));
+    await tellRequestAnswered(alliance.initiated_by, { allianceId, outcome: 'accepted', sentByUserId: alliance.sent_by_user_id ?? null });
+
+    await broadcastToOrg(orgAId, 'alliance_update', { allianceId, kind: 'relation' });
+    await broadcastToOrg(orgBId, 'alliance_update', { allianceId, kind: 'relation' });
+}
+
+export async function dissolveAlliance(allianceId: string, orgId: string, actorUserId?: number | null, viewer?: IntelReaderSource | null) {
+    const { data: alliance, error: fetchErr } = await supabase.from('org_alliances')
+        .select('id, org_a_id, org_b_id, type, status, org_a_api_key_id, org_b_api_key_id, org_a_feed_id, org_b_feed_id')
+        .eq('id', allianceId)
+        .maybeSingle();
+    // 22P02: not a uuid, so no such row. Any other failure is a fault.
+    if (fetchErr && fetchErr.code !== '22P02') handleSupabaseError({ error: fetchErr, message: 'Failed to fetch alliance' });
+    // The alliance row is read by id with NO org filter (it is bilateral and neither side "owns" it), so being a party
+    // is the boundary that replaces the org scope; another pair's alliance is answered as a missing one (allianceGone).
+    if (!alliance || (alliance.org_a_id !== orgId && alliance.org_b_id !== orgId)) throw allianceGone(orgId, allianceId, !!alliance);
+    await assertPartnerInSight(alliance, orgId, viewer);
+    // Only an Active pair dissolves. A Pending request ends by decline, withdraw, accept or expiry, each of which
+    // resolves the target's owed alliance_request rows; dissolving one closed it with none of them left to run.
+    if (alliance.status !== 'Active') throw new Error('Only active alliances can be dissolved');
+
+    // Withdraw the auto-provisioned credentials BEFORE the row is marked Dissolved. If
+    // withdrawal raises, the alliance stays Active and the operator sees the failure --
+    // rather than a Dissolved row sitting alongside an ex-partner who still holds a live,
+    // working key on this org's intel feed.
+    await withdrawAllianceCredentials(alliance, orgId, actorUserId);
+
+    // Claim-first on Active: a racing second dissolve claims nothing and logs nothing twice. An end is a close like any
+    // other (closed_reason `ended`, closed_at), and it ends the agreements and terms. And on what it read: the standing it
+    // read and no credential on the row, as the withdrawal above left it. A reclassify landing between the read and the
+    // claim (into Alliance it mints new references) makes the claim miss, so a Dissolved row never carries live
+    // credentials no withdrawal saw; the pair stays as the reclassify left it and the dissolve is the ONE 404 (pressed
+    // again, it reads the new row).
+    const endedAt = new Date().toISOString();
+    const { data: claimed, error: dissolveErr } = await clearingAsk((cleared) => supabase.from('org_alliances').update({
+        ...cleared,
+        status: 'Dissolved',
+        closed_reason: 'ended',
+        closed_at: endedAt,
+        updated_at: endedAt
+    }).eq('id', allianceId).eq('status', 'Active').eq('type', alliance.type)
+        .is('org_a_api_key_id', null).is('org_b_api_key_id', null).is('org_a_feed_id', null).is('org_b_feed_id', null)
+        .select('id'));
+    handleSupabaseError({ error: dissolveErr, message: 'Failed to dissolve the alliance' });
+    if (((claimed ?? []) as unknown[]).length === 0) throw allianceRefusal(orgId, 'RECORD_GONE', { allianceId });
+    await endSharingAndTerms(allianceId, alliance.org_a_id, alliance.org_b_id, orgId, actorUserId);
+
+    // A waiting ask to become allies went with the claim: what either org owed on the pair closes (a request's row whose
+    // resolve was lost at its accept too), each in its own tenant.
+    await settleAskOwed(alliance, orgId, actorUserId);
+
+    const dissolvedPayload = { type: alliance.type, dissolvedBy: orgId };
+    await logDiplomaticEvent(alliance.org_a_id, alliance.org_b_id, 'alliance_dissolved', alliance.org_a_id === orgId ? (actorUserId ?? null) : null, dissolvedPayload);
+    await logDiplomaticEvent(alliance.org_b_id, alliance.org_a_id, 'alliance_dissolved', alliance.org_b_id === orgId ? (actorUserId ?? null) : null, dissolvedPayload);
+    await tellStandingChanged(alliance.org_a_id === orgId ? alliance.org_b_id : alliance.org_a_id, { allianceId });
+
+    // Soft update (status → 'Dissolved', row kept in the timeline) → plain id.
+    await broadcastToOrg(alliance.org_a_id, 'alliance_update', { allianceId, kind: 'relation' });
+    await broadcastToOrg(alliance.org_b_id, 'alliance_update', { allianceId, kind: 'relation' });
 }

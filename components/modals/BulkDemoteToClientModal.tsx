@@ -43,7 +43,7 @@ const BulkDemoteToClientModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
     return (
         <BulkActionShell
             title="Demote to Client"
-            subtitle="Selected members will lose Member-tier access and be moved to the Client role."
+            subtitle="Their permission set becomes Client. Rank, unit and records stay."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -52,10 +52,9 @@ const BulkDemoteToClientModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
             hideFooter={isRunning || isFinished}
         >
             {!isRunning && !isFinished && (
-                <div className="bg-rose-500/10 border border-rose-500/30 rounded-md p-3 text-xs text-rose-200">
-                    <i className="fa-solid fa-triangle-exclamation mr-2" />
-                    Demoting a member is reversible (re-promote one user at a time via their detail panel) but a bulk
-                    re-promotion tool isn't available yet. Double-check the selection list before confirming.
+                <div className="rounded-lg border border-risk/30 bg-risk/5 px-3 py-2 text-[12.5px] text-ink">
+                    <i className="fa-solid fa-triangle-exclamation mr-2 text-risk" aria-hidden="true" />
+                    Check the names before you confirm. You can promote them back from People › Clients.
                 </div>
             )}
             {(isRunning || isFinished) && (

@@ -1,6 +1,13 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { APP_VERSION_LABEL } from '../../lib/version';
+import { canViewTransition, prefersReducedMotion, withViewTransition } from '../../lib/motion';
+import { documentGround } from '../../lib/ground';
+import {
+    BOOT_SLOW_MS, BOOT_SPLASH_ID, bootReportLine, bootRetryHref, bootSplashMarkup, bootStateAttrs, hasOrgLogo, removeBootSplash,
+    type BootSplashState,
+} from '../../lib/bootSplashMarkup';
 
-// Branding fields the splash needs — subset of BrandingConfig, kept minimal so
+// Branding fields the splash needs: subset of BrandingConfig, kept minimal so
 // it can be satisfied by the SSR-injected window.__BRANDING__ JSON.
 export interface BootSplashBranding {
     name?: string;
@@ -8,12 +15,16 @@ export interface BootSplashBranding {
 }
 
 interface BootSplashProps {
-    /** Full branding config when rendered inside DashboardApp. */
+    /** The org's branding as the app holds it; the server's (window.__BRANDING__) fills what it does not. */
     branding?: BootSplashBranding;
-    /** When true, shows the "first time / still waiting" helper message. */
-    showExtendedWait?: boolean;
-    /** When true, falls back to a generic platform splash (no org name / logo). */
-    genericFallback?: boolean;
+    /** The boot read was ended (contexts/SessionContext.tsx bootError): the node says it could not reach the org. */
+    failed?: boolean;
+    /**
+     * The cold boot's own wait (App's while the dashboard's code loads, DashboardApp's gate): the line comes BOOT_SLOW_MS from
+     * navigation start. Any other wait drawn by React (a screen's code in an open tab) is timed from its own mount. The server's
+     * node is only ever the cold boot's, so it always runs from navigation start.
+     */
+    cold?: boolean;
 }
 
 declare global {
@@ -22,114 +33,177 @@ declare global {
     }
 }
 
-// Module-level memo of logo URLs that have already loaded once this page-load.
-// BootSplash is mounted in several subtrees (App Suspense fallback, the
-// DashboardApp boot gate, the wizard Suspense fallback) and React unmounts one
-// and mounts the next as boot advances. Without this, every remount resets
-// iconLoaded to false and the logo re-fades in from the spinner — the visible
-// boot "flash". Seeding iconLoaded from this set keeps the logo painted across
-// remounts of the same URL.
-const loadedIcons = new Set<string>();
+const getGlobalBranding = (): BootSplashBranding =>
+    (typeof window !== 'undefined' && window.__BRANDING__) ? window.__BRANDING__ : {};
 
+// Field by field: a name that has loaded while its icon is still the data seed must not shadow the server's logo.
 const resolveBranding = (provided?: BootSplashBranding): BootSplashBranding => {
-    if (provided && (provided.name || provided.iconUrl)) return provided;
-    if (typeof window !== 'undefined' && window.__BRANDING__) return window.__BRANDING__;
-    return {};
+    const global = getGlobalBranding();
+    return {
+        name: provided?.name || global.name,
+        iconUrl: hasOrgLogo(provided?.iconUrl) ? provided.iconUrl : global.iconUrl,
+    };
 };
 
+const buildId = (): string | undefined => {
+    const id = typeof window !== 'undefined' ? (window as { __BUILD_ID__?: unknown }).__BUILD_ID__ : undefined;
+    return typeof id === 'string' ? id : undefined;
+};
+
+/** The node the server painted, adopted rather than redrawn. */
+const serverNode = (): HTMLElement | null => {
+    if (typeof document === 'undefined') return null;
+    const el = document.getElementById(BOOT_SPLASH_ID);
+    return el?.hasAttribute('data-boot-ssr') ? el : null;
+};
+
+/** Milliseconds since navigation start: the cold boot's waits are the visitor's, not this component's. */
+const sinceNavigation = (): number => (typeof performance !== 'undefined' ? performance.now() : 0);
+
+// Every mounted BootSplash holds the server's node; it leaves only when none is left after the commit (App's wait, the door's
+// and DashboardApp's gate hand over to each other in one commit, so the node is never removed between them).
+let holders = 0;
+let leaving: ReturnType<typeof setTimeout> | null = null;
+function hold(): void {
+    holders += 1;
+    if (leaving) { clearTimeout(leaving); leaving = null; }
+}
+function release(): void {
+    holders -= 1;
+    if (holders > 0) return;
+    leaving = setTimeout(() => {
+        leaving = null;
+        if (holders === 0) leaveBootSplash(document);
+    }, 0);
+}
+
+/** The sidebar brand row's mark, when it is drawn on screen (not a closed drawer, not a door with no shell). */
+export function arrivalMarkOnScreen(doc: Document): boolean {
+    const el = doc.querySelector('[data-arrival-mark]');
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const w = doc.defaultView?.innerWidth ?? 0;
+    const h = doc.defaultView?.innerHeight ?? 0;
+    return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < w && r.top < h;
+}
+
 /**
- * Shared branded boot splash. Used in three places to keep paint consistent:
- *   1. SSR-rendered markup injected into the HTML shell for tenant subdomains
- *   2. React Suspense fallback while the DashboardApp chunk downloads
- *   3. Inside DashboardApp while auth + data bootstrap
- *
- * Same visual state across all phases — no progress bar animation, no step
- * ticker, just a clean branded splash with an indeterminate sweep bar. This
- * eliminates the intermediate flashes users previously saw as the splash
- * re-rendered with different UI variants.
+ * Signature touch 03, the arrival: the cold boot's splash hands its mark to the sidebar's brand row (one View Transition,
+ * `arrival`; the names in styles/surfaces.css). Where there is no brand row on screen (the door, a phone's closed drawer) it
+ * fades as before, and under either Reduce motion it goes at once, the shell painted in place.
  */
-const BootSplash: React.FC<BootSplashProps> = ({ branding, showExtendedWait, genericFallback }) => {
-    const resolved = genericFallback ? {} : resolveBranding(branding);
-    const displayName = resolved.name || 'Operations Terminal';
-    const iconUrl = resolved.iconUrl;
-    const [iconLoaded, setIconLoaded] = useState(() => !!iconUrl && loadedIcons.has(iconUrl));
+export function leaveBootSplash(doc: Document): void {
+    if (doc.getElementById(BOOT_SPLASH_ID) && canViewTransition() && arrivalMarkOnScreen(doc)) {
+        withViewTransition(() => removeBootSplash(doc, false), { kind: 'arrival' });
+        return;
+    }
+    removeBootSplash(doc, !prefersReducedMotion());
+}
 
+function retry(): void {
+    try { window.location.replace(bootRetryHref(window.location.href, Date.now())); } catch { window.location.reload(); }
+}
+
+/** A node's state, as the server's markup writes it; the error also says when, and takes focus to Try again. */
+function applyState(node: HTMLElement, state: BootSplashState): void {
+    if (node.getAttribute('data-state') === state) return;
+    for (const [k, v] of Object.entries(bootStateAttrs(state))) node.setAttribute(k, v);
+    if (state !== 'error') return;
+    const report = node.querySelector('[data-boot-report]');
+    if (report) report.textContent = bootReportLine(APP_VERSION_LABEL, buildId(), new Date());
+    node.querySelector<HTMLButtonElement>('.bs-err [data-boot-retry]')?.focus();
+}
+
+/**
+ * The cold boot's one node. Where the server painted it, this draws nothing and drives that node: the line at BOOT_SLOW_MS from
+ * navigation start, the error state when the boot read was ended. Where no server painted it (dev, the plain document, a
+ * screen's code loading in an open tab) it draws the same markup itself, its line BOOT_SLOW_MS from navigation start for the
+ * cold boot (`cold`) and from its own mount for any other wait. Used by App's and DashboardApp's waits, the door's and the
+ * wizards'; the server's node leaves when the last of them does.
+ */
+const BootSplash: React.FC<BootSplashProps> = ({ branding, failed, cold }) => {
+    const [adopted] = useState(serverNode);
+    // Where the line's clock starts: navigation for the cold boot, this wait's own mount for one that began in an open tab.
+    const [startedAt] = useState(() => (adopted || cold ? 0 : sinceNavigation()));
+    const [slow, setSlow] = useState(() => sinceNavigation() - startedAt >= BOOT_SLOW_MS);
+    const [iconFailed, setIconFailed] = useState(false);
+    const hostRef = useRef<HTMLDivElement>(null);
+    const state: BootSplashState = failed ? 'error' : slow ? 'slow' : 'loading';
+
+    useLayoutEffect(() => {
+        if (!adopted) return undefined;
+        hold();
+        return release;
+    }, [adopted]);
+
+    useEffect(() => {
+        if (slow) return undefined;
+        const timer = setTimeout(() => setSlow(true), Math.max(0, BOOT_SLOW_MS - (sinceNavigation() - startedAt)));
+        return () => clearTimeout(timer);
+    }, [slow, startedAt]);
+
+    // The adopted node: Try again and a broken logo, wired while mounted unless the server's script already wired them.
+    useEffect(() => {
+        if (!adopted || adopted.hasAttribute('data-boot-wired')) return undefined;
+        const img = adopted.querySelector('img');
+        const onClick = (e: Event) => { if ((e.target as Element | null)?.closest?.('[data-boot-retry]')) retry(); };
+        const onLogoError = () => adopted.setAttribute('data-icon', 'mark');
+        adopted.addEventListener('click', onClick);
+        img?.addEventListener('error', onLogoError);
+        return () => {
+            adopted.removeEventListener('click', onClick);
+            img?.removeEventListener('error', onLogoError);
+        };
+    }, [adopted]);
+
+    // …and held to this state.
+    useEffect(() => {
+        if (adopted) applyState(adopted, state);
+    }, [adopted, state]);
+
+    // The drawn node: its markup carries the state; the error also needs its time and the focus.
+    useEffect(() => {
+        const node = hostRef.current?.firstElementChild as HTMLElement | null;
+        if (!node || state !== 'error') return;
+        node.removeAttribute('data-state');
+        applyState(node, 'error');
+    }, [state]);
+
+    // A logo that fails to load falls back to the mark (error does not bubble: caught on the way down).
+    const onIconError = useCallback((e: Event) => { if ((e.target as Element | null)?.tagName === 'IMG') setIconFailed(true); }, []);
+    useEffect(() => {
+        const host = hostRef.current;
+        if (!host) return undefined;
+        host.addEventListener('error', onIconError, true);
+        return () => host.removeEventListener('error', onIconError, true);
+    }, [onIconError]);
+
+    if (adopted) return null;
+
+    const resolved = resolveBranding(branding);
+    const markup = bootSplashMarkup({
+        name: resolved.name,
+        iconUrl: iconFailed ? undefined : resolved.iconUrl,
+        version: APP_VERSION_LABEL,
+        build: buildId(),
+        signingIn: typeof window !== 'undefined' && /[?&]code=/.test(window.location.search),
+        surfaceRoot: true,
+        // Its own root, so it names the ground the body wears (a wizard's code loading in a member's light tab is drawn light).
+        ground: documentGround(),
+        state,
+    });
     return (
-        <div className="fixed inset-0 h-dvh w-screen bg-slate-950 flex flex-col items-center justify-center overflow-hidden z-9999">
-            {/* Scanline overlay */}
-            <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-size-[100%_4px,3px_100%] pointer-events-none"></div>
-            {/* Radial vignette */}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,var(--tw-gradient-stops))] from-slate-800/20 via-slate-950 to-slate-950"></div>
-
-            <div className="relative z-10 w-full max-w-md p-8 flex flex-col items-center">
-                {/* Icon / spinner */}
-                <div className="relative mb-10">
-                    <div className="absolute inset-0 bg-sky-500 blur-3xl opacity-20 animate-pulse rounded-full"></div>
-                    <div className="relative z-10 w-20 h-20 flex items-center justify-center">
-                        {iconUrl ? (
-                            <>
-                                <img
-                                    src={iconUrl}
-                                    alt=""
-                                    onLoad={() => { if (iconUrl) loadedIcons.add(iconUrl); setIconLoaded(true); }}
-                                    className={`w-20 h-20 transition-opacity duration-500 drop-shadow-[0_0_15px_rgba(14,165,233,0.8)] ${iconLoaded ? 'opacity-100' : 'opacity-0 absolute'}`}
-                                />
-                                {!iconLoaded && <i className="fa-solid fa-circle-notch text-white text-5xl animate-spin"></i>}
-                            </>
-                        ) : (
-                            <i className="fa-solid fa-circle-notch text-white text-5xl animate-spin"></i>
-                        )}
-                    </div>
-                </div>
-
-                {/* Org name / title */}
-                <h1 className="text-3xl sm:text-4xl font-black text-white tracking-[0.2em] mb-2 text-center uppercase">
-                    {displayName}
-                    <br /><span className="text-sky-500 text-base sm:text-lg tracking-[0.5em]">TERMINAL</span>
-                </h1>
-                <div className="h-px w-32 bg-linear-to-r from-transparent via-sky-500 to-transparent mb-8 opacity-50"></div>
-
-                {/* Indeterminate sweep — same visual throughout all phases */}
-                <p className="text-xs text-sky-400 font-mono uppercase tracking-[0.3em] mb-5 flex items-center gap-3">
-                    <i className="fa-solid fa-satellite-dish animate-spin-slow text-sky-500/80"></i>
-                    <span className="animate-pulse">Establishing Uplink...</span>
-                </p>
-                <div className="w-48 bg-slate-900/80 rounded-full h-1.5 overflow-hidden border border-slate-700/50">
-                    <div className="h-full w-2/5 bg-linear-to-r from-transparent via-sky-500/80 to-transparent rounded-full" style={{ animation: 'splashSweep 1.5s ease-in-out infinite' }}></div>
-                </div>
-
-                {showExtendedWait && (
-                    <div className="w-full flex flex-col items-center gap-3 mt-8 animate-fade-in">
-                        <div className="flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-pulse"></span>
-                            <span className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-pulse" style={{ animationDelay: '0.3s' }}></span>
-                            <span className="w-1.5 h-1.5 bg-sky-500 rounded-full animate-pulse" style={{ animationDelay: '0.6s' }}></span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 font-mono text-center leading-relaxed">
-                            First time loading may take a moment.<br />
-                            <span className="text-slate-600">Please stand by.</span>
-                        </p>
-                    </div>
-                )}
-            </div>
-
-            <div className="absolute bottom-8 text-[10px] text-slate-600 font-mono uppercase tracking-[0.3em] text-center px-4">
-                {resolved.name ? `${resolved.name} // Termlink v15.8.0-open` : 'Termlink v15.8.0-open'}
-            </div>
-
-            <style>{`@keyframes splashSweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }`}</style>
-        </div>
+        <div
+            ref={hostRef}
+            style={{ display: 'contents' }}
+            onClick={(e) => { if ((e.target as Element).closest('[data-boot-retry]')) retry(); }}
+            // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- the one builder the server paints with: every value escaped, no script
+            dangerouslySetInnerHTML={{ __html: markup }}
+        />
     );
 };
 
-/**
- * Effect helper: once React has mounted and is ready to render real content,
- * remove the SSR-rendered splash placeholder from the DOM.
- */
-export const dismissSSRSplash = () => {
-    if (typeof document === 'undefined') return;
-    const el = document.getElementById('__boot_splash__');
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-};
+/** Remove the server's node now (a page that is not the dashboard's, a crash page that must be seen). */
+export const dismissSSRSplash = (): void => removeBootSplash();
 
 export default BootSplash;

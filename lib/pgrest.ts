@@ -8,58 +8,12 @@
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Sanitize a user-supplied search term before it is interpolated into a
- * PostgREST `.or()`/`.filter()` grammar string. Escaping only the LIKE
- * metacharacters (`%_\`) is NOT enough — `.or()` also parses commas, parens and
- * dots as structure, so an under-escaped term can inject sibling OR conditions.
- * Strip to an allow-list (alphanumerics, space, underscore, hyphen) and cap
- * length. Returns '' for non-strings/empties so callers can skip the filter.
- */
-export function safeSearchTerm(raw: unknown, maxLen = 100): string {
-    if (typeof raw !== 'string') return '';
-    return raw.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, maxLen);
-}
+/** What PostgREST answers when it cannot embed what a statement names: the statement is at fault, never the rows. */
+const CANNOT_EMBED: ReadonlySet<string> = new Set(['PGRST200', 'PGRST201', 'PGRST108', 'PGRST204', '42703', '42P01']);
 
-/**
- * Escape the LIKE metacharacters in a value passed as an `.ilike(col, value)` /
- * `.like(col, value)` ARGUMENT so it matches LITERALLY instead of as a pattern.
- * postgrest-js appends the operand verbatim into the `col=ilike.<operand>` query
- * param, and that top-level filter has no comma/paren grammar (unlike an `.or()`
- * string, which needs safeSearchTerm above), so the `\` escapes reach Postgres
- * intact — but nothing escapes the metacharacters for you.
- *
- * Four characters matter, and missing any one of them re-opens the hole:
- *   %   multi-character wildcard
- *   _   single-character wildcard (legal inside an RSI handle, so escaping it
- *       fixes correctness as well as safety)
- *   \   Postgres' default LIKE escape character
- *   *   PostgREST rewrites `*` to `%` in a like/ilike operand before Postgres
- *       ever sees it, so an otherwise-perfect %/_/\ escape still leaks a wildcard
- *
- * USE THIS FOR IDENTITY LOOKUPS. `.ilike(col, handle)` on unescaped input is not
- * "find the row with this handle" — a caller passing '%' or '*' matches EVERY
- * row: a full-table scan and cross-record mis-linking on a read, a mass
- * overwrite on updateIntelAffiliation's .update().ilike(). For a substring
- * search, wrap the result: `` `%${escapeLikePattern(q)}%` ``. Returns '' for
- * non-strings (fail closed — an empty pattern matches nothing).
- */
-export function escapeLikePattern(value: unknown): string {
-    if (typeof value !== 'string') return '';
-    return value.replace(/[\\%_*]/g, (m) => `\\${m}`);
-}
-
-/**
- * Limit how far a client can page into a list. A very large offset makes the
- * database skip that many rows before returning a page, which is slow, so we
- * cap it. The cap is generous — no normal page would reach it. Anything that
- * isn't a normal positive number falls back to 0.
- */
-export const MAX_LIST_OFFSET = 100_000;
-export function clampListOffset(value: unknown, max = MAX_LIST_OFFSET): number {
-    const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 0;
-    return Math.min(Math.max(n, 0), max);
-}
+/** Was this read refused for the embed it asked for (so the same facts are read in pieces), rather than failed? */
+export const refusedEmbed = (error: unknown): boolean =>
+    typeof error === 'object' && error !== null && CANNOT_EMBED.has(String((error as { code?: unknown }).code ?? ''));
 
 /** Return a UUID if it matches the canonical shape, otherwise throw. */
 export function requireUuid(value: unknown, field = 'id'): string {
@@ -88,6 +42,18 @@ export function requireIntId(value: unknown, field = 'id'): string {
 }
 
 /**
+ * Escape a Stripe price ID (alphanumeric + underscore) for interpolation.
+ * Stripe IDs have the shape `price_1AbC...` — alphanumerics only after the
+ * prefix. Anything else is rejected.
+ */
+export function requireStripeId(value: unknown, field = 'priceId'): string {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9_]{1,128}$/.test(value)) {
+        throw new Error(`Invalid ${field}: not a Stripe identifier`);
+    }
+    return value;
+}
+
+/**
  * Assert an unknown value is a bounded array of primitive IDs. Throws on
  * non-array, empty, oversized, or non-primitive elements. Used at the top of
  * bulk admin handlers to prevent a malicious or buggy client from submitting
@@ -113,4 +79,86 @@ export function assertIdArray(
         }
     }
     return value as (string | number)[];
+}
+
+/**
+ * Sanitize a free-text search term for safe interpolation into a PostgREST
+ * `.or()` filter STRING (e.g. `name.ilike.%${term}%,col2.ilike.%${term}%`).
+ * Unlike an `.ilike(col, value)` argument — which Supabase parameterizes — an
+ * `.or()` argument is a RAW string, so a `,` or a `col.op.val` fragment in the
+ * term injects additional disjuncts. Strip to an allowlist of [A-Za-z0-9 _-]
+ * (which also removes the LIKE wildcard `%` and the filter metacharacters
+ * `, . ( )`), trim, and length-cap. Mirrors the searchIntelReports sanitizer.
+ * Returns '' when nothing usable remains — callers should then SKIP the `.or()`
+ * rather than build a degenerate filter. Only for `.or()`/`.filter()` strings;
+ * a value passed to `.ilike()` should keep the LIKE-wildcard escape instead.
+ */
+export function sanitizeOrSearchTerm(raw: unknown, maxLen = 100): string {
+    return String(raw ?? '').replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, maxLen);
+}
+
+/**
+ * Escape the LIKE metacharacters in a value passed as an `.ilike(col, value)` /
+ * `.like(col, value)` ARGUMENT, so the value matches literally instead of as a
+ * pattern. Supabase parameterizes that argument, so the `\` escapes reach
+ * Postgres intact — this is NOT safe for a raw `.or()` filter string, which
+ * needs sanitizeOrSearchTerm above.
+ *
+ * Four characters matter, and missing any one of them re-opens the hole:
+ *   %   multi-character wildcard
+ *   _   single-character wildcard (legal inside an RSI handle, so escaping it
+ *       fixes correctness as well as safety)
+ *   \   Postgres' default LIKE escape character
+ *   *   PostgREST rewrites `*` to `%` before Postgres ever sees it, so an
+ *       otherwise-perfect `%`/`_`/`\` escape still leaks a wildcard without it
+ *
+ * USE THIS FOR IDENTITY LOOKUPS. `.ilike(col, handle)` with unescaped input is
+ * not "find the row with this handle" — a caller passing `%` matches EVERY row,
+ * which is how a request-claim query became a cross-tenant write.
+ *
+ * For a substring search, wrap the result: `` `%${escapeLikePattern(q)}%` ``.
+ */
+export function escapeLikePattern(raw: unknown): string {
+    return String(raw ?? '').replace(/[\\%_*]/g, m => `\\${m}`);
+}
+
+/**
+ * A value inside a PostgREST logic tree (`.or()` / `and(...)`), double-quoted. Inside the quotes PostgREST reads the
+ * reserved characters (comma, dot, colon, parentheses) as text; the two it still treats specially, the quote and the
+ * backslash, are escaped with a backslash. So a typed value can never close its term or open another one.
+ */
+export function quoteFilterValue(raw: string): string {
+    return `"${raw.replace(/[\\"]/g, (m) => `\\${m}`)}"`;
+}
+
+/**
+ * A text array for `.contains()` / `.overlaps()`, as Postgres reads one: every element quoted, so a comma or a brace in it is
+ * text and the word NULL is a word. The client joins an array it is handed unquoted: hand it this string wherever an element
+ * came from a request.
+ */
+export function arrayLiteral(values: readonly string[]): string {
+    return `{${values.map(quoteFilterValue).join(',')}}`;
+}
+
+const isAsciiPunctuation = (code: number): boolean =>
+    (code >= 33 && code <= 47) || (code >= 58 && code <= 64) || (code >= 91 && code <= 96) || (code >= 123 && code <= 126);
+
+/**
+ * Free text as a literal in a Postgres regular expression (an ARE): every ASCII punctuation character gets a backslash,
+ * and in an ARE a backslash before a character that is not a letter or digit is that character. So `.`, `*`, `(`, `\`,
+ * `%`, `_` and the rest all match themselves; letters, digits, spaces and other scripts need nothing.
+ */
+export function escapeRegexLiteral(raw: string): string {
+    return Array.from(raw).map((ch) => (ch.length === 1 && isAsciiPunctuation(ch.charCodeAt(0)) ? `\\${ch}` : ch)).join('');
+}
+
+/**
+ * A case-insensitive "contains" term's value for a logic tree, from free text, every character the reader typed kept:
+ * use as `` `memo.imatch.${containsForOr(q)}` ``. The regex operator (`~*`) and not ILIKE because PostgREST turns
+ * every `*` in a LIKE pattern into `%`, so a LIKE search cannot carry an asterisk as itself (escapeLikePattern sends it
+ * as a literal `%`); over an escaped literal (escapeRegexLiteral) `%`, `_` and `*` are plain characters, and an
+ * unanchored ARE is a substring match. Then quoted (quoteFilterValue), so nothing typed can close the term.
+ */
+export function containsForOr(raw: string): string {
+    return quoteFilterValue(escapeRegexLiteral(raw));
 }

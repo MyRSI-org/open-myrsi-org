@@ -1,145 +1,138 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
-// The rich-text image transforms: store keys (never signed URLs), sign only our own private
-// keys on read, and cap images per document. The storage client is mocked only so importing
-// doesn't need env — classify/normalise are pure; signing uses the mocked signer.
-
-const h = vi.hoisted(() => ({ signed: new Map<string, string>(), ttls: [] as (number | undefined)[] }));
-
-vi.mock('../lib/supabaseServer.js', () => ({
+// Stub the service-role client so the batch-signing path is observable offline.
+const h = vi.hoisted(() => ({
     supabase: {
         storage: {
-            from: () => ({
-                createSignedUrls: async (keys: string[], ttl?: number) => {
-                    h.ttls.push(ttl);
-                    return {
-                        data: keys.map(k => ({ path: k, signedUrl: h.signed.get(k) ?? `signed:${k}` })),
-                        error: null,
-                    };
-                },
+            from: (bucket: string) => ({
+                createSignedUrls: async (paths: string[]) => ({
+                    data: paths.map((p) => ({ path: p, signedUrl: `https://signed.example/${bucket}/${p}?token=t`, error: null })),
+                    error: null,
+                }),
+                createSignedUrl: async (key: string) => ({ data: { signedUrl: `https://signed.example/${bucket}/${key}?token=t` }, error: null }),
             }),
         },
     },
 }));
+vi.mock('../lib/supabaseServer.js', () => ({ supabase: h.supabase, handleSupabaseError: () => undefined }));
 
-import { normalizeDocMediaForStorage, signDocMediaForClient, assertDocImageCap, MAX_DOC_IMAGES } from '../lib/orgMediaDocs';
-import { SIGN_TTL_READ, SIGN_TTL_EDITOR } from '../lib/storage';
+import { classifyOrgMediaRef, ORG_PRIVATE_BUCKET } from '../lib/storage';
+import { collectImageSrcs, mapImageSrcs } from '../lib/tiptapValidate';
+import { normalizeDocMediaForStorage, sanitizeDocKeepingOwnMedia, signDocMediaForClient, signDocMediaForPartner, assertDocImageCap } from '../lib/orgMediaDocs';
 
-const doc = (srcs: string[]) => ({ type: 'doc', content: srcs.map(s => ({ type: 'image', attrs: { src: s } })) });
-const srcsOf = (d: any) => (d.content || []).map((n: any) => n.attrs?.src);
+const ORG = 'ORG1';
+const key = 'org/ORG1/wiki/a.webp';
+const signBase = `https://proj.supabase.co/storage/v1/object/sign/${ORG_PRIVATE_BUCKET}`;
+const signedOwn = `${signBase}/org/ORG1/wiki/a.webp?token=xyz`;
+const signedForeign = `${signBase}/org/ORG2/wiki/b.webp?token=xyz`;
+const external = 'https://cdn.example.com/x.png';
 
-beforeEach(() => { h.signed = new Map(); h.ttls = []; });
+const doc = (srcs: string[]) => ({ type: 'doc', content: srcs.map((s) => ({ type: 'image', attrs: { src: s } })) });
+const srcsOf = (d: any) => d.content.map((n: any) => n.attrs.src);
 
-describe('normalizeDocMediaForStorage — store keys, keep external', () => {
-    it('collapses a private signed URL and a bare key to the key; keeps external images', () => {
-        // Our own signed URL must be on our own Supabase origin — this is the write side.
-        const prev = process.env.SUPABASE_URL;
-        process.env.SUPABASE_URL = 'https://proj.supabase.co';
-        try {
-            const out = normalizeDocMediaForStorage(doc([
-                'https://proj.supabase.co/storage/v1/object/sign/org-media/media/wiki/a.webp?token=t',
-                'media/wiki/b.webp',
-                'https://cdn.example.com/c.png',
-            ]));
-            expect(srcsOf(out)).toEqual(['media/wiki/a.webp', 'media/wiki/b.webp', 'https://cdn.example.com/c.png']);
-        } finally {
-            process.env.SUPABASE_URL = prev;
-        }
+describe('sanitizeDocKeepingOwnMedia', () => {
+    const through = (...srcs: string[]) => [...collectImageSrcs(sanitizeDocKeepingOwnMedia(ORG, doc(srcs), 'wikiPage'))];
+    it('an own bare key and an own signed address come through as the key, an outside address as itself', () => {
+        expect(through(key)).toEqual([key]);
+        expect(through(signedOwn)).toEqual([key]);
+        expect(through(external)).toEqual([external]);
     });
-
-    // A foreign URL shaped like one of ours must NOT collapse to a bare key. If it did, the
-    // read path would later mint a signed URL for it for every reader of that document.
-    it('keeps a storage-shaped URL from a foreign origin as an external image', () => {
-        const prev = process.env.SUPABASE_URL;
-        process.env.SUPABASE_URL = 'https://proj.supabase.co';
-        try {
-            const foreign = 'https://evil.example.com/storage/v1/object/sign/org-media/media/wiki/a.webp?token=t';
-            expect(srcsOf(normalizeDocMediaForStorage(doc([foreign])))).toEqual([foreign]);
-        } finally {
-            process.env.SUPABASE_URL = prev;
-        }
+    it("another org's key and a traversal are the sanitiser's to drop", () => {
+        expect(through('org/ORG2/wiki/b.webp')).toEqual([]);
+        expect(through('org/ORG1/../ORG2/x.webp')).toEqual([]);
+    });
+    it('a stand-in a file wrote for itself is classified again: it lands no other org\'s key, nor anything that is no key', () => {
+        expect(through('/__own-org-media__/org/ORG2/wiki/b.webp')).toEqual([]);
+        expect(through('/__own-org-media__/javascript:alert(1)')).toEqual([]);
+        expect(through('/__own-org-media__/org/ORG1/wiki/a.webp')).toEqual([key]);
+    });
+    it('the sanitiser still does its job on the rest of the doc', () => {
+        const out = sanitizeDocKeepingOwnMedia(ORG, { type: 'doc', content: [{ type: 'script', content: [] }, { type: 'image', attrs: { src: key, onerror: 'x' } }] }, 'wikiPage');
+        expect(out.content).toEqual([{ type: 'image', attrs: { src: key } }]);
     });
 });
 
-describe('signDocMediaForClient — swap keys for signed URLs', () => {
-    it('signs private keys and leaves external images alone', async () => {
-        h.signed.set('media/wiki/a.webp', 'https://signed/a');
-        const out = await signDocMediaForClient(doc(['media/wiki/a.webp', 'https://cdn.example.com/c.png']));
-        expect(srcsOf(out)).toEqual(['https://signed/a', 'https://cdn.example.com/c.png']);
+describe('classifyOrgMediaRef', () => {
+    it('own bare key → own-private', () => {
+        expect(classifyOrgMediaRef(ORG, key)).toEqual({ kind: 'own-private', key });
     });
-    it('returns the doc unchanged when there are no private images', async () => {
-        const d = doc(['https://cdn.example.com/c.png']);
-        expect(await signDocMediaForClient(d)).toBe(d);
+    it('own signed URL → own-private (key extracted)', () => {
+        expect(classifyOrgMediaRef(ORG, signedOwn)).toEqual({ kind: 'own-private', key });
     });
+    it('foreign bare key / signed URL → foreign-private', () => {
+        expect(classifyOrgMediaRef(ORG, 'org/ORG2/wiki/b.webp')).toEqual({ kind: 'foreign-private' });
+        expect(classifyOrgMediaRef(ORG, signedForeign)).toEqual({ kind: 'foreign-private' });
+    });
+    it('traversal in an own-looking key → foreign-private (defensive)', () => {
+        expect(classifyOrgMediaRef(ORG, 'org/ORG1/../ORG2/x.webp')).toEqual({ kind: 'foreign-private' });
+    });
+    it('external https, empty, and missing org → external', () => {
+        expect(classifyOrgMediaRef(ORG, external)).toEqual({ kind: 'external' });
+        expect(classifyOrgMediaRef(ORG, '')).toEqual({ kind: 'external' });
+        expect(classifyOrgMediaRef('', key)).toEqual({ kind: 'external' });
+    });
+});
 
-    // The read TTL is short because every read consumer refetches on mount and on realtime.
-    // The boot bundle is the one exception — nothing re-mints it on a timer — so it opts into
-    // the longer editor lifetime. If these two ever collapse to one number, either the boot
-    // bundle shows broken images or every read path holds a URL for an hour.
-    it('signs read paths with the short TTL and the boot bundle with the long one', async () => {
-        await signDocMediaForClient(doc(['media/wiki/a.webp']));
-        expect(h.ttls).toEqual([SIGN_TTL_READ]);
-        await signDocMediaForClient(doc(['media/wiki/a.webp']), { longLived: true });
-        expect(h.ttls).toEqual([SIGN_TTL_READ, SIGN_TTL_EDITOR]);
-        expect(SIGN_TTL_READ).toBeLessThan(SIGN_TTL_EDITOR);
+describe('mapImageSrcs', () => {
+    it('replaces srcs and drops the node when fn returns null', () => {
+        const out = mapImageSrcs(doc(['a', 'b', 'c']), (s) => (s === 'b' ? null : s.toUpperCase()));
+        expect(srcsOf(out)).toEqual(['A', 'C']);
     });
+});
 
-    // THE CLASSIFICATION MODEL — pinned because it reads like a hole and is not one.
-    //
-    // The gate is on the DOCUMENT, never on the object. The same uploaded image can appear on
-    // pages of different classifications, and each is signed for whoever may read THAT page.
-    // Owner's ruling: image reuse is allowed and classifying a page is the content owner's job —
-    // pasting a classified image into an unclassified page is the same act as pasting its text,
-    // and is a decision by someone already authorised to see it.
-    //
-    // This test exists so a future reader who spots the "walk-down" does not helpfully add
-    // per-object clearance binding or an upload-provenance table. That would break legitimate
-    // reuse (one org crest across pages of several classifications) to prevent something an
-    // authorised editor can do anyway. Changing the policy is a product decision with a
-    // migration; it should break this test loudly, not slip in as a patch.
-    it('signs the SAME key for any document that references it (reuse is allowed by design)', async () => {
-        h.signed.set('media/wiki/shared-crest.webp', 'https://signed/crest');
-        const classified = await signDocMediaForClient(doc(['media/wiki/shared-crest.webp']));
-        const unclassified = await signDocMediaForClient(doc(['media/wiki/shared-crest.webp']));
-        expect(srcsOf(classified)).toEqual(['https://signed/crest']);
-        expect(srcsOf(unclassified)).toEqual(['https://signed/crest']);
+describe('normalizeDocMediaForStorage (save)', () => {
+    it('own signed URL → key; foreign → dropped; external → kept; own bare key → key', () => {
+        const out = normalizeDocMediaForStorage(ORG, doc([signedOwn, signedForeign, external, key]));
+        expect(srcsOf(out)).toEqual([key, external, key]);
     });
+});
 
-    // The other half of "not an accessible hole": this only ever signs keys that are ALREADY in
-    // the document handed to it. It is not a lookup service — a caller cannot use it to resolve a
-    // key they merely guessed, and keys are random UUIDs, so there is nothing to guess.
-    it('signs only keys present in the document, never anything else', async () => {
-        h.signed.set('media/wiki/present.webp', 'https://signed/present');
-        h.signed.set('media/wiki/absent.webp', 'https://signed/absent');
-        const out = await signDocMediaForClient(doc(['media/wiki/present.webp']));
-        expect(srcsOf(out)).toEqual(['https://signed/present']);
-        // Exactly one batch, carrying exactly the one key the document referenced.
-        expect(h.ttls).toHaveLength(1);
+describe('signDocMediaForClient (read)', () => {
+    it('own keys → signed URLs, external kept, foreign dropped', async () => {
+        const out = await signDocMediaForClient(ORG, doc([key, external, 'org/ORG2/wiki/z.webp']));
+        const srcs = srcsOf(out);
+        expect(srcs).toHaveLength(2);
+        expect(srcs[0]).toContain('signed.example');
+        expect(srcs[0]).toContain('org/ORG1/wiki/a.webp');
+        expect(srcs[1]).toBe(external);
     });
-
-    // An editor can compose for longer than the preview URL lives. Expiry must stay cosmetic:
-    // the save-normalise reads the PATH and never the ?token=, so an EXPIRED preview still
-    // collapses to the right key. A future change that validated the token before trusting
-    // the ref would silently lose every image in an editing session longer than the TTL.
-    it('normalises an EXPIRED preview URL to its key (expiry is cosmetic on save)', () => {
-        const prev = process.env.SUPABASE_URL;
-        process.env.SUPABASE_URL = 'https://proj.supabase.co';
-        try {
-            const expired = 'https://proj.supabase.co/storage/v1/object/sign/org-media/media/wiki/a.webp?token=long-expired';
-            expect(srcsOf(normalizeDocMediaForStorage(doc([expired])))).toEqual(['media/wiki/a.webp']);
-        } finally {
-            process.env.SUPABASE_URL = prev;
-        }
+    it('no private keys → returns the same doc untouched (no signing round-trip)', async () => {
+        const d = doc([external]);
+        expect(await signDocMediaForClient(ORG, d)).toBe(d);
     });
 });
 
 describe('assertDocImageCap', () => {
-    it('throws over the per-document image cap', () => {
-        const many = doc(Array.from({ length: MAX_DOC_IMAGES + 1 }, (_, i) => `media/wiki/${i}.webp`));
-        expect(() => assertDocImageCap(many)).toThrow(/Too many images/);
+    it('throws over the cap', () => {
+        const many = doc(Array.from({ length: 60 }, (_, i) => `org/ORG1/wiki/${i}.webp`));
+        expect(() => assertDocImageCap(many, 50)).toThrow(/Too many images/);
     });
-    it('allows a document at the cap', () => {
-        const ok = doc(Array.from({ length: MAX_DOC_IMAGES }, (_, i) => `media/wiki/${i}.webp`));
-        expect(() => assertDocImageCap(ok)).not.toThrow();
+    it('allows at/under the cap and tolerates non-doc / legacy-string bodies', () => {
+        expect(() => assertDocImageCap(doc(['a', 'b']), 50)).not.toThrow();
+        expect(() => assertDocImageCap(null)).not.toThrow();
+        expect(() => assertDocImageCap('legacy string body')).not.toThrow();
+    });
+});
+
+describe('signDocMediaForPartner', () => {
+    it('signs the grantor\'s own private images and drops every other image and every embed frame, at any depth', async () => {
+        const out = await signDocMediaForPartner(ORG, {
+            type: 'doc',
+            content: [
+                { type: 'image', attrs: { src: key } },
+                { type: 'image', attrs: { src: external } },
+                { type: 'image', attrs: { src: signedForeign } },
+                { type: 'youtube', attrs: { src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ' } },
+                { type: 'blockquote', content: [{ type: 'iframe', attrs: { src: 'https://player.vimeo.com/video/1' } }, { type: 'paragraph' }] },
+            ],
+        }, ['wiki']);
+        expect(out.content.map((n: any) => n.type)).toEqual(['image', 'blockquote']);
+        expect(out.content[0].attrs.src).toBe(`https://signed.example/${ORG_PRIVATE_BUCKET}/${key}?token=t`);
+        expect(out.content[1].content).toEqual([{ type: 'paragraph' }]);
+    });
+
+    it('the same document for the org\'s own readers keeps its frames and its outside images', async () => {
+        const out = await signDocMediaForClient(ORG, { type: 'doc', content: [{ type: 'image', attrs: { src: external } }, { type: 'youtube', attrs: { src: 'https://www.youtube-nocookie.com/embed/x' } }] }, ['wiki']);
+        expect(out.content.map((n: any) => n.type)).toEqual(['image', 'youtube']);
     });
 });

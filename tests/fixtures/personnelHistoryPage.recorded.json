@@ -1,0 +1,1158 @@
+{
+  "staff_ops": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "Operation 17",
+            "status": "Concluded",
+            "at": "2026-09-18T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "name": "Operation 35",
+            "status": "Concluded",
+            "at": "2026-09-09T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "Operation 8",
+            "status": "Concluded",
+            "at": "2026-09-09T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "name": "Operation 25",
+            "status": "Concluded",
+            "at": "2026-08-26T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "name": "Operation 16",
+            "status": "Concluded",
+            "at": "2026-08-17T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000022",
+            "name": "Operation 34",
+            "status": "Concluded",
+            "at": "2026-08-08T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "name": "Operation 7",
+            "status": "Concluded",
+            "at": "2026-08-08T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000018",
+            "name": "Operation 24",
+            "status": "Concluded",
+            "at": "2026-07-25T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000f",
+            "name": "Operation 15",
+            "status": "Concluded",
+            "at": "2026-07-16T00:00:00+00:00",
+            "role": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "name": "Operation 6",
+            "status": "Concluded",
+            "at": "2026-07-07T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000017",
+            "name": "Operation 23",
+            "status": "Concluded",
+            "at": "2026-06-24T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000e",
+            "name": "Operation 14",
+            "status": "Concluded",
+            "at": "2026-06-15T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "name": "Operation 32",
+            "status": "Concluded",
+            "at": "2026-06-06T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Operation 5",
+            "status": "Concluded",
+            "at": "2026-06-06T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000d",
+            "name": "Operation 13",
+            "status": "Concluded",
+            "at": "2026-05-14T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001f",
+            "name": "Operation 31",
+            "status": "Concluded",
+            "at": "2026-05-05T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "Operation 4",
+            "status": "Concluded",
+            "at": "2026-05-05T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000015",
+            "name": "Operation 21",
+            "status": "Concluded",
+            "at": "2026-04-22T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000027",
+            "name": "Operation 39",
+            "status": "Concluded",
+            "at": "2026-04-13T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000c",
+            "name": "Operation 12",
+            "status": "Concluded",
+            "at": "2026-04-13T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Operation 3",
+            "status": "Concluded",
+            "at": "2026-04-04T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000026",
+            "name": "Operation 38",
+            "status": "Concluded",
+            "at": "2026-03-12T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001d",
+            "name": "Operation 29",
+            "status": "Concluded",
+            "at": "2026-03-03T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Operation 2",
+            "status": "Concluded",
+            "at": "2026-03-03T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000013",
+            "name": "Operation 19",
+            "status": "Concluded",
+            "at": "2026-02-20T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          }
+        ],
+        "next": {
+          "before": "2026-02-20T00:00:00+00:00",
+          "beforeId": "00000000-0000-4000-8000-000000000013"
+        }
+      }
+    }
+  },
+  "staff_requests": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [
+          {
+            "id": "SR-000017",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-09-18T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000025",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-08-26T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000007",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-08-08T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000015",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-07-16T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000006",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-07-07T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000023",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-06-24T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000014",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-06-15T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000005",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-06-06T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000022",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-05-23T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000013",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-05-14T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000004",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-05-05T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000021",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-04-22T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000012",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-04-13T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000030",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-04-04T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000003",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-04-04T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000020",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-03-21T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000011",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-03-12T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000029",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-03-03T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000002",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-03-03T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000019",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-02-20T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000010",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-02-11T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000028",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-02-02T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000001",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-02-02T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000018",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-01-19T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000009",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-01-10T00:00:00+00:00"
+          }
+        ],
+        "next": {
+          "before": "2026-01-10T00:00:00+00:00",
+          "beforeId": "SR-000009"
+        }
+      }
+    }
+  },
+  "self_ops": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "Operation 17",
+            "status": "Concluded",
+            "at": "2026-09-18T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "name": "Operation 35",
+            "status": "Concluded",
+            "at": "2026-09-09T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "Operation 8",
+            "status": "Concluded",
+            "at": "2026-09-09T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "name": "Operation 25",
+            "status": "Concluded",
+            "at": "2026-08-26T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "name": "Operation 16",
+            "status": "Concluded",
+            "at": "2026-08-17T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "name": "Operation 7",
+            "status": "Concluded",
+            "at": "2026-08-08T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000f",
+            "name": "Operation 15",
+            "status": "Concluded",
+            "at": "2026-07-16T00:00:00+00:00",
+            "role": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "name": "Operation 6",
+            "status": "Concluded",
+            "at": "2026-07-07T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000017",
+            "name": "Operation 23",
+            "status": "Concluded",
+            "at": "2026-06-24T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "name": "Operation 32",
+            "status": "Concluded",
+            "at": "2026-06-06T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Operation 5",
+            "status": "Concluded",
+            "at": "2026-06-06T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000d",
+            "name": "Operation 13",
+            "status": "Concluded",
+            "at": "2026-05-14T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001f",
+            "name": "Operation 31",
+            "status": "Concluded",
+            "at": "2026-05-05T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000015",
+            "name": "Operation 21",
+            "status": "Concluded",
+            "at": "2026-04-22T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000c",
+            "name": "Operation 12",
+            "status": "Concluded",
+            "at": "2026-04-13T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Operation 3",
+            "status": "Concluded",
+            "at": "2026-04-04T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000026",
+            "name": "Operation 38",
+            "status": "Concluded",
+            "at": "2026-03-12T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Operation 2",
+            "status": "Concluded",
+            "at": "2026-03-03T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000025",
+            "name": "Operation 37",
+            "status": "Concluded",
+            "at": "2026-02-11T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001c",
+            "name": "Operation 28",
+            "status": "Concluded",
+            "at": "2026-02-02T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Operation 1",
+            "status": "Concluded",
+            "at": "2026-02-02T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Operation 18",
+            "status": "Concluded",
+            "at": "2026-01-19T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000024",
+            "name": "Operation 36",
+            "status": "Concluded",
+            "at": "2026-01-10T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001b",
+            "name": "Operation 27",
+            "status": "Concluded",
+            "at": "2026-01-01T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          }
+        ],
+        "next": null
+      }
+    }
+  },
+  "self_requests": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [
+          {
+            "id": "SR-000017",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-09-18T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000025",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-08-26T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000007",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-08-08T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000015",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-07-16T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000006",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-07-07T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000023",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-06-24T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000014",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-06-15T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000005",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-06-06T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000022",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-05-23T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000013",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-05-14T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000004",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-05-05T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000021",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-04-22T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000012",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-04-13T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000030",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-04-04T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000003",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-04-04T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000020",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-03-21T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000011",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-03-12T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000029",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-03-03T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000002",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-03-03T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000019",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-02-20T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000010",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-02-11T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000028",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-02-02T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000001",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-02-02T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000018",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-01-19T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000009",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-01-10T00:00:00+00:00"
+          }
+        ],
+        "next": {
+          "before": "2026-01-10T00:00:00+00:00",
+          "beforeId": "SR-000009"
+        }
+      }
+    }
+  },
+  "peer_ops": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [
+          {
+            "id": "00000000-0000-4000-8000-000000000011",
+            "name": "Operation 17",
+            "status": "Concluded",
+            "at": "2026-09-18T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000023",
+            "name": "Operation 35",
+            "status": "Concluded",
+            "at": "2026-09-09T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "Operation 8",
+            "status": "Concluded",
+            "at": "2026-09-09T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "name": "Operation 25",
+            "status": "Concluded",
+            "at": "2026-08-26T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000010",
+            "name": "Operation 16",
+            "status": "Concluded",
+            "at": "2026-08-17T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "name": "Operation 7",
+            "status": "Concluded",
+            "at": "2026-08-08T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000f",
+            "name": "Operation 15",
+            "status": "Concluded",
+            "at": "2026-07-16T00:00:00+00:00",
+            "role": null
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "name": "Operation 6",
+            "status": "Concluded",
+            "at": "2026-07-07T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000017",
+            "name": "Operation 23",
+            "status": "Concluded",
+            "at": "2026-06-24T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000020",
+            "name": "Operation 32",
+            "status": "Concluded",
+            "at": "2026-06-06T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Operation 5",
+            "status": "Concluded",
+            "at": "2026-06-06T00:00:00+00:00",
+            "role": "Pilot"
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000d",
+            "name": "Operation 13",
+            "status": "Concluded",
+            "at": "2026-05-14T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001f",
+            "name": "Operation 31",
+            "status": "Concluded",
+            "at": "2026-05-05T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000015",
+            "name": "Operation 21",
+            "status": "Concluded",
+            "at": "2026-04-22T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000000c",
+            "name": "Operation 12",
+            "status": "Concluded",
+            "at": "2026-04-13T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Operation 3",
+            "status": "Concluded",
+            "at": "2026-04-04T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000026",
+            "name": "Operation 38",
+            "status": "Concluded",
+            "at": "2026-03-12T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Operation 2",
+            "status": "Concluded",
+            "at": "2026-03-03T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000025",
+            "name": "Operation 37",
+            "status": "Concluded",
+            "at": "2026-02-11T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001c",
+            "name": "Operation 28",
+            "status": "Concluded",
+            "at": "2026-02-02T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Operation 1",
+            "status": "Concluded",
+            "at": "2026-02-02T00:00:00+00:00",
+            "role": "Pilot",
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Operation 18",
+            "status": "Concluded",
+            "at": "2026-01-19T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000024",
+            "name": "Operation 36",
+            "status": "Concluded",
+            "at": "2026-01-10T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-00000000001b",
+            "name": "Operation 27",
+            "status": "Concluded",
+            "at": "2026-01-01T00:00:00+00:00",
+            "role": null,
+            "classified": true
+          }
+        ],
+        "next": null
+      }
+    }
+  },
+  "peer_requests": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [
+          {
+            "id": "SR-000017",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-09-18T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000025",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-08-26T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000007",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-08-08T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000015",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-07-16T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000006",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-07-07T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000023",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-06-24T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000014",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-06-15T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000005",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-06-06T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000022",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-05-23T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000013",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-05-14T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000004",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-05-05T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000021",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-04-22T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000012",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-04-13T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000030",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-04-04T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000003",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-04-04T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000020",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-03-21T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000011",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-03-12T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000029",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-03-03T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000002",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-03-03T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000019",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-02-20T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000010",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-02-11T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000028",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-02-02T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000001",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-02-02T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000018",
+            "serviceType": "Refuel",
+            "status": "Success",
+            "at": "2026-01-19T00:00:00+00:00"
+          },
+          {
+            "id": "SR-000009",
+            "serviceType": "Rescue",
+            "status": "Success",
+            "at": "2026-01-10T00:00:00+00:00"
+          }
+        ],
+        "next": {
+          "before": "2026-01-10T00:00:00+00:00",
+          "beforeId": "SR-000009"
+        }
+      }
+    }
+  },
+  "staff_empty_ops": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [],
+        "next": null
+      }
+    }
+  },
+  "recruit_ops": {
+    "status": 403,
+    "body": {
+      "message": "You do not have permission to view this member."
+    }
+  },
+  "recruit_self_requests": {
+    "status": 200,
+    "body": {
+      "state": "ok",
+      "data": {
+        "rows": [],
+        "next": null
+      }
+    }
+  },
+  "client_ops": {
+    "status": 403,
+    "body": {
+      "message": "This area is not available to clients."
+    }
+  },
+  "missing_ops": {
+    "status": 404,
+    "body": {
+      "message": "Member not found"
+    }
+  },
+  "client_subject_requests": {
+    "status": 404,
+    "body": {
+      "message": "Member not found"
+    }
+  },
+  "departed_ops": {
+    "status": 404,
+    "body": {
+      "message": "Member not found"
+    }
+  },
+  "cross_org_requests": {
+    "status": 404,
+    "body": {
+      "message": "Member not found"
+    }
+  }
+}

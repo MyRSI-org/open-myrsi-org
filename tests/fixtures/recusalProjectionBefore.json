@@ -1,0 +1,1578 @@
+{
+  "withheldNoOverride": {
+    "registerOpen": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-09-16T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "restricted",
+          "createdAt": "2026-09-21T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "sealed",
+          "createdAt": "2026-09-24T12:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "conduct",
+          "tier": "routine",
+          "subject": {
+            "userId": 11,
+            "name": "Member Eleven",
+            "handle": "handle11"
+          },
+          "ladderStage": "reported",
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": null,
+          "createdAt": "2026-09-28T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "restricted",
+          "createdAt": "2026-10-01T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-10-04T12:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "application",
+          "tier": "routine",
+          "subject": {
+            "userId": 60,
+            "name": "Applicant Sixty",
+            "handle": "handle60"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "application",
+          "tier": "restricted",
+          "subject": {
+            "userId": 62,
+            "name": "Member Sixty Two",
+            "handle": "handle62"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-08T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 8,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "registerClosed": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-09-06T12:00:00.000Z"
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 1,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "interviews": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "scheduledAt": "2026-10-20T10:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "scheduledAt": "2026-10-19T10:00:00.000Z"
+        }
+      ],
+      "meta": null,
+      "next": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "routine",
+        "createdAt": "2026-09-16T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000001:id": null,
+    "file:00000000-0000-4000-8000-000000000002:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "restricted",
+        "createdAt": "2026-09-21T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000002:id": null,
+    "file:00000000-0000-4000-8000-000000000003:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "sealed",
+        "createdAt": "2026-09-24T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000003:id": null,
+    "file:00000000-0000-4000-8000-000000000006:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "restricted",
+        "createdAt": "2026-10-01T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000006:id": null,
+    "file:00000000-0000-4000-8000-000000000011:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "routine",
+        "createdAt": "2026-10-04T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000011:id": null
+  },
+  "party": {
+    "registerOpen": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-09-16T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "restricted",
+          "createdAt": "2026-09-21T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "sealed",
+          "createdAt": "2026-09-24T12:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "conduct",
+          "tier": "routine",
+          "subject": {
+            "userId": 11,
+            "name": "Member Eleven",
+            "handle": "handle11"
+          },
+          "ladderStage": "reported",
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": null,
+          "createdAt": "2026-09-28T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "ban_appeal",
+          "tier": "restricted",
+          "subject": {
+            "userId": 20,
+            "name": "Member Twenty",
+            "handle": "handle20"
+          },
+          "ladderStage": "submitted",
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-01T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "application",
+          "tier": "routine",
+          "subject": {
+            "userId": 20,
+            "name": "Member Twenty",
+            "handle": "handle20"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": null,
+          "createdAt": "2026-10-04T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "application",
+          "tier": "routine",
+          "subject": {
+            "userId": 60,
+            "name": "Applicant Sixty",
+            "handle": "handle60"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "application",
+          "tier": "restricted",
+          "subject": {
+            "userId": 62,
+            "name": "Member Sixty Two",
+            "handle": "handle62"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-08T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 8,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "registerClosed": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-09-06T12:00:00.000Z"
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 1,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "interviews": {
+      "rows": [
+        {
+          "id": "cccccccc-4444-4444-8444-000000000004",
+          "withheld": false,
+          "applicationId": "00000000-0000-4000-8000-000000000011",
+          "candidateName": "Member Twenty",
+          "scheduledAt": "2026-10-20T10:00:00.000Z",
+          "completedAt": null,
+          "status": "scheduled",
+          "templateId": null,
+          "interviewerId": 10,
+          "panelIds": [],
+          "mayWrite": true,
+          "mayView": true
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "scheduledAt": "2026-10-19T10:00:00.000Z"
+        }
+      ],
+      "meta": null,
+      "next": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "routine",
+        "createdAt": "2026-09-16T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000001:id": null,
+    "file:00000000-0000-4000-8000-000000000002:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "restricted",
+        "createdAt": "2026-09-21T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000002:id": null,
+    "file:00000000-0000-4000-8000-000000000003:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "sealed",
+        "createdAt": "2026-09-24T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000003:id": null,
+    "file:00000000-0000-4000-8000-000000000006:handle": {
+      "view": "row",
+      "caseRow": {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "withheld": false,
+        "level": "row",
+        "canWrite": false,
+        "kind": "ban_appeal",
+        "tier": "restricted",
+        "subject": {
+          "userId": 20,
+          "name": "Member Twenty",
+          "handle": "handle20"
+        },
+        "ladderStage": "submitted",
+        "stageId": null,
+        "ownerId": null,
+        "outcome": null,
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "stageDueAt": "2026-10-21T12:00:00.000Z",
+        "overdue": false
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000006:id": {
+      "view": "row",
+      "caseRow": {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "withheld": false,
+        "level": "row",
+        "canWrite": false,
+        "kind": "ban_appeal",
+        "tier": "restricted",
+        "subject": {
+          "userId": 20,
+          "name": "Member Twenty",
+          "handle": "handle20"
+        },
+        "ladderStage": "submitted",
+        "stageId": null,
+        "ownerId": null,
+        "outcome": null,
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "stageDueAt": "2026-10-21T12:00:00.000Z",
+        "overdue": false
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000011:handle": {
+      "view": "full",
+      "canWrite": true,
+      "caseFile": {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "kind": "application",
+        "sensitivity": "routine",
+        "internal": false,
+        "subjectName": "Member Twenty",
+        "subjectHandle": "handle20",
+        "subjectUserId": null,
+        "applicantUserId": 20,
+        "complainantUserId": null,
+        "complainantWithheld": false,
+        "ownerId": 10,
+        "ladderStage": null,
+        "stageId": null,
+        "courtFromStage": null,
+        "outcome": null,
+        "outcomeReason": null,
+        "outcomeShown": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "source": "member",
+        "origin": "self",
+        "originId": null,
+        "claimedAt": null,
+        "stageEnteredAt": null,
+        "stageDueAt": null,
+        "vacancyId": null,
+        "sponsorUserId": null,
+        "sponsorship": null,
+        "reapplyAfter": null,
+        "matchMet": null,
+        "matchTotal": null,
+        "banId": null,
+        "allegation": "Why I want in",
+        "createdAt": "2026-10-04T12:00:00.000Z",
+        "updatedAt": null
+      },
+      "entries": [],
+      "entriesMeta": {
+        "cap": 100,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "entriesNext": null,
+      "accessList": [],
+      "recused": [
+        {
+          "userId": 20,
+          "reasons": [
+            "subject"
+          ],
+          "overridden": false
+        }
+      ],
+      "recusedComplete": true,
+      "courtRef": null,
+      "appealId": null,
+      "decide": {
+        "opensTrack": true,
+        "probationDays": 30,
+        "checklist": [],
+        "sponsor": null,
+        "clearanceCeiling": null
+      },
+      "trackId": null
+    },
+    "file:00000000-0000-4000-8000-000000000011:id": {
+      "view": "full",
+      "canWrite": true,
+      "caseFile": {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "kind": "application",
+        "sensitivity": "routine",
+        "internal": false,
+        "subjectName": "Member Twenty",
+        "subjectHandle": "handle20",
+        "subjectUserId": null,
+        "applicantUserId": 20,
+        "complainantUserId": null,
+        "complainantWithheld": false,
+        "ownerId": 10,
+        "ladderStage": null,
+        "stageId": null,
+        "courtFromStage": null,
+        "outcome": null,
+        "outcomeReason": null,
+        "outcomeShown": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "source": "member",
+        "origin": "self",
+        "originId": null,
+        "claimedAt": null,
+        "stageEnteredAt": null,
+        "stageDueAt": null,
+        "vacancyId": null,
+        "sponsorUserId": null,
+        "sponsorship": null,
+        "reapplyAfter": null,
+        "matchMet": null,
+        "matchTotal": null,
+        "banId": null,
+        "allegation": "Why I want in",
+        "createdAt": "2026-10-04T12:00:00.000Z",
+        "updatedAt": null
+      },
+      "entries": [],
+      "entriesMeta": {
+        "cap": 100,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "entriesNext": null,
+      "accessList": [],
+      "recused": [
+        {
+          "userId": 20,
+          "reasons": [
+            "subject"
+          ],
+          "overridden": false
+        }
+      ],
+      "recusedComplete": true,
+      "courtRef": null,
+      "appealId": null,
+      "decide": {
+        "opensTrack": true,
+        "probationDays": 30,
+        "checklist": [],
+        "sponsor": null,
+        "clearanceCeiling": null
+      },
+      "trackId": null
+    }
+  },
+  "subject": {
+    "registerOpen": {
+      "rows": [
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "conduct",
+          "tier": "routine",
+          "subject": {
+            "userId": 11,
+            "name": "Member Eleven",
+            "handle": "handle11"
+          },
+          "ladderStage": "reported",
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": null,
+          "createdAt": "2026-09-28T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "application",
+          "tier": "routine",
+          "subject": {
+            "userId": 60,
+            "name": "Applicant Sixty",
+            "handle": "handle60"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "application",
+          "tier": "restricted",
+          "subject": {
+            "userId": 62,
+            "name": "Member Sixty Two",
+            "handle": "handle62"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-08T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 3,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "registerClosed": {
+      "rows": [],
+      "meta": {
+        "cap": 25,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "interviews": {
+      "rows": [],
+      "meta": null,
+      "next": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:handle": null,
+    "file:00000000-0000-4000-8000-000000000001:id": null,
+    "file:00000000-0000-4000-8000-000000000002:handle": null,
+    "file:00000000-0000-4000-8000-000000000002:id": null,
+    "file:00000000-0000-4000-8000-000000000003:handle": null,
+    "file:00000000-0000-4000-8000-000000000003:id": null,
+    "file:00000000-0000-4000-8000-000000000006:handle": null,
+    "file:00000000-0000-4000-8000-000000000006:id": null,
+    "file:00000000-0000-4000-8000-000000000011:handle": null,
+    "file:00000000-0000-4000-8000-000000000011:id": null
+  },
+  "client": {
+    "registerOpen": {
+      "rows": [],
+      "meta": {
+        "cap": 25,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "registerClosed": {
+      "rows": [],
+      "meta": {
+        "cap": 25,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "interviews": {
+      "rows": [],
+      "meta": null,
+      "next": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:handle": null,
+    "file:00000000-0000-4000-8000-000000000001:id": null,
+    "file:00000000-0000-4000-8000-000000000002:handle": null,
+    "file:00000000-0000-4000-8000-000000000002:id": null,
+    "file:00000000-0000-4000-8000-000000000003:handle": null,
+    "file:00000000-0000-4000-8000-000000000003:id": null,
+    "file:00000000-0000-4000-8000-000000000006:handle": null,
+    "file:00000000-0000-4000-8000-000000000006:id": null,
+    "file:00000000-0000-4000-8000-000000000011:handle": null,
+    "file:00000000-0000-4000-8000-000000000011:id": null
+  },
+  "departed": {
+    "registerOpen": {
+      "rows": [],
+      "meta": {
+        "cap": 25,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "registerClosed": {
+      "rows": [],
+      "meta": {
+        "cap": 25,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "interviews": {
+      "rows": [],
+      "meta": null,
+      "next": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:handle": null,
+    "file:00000000-0000-4000-8000-000000000001:id": null,
+    "file:00000000-0000-4000-8000-000000000002:handle": null,
+    "file:00000000-0000-4000-8000-000000000002:id": null,
+    "file:00000000-0000-4000-8000-000000000003:handle": null,
+    "file:00000000-0000-4000-8000-000000000003:id": null,
+    "file:00000000-0000-4000-8000-000000000006:handle": null,
+    "file:00000000-0000-4000-8000-000000000006:id": null,
+    "file:00000000-0000-4000-8000-000000000011:handle": null,
+    "file:00000000-0000-4000-8000-000000000011:id": null
+  },
+  "tierWithheld": {
+    "registerOpen": {
+      "rows": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "conduct",
+          "tier": "routine",
+          "subject": {
+            "userId": 20,
+            "name": "Member Twenty",
+            "handle": "handle20"
+          },
+          "ladderStage": "reported",
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": null,
+          "createdAt": "2026-09-16T12:00:00.000Z",
+          "stageDueAt": "2026-10-11T12:00:00.000Z",
+          "overdue": true
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "conduct",
+          "tier": "restricted",
+          "subject": {
+            "userId": 20,
+            "name": "Member Twenty",
+            "handle": "handle20"
+          },
+          "ladderStage": "reported",
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-09-21T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "sealed",
+          "createdAt": "2026-09-24T12:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "ban_appeal",
+          "tier": "restricted",
+          "subject": {
+            "userId": 20,
+            "name": "Member Twenty",
+            "handle": "handle20"
+          },
+          "ladderStage": "submitted",
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-01T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "application",
+          "tier": "routine",
+          "subject": {
+            "userId": 20,
+            "name": "Member Twenty",
+            "handle": "handle20"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": null,
+          "createdAt": "2026-10-04T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "application",
+          "tier": "routine",
+          "subject": {
+            "userId": 60,
+            "name": "Applicant Sixty",
+            "handle": "handle60"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "application",
+          "tier": "restricted",
+          "subject": {
+            "userId": 62,
+            "name": "Member Sixty Two",
+            "handle": "handle62"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-08T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 7,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "registerClosed": {
+      "rows": [
+        {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "conduct",
+          "tier": "routine",
+          "subject": {
+            "userId": 20,
+            "name": "Member Twenty",
+            "handle": "handle20"
+          },
+          "ladderStage": "reported",
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": "closed",
+          "createdAt": "2026-09-06T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 1,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "interviews": {
+      "rows": [
+        {
+          "id": "cccccccc-4444-4444-8444-000000000004",
+          "withheld": false,
+          "applicationId": "00000000-0000-4000-8000-000000000011",
+          "candidateName": "Member Twenty",
+          "scheduledAt": "2026-10-20T10:00:00.000Z",
+          "completedAt": null,
+          "status": "scheduled",
+          "templateId": null,
+          "interviewerId": 10,
+          "panelIds": [],
+          "mayWrite": true,
+          "mayView": true
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "scheduledAt": "2026-10-19T10:00:00.000Z"
+        }
+      ],
+      "meta": null,
+      "next": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:handle": {
+      "view": "full",
+      "canWrite": true,
+      "caseFile": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "kind": "conduct",
+        "sensitivity": "routine",
+        "internal": false,
+        "subjectName": "Member Twenty",
+        "subjectHandle": "handle20",
+        "subjectUserId": 20,
+        "applicantUserId": null,
+        "complainantUserId": 21,
+        "complainantWithheld": true,
+        "ownerId": 10,
+        "ladderStage": "reported",
+        "stageId": null,
+        "courtFromStage": null,
+        "outcome": null,
+        "outcomeReason": null,
+        "outcomeShown": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "source": null,
+        "origin": "staff",
+        "originId": null,
+        "claimedAt": null,
+        "stageEnteredAt": null,
+        "stageDueAt": "2026-10-11T12:00:00.000Z",
+        "vacancyId": null,
+        "sponsorUserId": null,
+        "sponsorship": null,
+        "reapplyAfter": null,
+        "matchMet": null,
+        "matchTotal": null,
+        "banId": null,
+        "allegation": "The allegation nobody outside the case may read",
+        "createdAt": "2026-09-16T12:00:00.000Z",
+        "updatedAt": null
+      },
+      "entries": [
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000002",
+          "kind": "note",
+          "internal": true,
+          "message": "INTERNAL: staff only",
+          "authorId": 10,
+          "statementBy": null,
+          "named": null,
+          "link": null,
+          "action": "entry",
+          "createdAt": "2026-09-28T12:00:00.000Z",
+          "editedAt": null
+        },
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000001",
+          "kind": "statement",
+          "internal": false,
+          "message": "What I saw",
+          "authorId": 21,
+          "statementBy": 21,
+          "named": [
+            21,
+            62
+          ],
+          "link": null,
+          "action": "entry",
+          "createdAt": "2026-09-27T12:00:00.000Z",
+          "editedAt": null
+        }
+      ],
+      "entriesMeta": {
+        "cap": 100,
+        "returned": 2,
+        "saturated": false,
+        "oldestIncludedAt": "2026-09-27T12:00:00.000Z"
+      },
+      "entriesNext": null,
+      "accessList": [],
+      "recused": [
+        {
+          "userId": 20,
+          "reasons": [
+            "subject"
+          ],
+          "overridden": false
+        },
+        {
+          "userId": 21,
+          "reasons": [
+            "complainant",
+            "statement_author",
+            "named"
+          ],
+          "overridden": false
+        }
+      ],
+      "recusedComplete": true,
+      "courtRef": null,
+      "appealId": null,
+      "decide": null,
+      "trackId": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:id": {
+      "view": "full",
+      "canWrite": true,
+      "caseFile": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "kind": "conduct",
+        "sensitivity": "routine",
+        "internal": false,
+        "subjectName": "Member Twenty",
+        "subjectHandle": "handle20",
+        "subjectUserId": 20,
+        "applicantUserId": null,
+        "complainantUserId": 21,
+        "complainantWithheld": true,
+        "ownerId": 10,
+        "ladderStage": "reported",
+        "stageId": null,
+        "courtFromStage": null,
+        "outcome": null,
+        "outcomeReason": null,
+        "outcomeShown": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "source": null,
+        "origin": "staff",
+        "originId": null,
+        "claimedAt": null,
+        "stageEnteredAt": null,
+        "stageDueAt": "2026-10-11T12:00:00.000Z",
+        "vacancyId": null,
+        "sponsorUserId": null,
+        "sponsorship": null,
+        "reapplyAfter": null,
+        "matchMet": null,
+        "matchTotal": null,
+        "banId": null,
+        "allegation": "The allegation nobody outside the case may read",
+        "createdAt": "2026-09-16T12:00:00.000Z",
+        "updatedAt": null
+      },
+      "entries": [
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000002",
+          "kind": "note",
+          "internal": true,
+          "message": "INTERNAL: staff only",
+          "authorId": 10,
+          "statementBy": null,
+          "named": null,
+          "link": null,
+          "action": "entry",
+          "createdAt": "2026-09-28T12:00:00.000Z",
+          "editedAt": null
+        },
+        {
+          "id": "aaaaaaaa-0000-4000-8000-000000000001",
+          "kind": "statement",
+          "internal": false,
+          "message": "What I saw",
+          "authorId": 21,
+          "statementBy": 21,
+          "named": [
+            21,
+            62
+          ],
+          "link": null,
+          "action": "entry",
+          "createdAt": "2026-09-27T12:00:00.000Z",
+          "editedAt": null
+        }
+      ],
+      "entriesMeta": {
+        "cap": 100,
+        "returned": 2,
+        "saturated": false,
+        "oldestIncludedAt": "2026-09-27T12:00:00.000Z"
+      },
+      "entriesNext": null,
+      "accessList": [],
+      "recused": [
+        {
+          "userId": 20,
+          "reasons": [
+            "subject"
+          ],
+          "overridden": false
+        },
+        {
+          "userId": 21,
+          "reasons": [
+            "complainant",
+            "statement_author",
+            "named"
+          ],
+          "overridden": false
+        }
+      ],
+      "recusedComplete": true,
+      "courtRef": null,
+      "appealId": null,
+      "decide": null,
+      "trackId": null
+    },
+    "file:00000000-0000-4000-8000-000000000002:handle": {
+      "view": "row",
+      "caseRow": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "withheld": false,
+        "level": "row",
+        "canWrite": false,
+        "kind": "conduct",
+        "tier": "restricted",
+        "subject": {
+          "userId": 20,
+          "name": "Member Twenty",
+          "handle": "handle20"
+        },
+        "ladderStage": "reported",
+        "stageId": null,
+        "ownerId": null,
+        "outcome": null,
+        "createdAt": "2026-09-21T12:00:00.000Z",
+        "stageDueAt": "2026-10-21T12:00:00.000Z",
+        "overdue": false
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000002:id": {
+      "view": "row",
+      "caseRow": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "withheld": false,
+        "level": "row",
+        "canWrite": false,
+        "kind": "conduct",
+        "tier": "restricted",
+        "subject": {
+          "userId": 20,
+          "name": "Member Twenty",
+          "handle": "handle20"
+        },
+        "ladderStage": "reported",
+        "stageId": null,
+        "ownerId": null,
+        "outcome": null,
+        "createdAt": "2026-09-21T12:00:00.000Z",
+        "stageDueAt": "2026-10-21T12:00:00.000Z",
+        "overdue": false
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000003:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "sealed",
+        "createdAt": "2026-09-24T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000003:id": null,
+    "file:00000000-0000-4000-8000-000000000006:handle": {
+      "view": "row",
+      "caseRow": {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "withheld": false,
+        "level": "row",
+        "canWrite": false,
+        "kind": "ban_appeal",
+        "tier": "restricted",
+        "subject": {
+          "userId": 20,
+          "name": "Member Twenty",
+          "handle": "handle20"
+        },
+        "ladderStage": "submitted",
+        "stageId": null,
+        "ownerId": null,
+        "outcome": null,
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "stageDueAt": "2026-10-21T12:00:00.000Z",
+        "overdue": false
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000006:id": {
+      "view": "row",
+      "caseRow": {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "withheld": false,
+        "level": "row",
+        "canWrite": false,
+        "kind": "ban_appeal",
+        "tier": "restricted",
+        "subject": {
+          "userId": 20,
+          "name": "Member Twenty",
+          "handle": "handle20"
+        },
+        "ladderStage": "submitted",
+        "stageId": null,
+        "ownerId": null,
+        "outcome": null,
+        "createdAt": "2026-10-01T12:00:00.000Z",
+        "stageDueAt": "2026-10-21T12:00:00.000Z",
+        "overdue": false
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000011:handle": {
+      "view": "full",
+      "canWrite": true,
+      "caseFile": {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "kind": "application",
+        "sensitivity": "routine",
+        "internal": false,
+        "subjectName": "Member Twenty",
+        "subjectHandle": "handle20",
+        "subjectUserId": null,
+        "applicantUserId": 20,
+        "complainantUserId": null,
+        "complainantWithheld": false,
+        "ownerId": 10,
+        "ladderStage": null,
+        "stageId": null,
+        "courtFromStage": null,
+        "outcome": null,
+        "outcomeReason": null,
+        "outcomeShown": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "source": "member",
+        "origin": "self",
+        "originId": null,
+        "claimedAt": null,
+        "stageEnteredAt": null,
+        "stageDueAt": null,
+        "vacancyId": null,
+        "sponsorUserId": null,
+        "sponsorship": null,
+        "reapplyAfter": null,
+        "matchMet": null,
+        "matchTotal": null,
+        "banId": null,
+        "allegation": "Why I want in",
+        "createdAt": "2026-10-04T12:00:00.000Z",
+        "updatedAt": null
+      },
+      "entries": [],
+      "entriesMeta": {
+        "cap": 100,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "entriesNext": null,
+      "accessList": [],
+      "recused": [
+        {
+          "userId": 20,
+          "reasons": [
+            "subject"
+          ],
+          "overridden": false
+        }
+      ],
+      "recusedComplete": true,
+      "courtRef": null,
+      "appealId": null,
+      "decide": {
+        "opensTrack": true,
+        "probationDays": 30,
+        "checklist": [],
+        "sponsor": null,
+        "clearanceCeiling": null
+      },
+      "trackId": null
+    },
+    "file:00000000-0000-4000-8000-000000000011:id": {
+      "view": "full",
+      "canWrite": true,
+      "caseFile": {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "kind": "application",
+        "sensitivity": "routine",
+        "internal": false,
+        "subjectName": "Member Twenty",
+        "subjectHandle": "handle20",
+        "subjectUserId": null,
+        "applicantUserId": 20,
+        "complainantUserId": null,
+        "complainantWithheld": false,
+        "ownerId": 10,
+        "ladderStage": null,
+        "stageId": null,
+        "courtFromStage": null,
+        "outcome": null,
+        "outcomeReason": null,
+        "outcomeShown": null,
+        "decidedBy": null,
+        "decidedAt": null,
+        "source": "member",
+        "origin": "self",
+        "originId": null,
+        "claimedAt": null,
+        "stageEnteredAt": null,
+        "stageDueAt": null,
+        "vacancyId": null,
+        "sponsorUserId": null,
+        "sponsorship": null,
+        "reapplyAfter": null,
+        "matchMet": null,
+        "matchTotal": null,
+        "banId": null,
+        "allegation": "Why I want in",
+        "createdAt": "2026-10-04T12:00:00.000Z",
+        "updatedAt": null
+      },
+      "entries": [],
+      "entriesMeta": {
+        "cap": 100,
+        "returned": 0,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "entriesNext": null,
+      "accessList": [],
+      "recused": [
+        {
+          "userId": 20,
+          "reasons": [
+            "subject"
+          ],
+          "overridden": false
+        }
+      ],
+      "recusedComplete": true,
+      "courtRef": null,
+      "appealId": null,
+      "decide": {
+        "opensTrack": true,
+        "probationDays": 30,
+        "checklist": [],
+        "sponsor": null,
+        "clearanceCeiling": null
+      },
+      "trackId": null
+    }
+  },
+  "coveredLead": {
+    "registerOpen": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-09-16T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "restricted",
+          "createdAt": "2026-09-21T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "sealed",
+          "createdAt": "2026-09-24T12:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "conduct",
+          "tier": "routine",
+          "subject": {
+            "userId": 11,
+            "name": "Member Eleven",
+            "handle": "handle11"
+          },
+          "ladderStage": "reported",
+          "stageId": null,
+          "ownerId": 10,
+          "outcome": null,
+          "createdAt": "2026-09-28T12:00:00.000Z",
+          "stageDueAt": "2026-10-21T12:00:00.000Z",
+          "overdue": false
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "restricted",
+          "createdAt": "2026-10-01T12:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-10-04T12:00:00.000Z"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "withheld": false,
+          "level": "full",
+          "canWrite": true,
+          "kind": "application",
+          "tier": "routine",
+          "subject": {
+            "userId": 60,
+            "name": "Applicant Sixty",
+            "handle": "handle60"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-06T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "withheld": false,
+          "level": "row",
+          "canWrite": false,
+          "kind": "application",
+          "tier": "restricted",
+          "subject": {
+            "userId": 62,
+            "name": "Member Sixty Two",
+            "handle": "handle62"
+          },
+          "ladderStage": null,
+          "stageId": null,
+          "ownerId": null,
+          "outcome": null,
+          "createdAt": "2026-10-08T12:00:00.000Z",
+          "stageDueAt": null,
+          "overdue": false
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 8,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "registerClosed": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "sensitivity": "routine",
+          "createdAt": "2026-09-06T12:00:00.000Z"
+        }
+      ],
+      "meta": {
+        "cap": 25,
+        "returned": 1,
+        "saturated": false,
+        "oldestIncludedAt": null
+      },
+      "next": null
+    },
+    "interviews": {
+      "rows": [
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "scheduledAt": "2026-10-20T10:00:00.000Z"
+        },
+        {
+          "handle": "<handle>",
+          "withheld": true,
+          "scheduledAt": "2026-10-19T10:00:00.000Z"
+        }
+      ],
+      "meta": null,
+      "next": null
+    },
+    "file:00000000-0000-4000-8000-000000000001:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "routine",
+        "createdAt": "2026-09-16T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000001:id": null,
+    "file:00000000-0000-4000-8000-000000000002:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "restricted",
+        "createdAt": "2026-09-21T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000002:id": null,
+    "file:00000000-0000-4000-8000-000000000003:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "sealed",
+        "createdAt": "2026-09-24T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000003:id": null,
+    "file:00000000-0000-4000-8000-000000000006:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "restricted",
+        "createdAt": "2026-10-01T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000006:id": null,
+    "file:00000000-0000-4000-8000-000000000011:handle": {
+      "view": "withheld",
+      "caseRow": {
+        "handle": "<handle>",
+        "withheld": true,
+        "sensitivity": "routine",
+        "createdAt": "2026-10-04T12:00:00.000Z"
+      }
+    },
+    "file:00000000-0000-4000-8000-000000000011:id": null
+  }
+}

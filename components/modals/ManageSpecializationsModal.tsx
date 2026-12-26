@@ -1,41 +1,27 @@
-
 import React, { useState } from 'react';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 import { useAuth } from '../../contexts/AuthContext';
 import { useMembers } from '../../contexts/MembersContext';
-
-import WindowFrame from '../layout/WindowFrame';
 import AwardIcon from '../common/AwardIcon';
-import { useNotification } from '../../contexts/NotificationContext';
+import { ActionButton, Modal, refusalWords } from '../shared/ui';
+import { cx } from '../shared/ui/surface/cx';
 
 interface ManageSpecializationsModalProps {
     isOpen: boolean;
     onClose: () => void;
 }
 
+const MAX_PICKED = 4;
+
 const ManageSpecializationsModal: React.FC<ManageSpecializationsModalProps> = ({ isOpen, onClose }) => {
     const { currentUser, updateUserSpecializations } = useAuth();
     const { specializationTags } = useMembers();
-    const { addToast } = useNotification();
-    const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set());
+    const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(currentUser?.specializations?.map(s => s.id) ?? []));
     const [isLoading, setIsLoading] = useState(false);
-
-    // Seed the editable selection from the user's saved specializations each
-    // time the modal opens (or the saved set changes while open). Adjusting
-    // state during render with previous-value trackers is the React-documented
-    // equivalent of the old open-reset effect: it fires on the same
-    // (isOpen, specializations) transitions and re-renders before paint.
-    // prevIsOpen seeds to false so a mount with isOpen=true registers as an
-    // open transition, matching the old effect which ran (and seeded) on mount.
-    const savedSpecializations = currentUser?.specializations;
-    const [prevIsOpen, setPrevIsOpen] = useState(false);
-    const [prevSavedSpecializations, setPrevSavedSpecializations] = useState(savedSpecializations);
-    if (isOpen !== prevIsOpen || savedSpecializations !== prevSavedSpecializations) {
-        setPrevIsOpen(isOpen);
-        setPrevSavedSpecializations(savedSpecializations);
-        if (isOpen && savedSpecializations) {
-            setSelectedIds(new Set(savedSpecializations.map(s => s.id)));
-        }
-    }
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const discardQuestion = useDiscardQuestion();
+    const openedIds = currentUser?.specializations?.map((s) => s.id) ?? [];
+    const dirty = selectedIds.size !== openedIds.length || openedIds.some((id) => !selectedIds.has(id));
 
     const handleToggle = (tagId: number) => {
         setSelectedIds(prev => {
@@ -43,7 +29,7 @@ const ManageSpecializationsModal: React.FC<ManageSpecializationsModalProps> = ({
             if (newSet.has(tagId)) {
                 newSet.delete(tagId);
             } else {
-                if (newSet.size < 4) {
+                if (newSet.size < MAX_PICKED) {
                     newSet.add(tagId);
                 }
             }
@@ -53,86 +39,77 @@ const ManageSpecializationsModal: React.FC<ManageSpecializationsModalProps> = ({
 
     const handleSave = async () => {
         setIsLoading(true);
+        setRefusal(null);
         try {
             await updateUserSpecializations(Array.from(selectedIds));
             onClose();
         } catch (err) {
             console.error("Failed to update specializations:", err);
-            addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while updating specializations. Please try again." });
+            setRefusal(refusalWords(err, 'Could not save your specialisations. Try again.'));
         } finally {
             setIsLoading(false);
         }
     };
 
-    const limitReached = selectedIds.size >= 4;
+    const limitReached = selectedIds.size >= MAX_PICKED;
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Manage My Specializations"
-            subtitle="Skills & Competencies"
-            icon="fa-solid fa-tags"
-            color="sky"
-            width="max-w-lg"
-        >
-            <div className="flex flex-col h-full">
-                <div className="p-6 space-y-4 overflow-y-auto custom-scrollbar flex-1">
-                    <div className="p-3 bg-slate-900/50 border border-slate-700/50 rounded-lg text-xs text-slate-400">
-                        Select up to <strong>four</strong> specializations that best represent your primary skills.
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2">
-                        {specializationTags.length > 0 ? (
-                            specializationTags.map(tag => {
-                                const isChecked = selectedIds.has(tag.id);
-                                const isDisabled = limitReached && !isChecked;
-
-                                return (
-                                    <label key={tag.id} className={`flex items-start p-3 rounded-lg border transition-all ${isDisabled ? 'cursor-not-allowed opacity-50 border-slate-800' : 'cursor-pointer hover:border-slate-600'} ${isChecked ? 'bg-sky-500/10 border-sky-500/30' : 'bg-slate-900/30 border-slate-800'}`}>
-                                        <input
-                                            type="checkbox"
-                                            checked={isChecked}
-                                            onChange={() => handleToggle(tag.id)}
-                                            disabled={isDisabled}
-                                            className="h-4 w-4 rounded-sm bg-slate-800 border-slate-600 text-sky-500 focus:ring-sky-500 mt-1"
-                                        />
-                                        <div className="ml-3">
-                                            <div className="flex items-center gap-2">
-                                                {(tag.icon || tag.imageUrl) && (
-                                                    <AwardIcon imageUrl={tag.imageUrl} icon={tag.icon} fallbackIcon="fa-solid fa-tag" className="text-sky-400 text-xs w-3 h-3 inline-block" alt={tag.name} />
-                                                )}
-                                                <span className={`text-sm font-bold ${isChecked ? 'text-white' : 'text-slate-300'}`}>{tag.name}</span>
-                                            </div>
-                                            {tag.description && <p className="text-xs text-slate-500 mt-0.5">{tag.description}</p>}
-                                        </div>
-                                    </label>
-                                );
-                            })
-                        ) : (
-                            <p className="text-slate-500 text-center py-4 text-xs">No specializations configured.</p>
-                        )}
-                    </div>
-                </div>
-
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex justify-between items-center rounded-b-xl">
-                    <p className={`text-[10px] font-black uppercase tracking-widest ${limitReached ? 'text-amber-500' : 'text-slate-500'}`}>
-                        {selectedIds.size} / 4 Selected
+            busy={isLoading}
+            dirty={dirty}
+            confirmDiscard={discardQuestion}
+            refusal={refusal}
+            title="My specialisations"
+            consequence="Pick up to four that best show your main skills."
+            footer={(
+                <>
+                    <p className={cx('mr-auto self-center font-mono text-[11px] uppercase tracking-[0.12em]', limitReached ? 'text-warn' : 'text-mute')} aria-live="polite">
+                        {selectedIds.size} / {MAX_PICKED} selected
                     </p>
-                    <div className="flex gap-3">
-                        <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors" disabled={isLoading}>Cancel</button>
-                        <button
-                            type="button"
-                            onClick={handleSave}
-                            className="px-6 py-2 bg-sky-500/10 text-sky-400 border border-sky-500/50 hover:bg-sky-500/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50"
-                            disabled={isLoading}
-                        >
-                            {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Save'}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </WindowFrame>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton onClick={() => { void handleSave(); }} loading={isLoading} disabled={isLoading}>Save</ActionButton>
+                </>
+            )}
+        >
+            {specializationTags.length > 0 ? (
+                <ul className="flex flex-col gap-2" aria-label="Specialisations">
+                    {specializationTags.map(tag => {
+                        const isChecked = selectedIds.has(tag.id);
+                        const isDisabled = limitReached && !isChecked;
+                        return (
+                            <li key={tag.id}>
+                                <label className={cx(
+                                    'flex items-start gap-3 rounded-lg border p-3 transition-colors duration-150',
+                                    isChecked ? 'border-accent-line bg-accent-soft' : 'border-line bg-well/40',
+                                    isDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:border-line-strong',
+                                )}>
+                                    <input
+                                        type="checkbox"
+                                        checked={isChecked}
+                                        onChange={() => handleToggle(tag.id)}
+                                        disabled={isDisabled}
+                                        className="mt-0.5 size-4 accent-accent"
+                                    />
+                                    <span className="min-w-0">
+                                        <span className="flex items-center gap-2">
+                                            {(tag.icon || tag.imageUrl) && (
+                                                <AwardIcon imageUrl={tag.imageUrl} icon={tag.icon} fallbackIcon="fa-solid fa-tag" className="text-accent text-xs w-3 h-3 inline-block" alt={tag.name} />
+                                            )}
+                                            <span className={cx('text-[13px] font-semibold', isChecked ? 'text-ink' : 'text-ink-2')}>{tag.name}</span>
+                                        </span>
+                                        {tag.description && <span className="mt-0.5 block text-[12px] text-mute">{tag.description}</span>}
+                                    </span>
+                                </label>
+                            </li>
+                        );
+                    })}
+                </ul>
+            ) : (
+                <p className="py-4 text-center text-[12.5px] text-mute">No specialisations are set up yet.</p>
+            )}
+        </Modal>
     );
 };
 

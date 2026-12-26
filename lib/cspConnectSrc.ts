@@ -1,53 +1,62 @@
-// Pure builder for the CSP `connect-src` allow-list.
-//
-// Extracted from server.ts so the rule can be tested directly instead of by
-// grepping the source — the same reasoning as lib/oauthState.ts: a refactor of
-// the header middleware must not be able to quietly widen this list.
-//
-// Why it matters: `connect-src` is what stops an injected script from shipping
-// the session token somewhere. A bare `https:` allows every origin on the web. A
-// platform wildcard such as `https://*.supabase.co` is narrower but still wrong —
-// it matches EVERY project on that platform, and anyone can register a free one,
-// so an attacker-controlled `<their-project>.supabase.co` remains a valid
-// exfiltration target. Pin the exact configured host whenever it is known.
+import { liveKitAddress } from './liveKitAddress.js';
 
 /**
- * The https + wss forms of a configured host.
- * Returns [] when the value is absent or unparseable, so the caller decides the
- * fallback rather than silently emitting a broken directive.
+ * Build the CSP `connect-src` directive: where this site's scripts may fetch from or open a socket to.
+ *
+ * NO SUPABASE BUT STORAGE OBJECTS (the keyless browser). No browser code talks to Supabase: live updates are our own
+ * streams and every read is ours. The one fetch that leaves for the project is the report's picture (Alt+B), which
+ * fetches a storage image to inline it (lib/capture/drawFrame.ts), so the directive names
+ * `https://<project>.supabase.co/storage/v1/object/` and nothing else of it: not the REST, Auth or Realtime paths, and no
+ * socket. (An image's own `src` is img-src's, not this directive's.)
+ *
+ * NO WILDCARD, EVER. `https://*.supabase.co` matches every project on the platform, and anyone can register a free one,
+ * so it would hand any XSS foothold an exfiltration host. A SUPABASE_URL that does not parse to one plain https host
+ * means no Supabase source at all: a storage image in the picture draws as the hatch, and nothing else is lost.
+ *
+ * LiveKit is the opposite case and deliberately keeps its wildcard: `LIVEKIT_URL` is resolved PER ORG through
+ * getOrgSecret (lib/radio.ts), so there is no single host to pin at boot. Narrowing it would break voice for any tenant
+ * whose shard is not the platform default: a regression, not a hardening.
  */
-export function originVariants(rawUrl: string | undefined | null): string[] {
-    if (!rawUrl) return [];
+
+/** Hosts that are the same for every deployment. */
+const STATIC_SOURCES = ["'self'", 'https://cloudflareinsights.com'] as const;
+
+/** Per-org LiveKit shards; see the note above on why this stays a wildcard. */
+const LIVEKIT_SOURCES = ['https://*.livekit.cloud', 'wss://*.livekit.cloud'] as const;
+
+/** One exact host (a port allowed): `new URL` accepts `*`, `;` and `,` in a host, and each would mean something else here. */
+const PLAIN_HOST_RE = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;
+
+/** The storage object path of the project SUPABASE_URL names, or nothing: never another path, never a wildcard. */
+function storageSource(supabaseUrl: string | undefined): string[] {
+    if (!supabaseUrl) return [];
     try {
-        const { host } = new URL(rawUrl);
-        return host ? [`https://${host}`, `wss://${host}`] : [];
+        const { protocol, host } = new URL(supabaseUrl);
+        return protocol === 'https:' && PLAIN_HOST_RE.test(host) ? [`https://${host}/storage/v1/object/`] : [];
     } catch {
         return [];
     }
 }
 
-export interface ConnectSrcInput {
-    /** SUPABASE_URL — required for the server to boot, so this is effectively always set. */
-    supabaseUrl?: string | undefined;
-    /**
-     * LIVEKIT_URL — may instead live in the admin-console settings row, which the
-     * module-level header cannot read. Unset here means the wildcard fallback is
-     * genuinely in play.
-     */
-    livekitUrl?: string | undefined;
+/** The voice server the settings name, when it is not on LiveKit's own cloud: its one host, over https and wss. */
+function ownLiveKit(raw: string | undefined): string[] {
+    if (!raw) return [];
+    try {
+        const { protocol, host } = new URL(raw.trim());
+        if (!PLAIN_HOST_RE.test(host) || host.endsWith('.livekit.cloud')) return [];
+        if (protocol === 'wss:' || protocol === 'https:') return [`https://${host}`, `wss://${host}`];
+        return [];
+    } catch {
+        return [];
+    }
 }
 
-/** Platform fallbacks, used ONLY when the exact origin is unknown. */
-export const SUPABASE_WILDCARD = ['https://*.supabase.co', 'wss://*.supabase.co'];
-export const LIVEKIT_WILDCARD = ['https://*.livekit.cloud', 'wss://*.livekit.cloud'];
+/** `connect-src` sources for this deployment. */
+export function connectSrcSources(supabaseUrl: string | undefined = process.env.SUPABASE_URL): string[] {
+    return [...STATIC_SOURCES, ...storageSource(supabaseUrl), ...LIVEKIT_SOURCES, ...ownLiveKit(liveKitAddress())];
+}
 
-export function buildConnectSrc({ supabaseUrl, livekitUrl }: ConnectSrcInput): string {
-    const supabase = originVariants(supabaseUrl);
-    const livekit = originVariants(livekitUrl);
-    return [
-        "'self'",
-        ...(supabase.length ? supabase : SUPABASE_WILDCARD),
-        ...(livekit.length ? livekit : LIVEKIT_WILDCARD),
-        'https://cloudflareinsights.com',
-    ].filter(Boolean).join(' ');
+/** The directive body, e.g. `'self' https://abc.supabase.co/storage/v1/object/ …` */
+export function buildConnectSrc(supabaseUrl?: string): string {
+    return connectSrcSources(supabaseUrl).join(' ');
 }

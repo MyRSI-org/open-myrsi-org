@@ -1,55 +1,53 @@
 import { ServiceRequestStatus, UrgencyLevel, ThreatLevel, IntelThreatLevel } from '../../../../types';
-import type { AccentKey } from '../../../shared/ui/accents';
+import type { HydratedServiceRequest, QueuedReason } from '../../../../types';
 import { formatUserDateTime, type FormatPrefs } from '../../../../lib/time';
+import { requestWord } from '../../../../lib/requestStates';
+import type { StatusTone } from '../../../../lib/statusVocabulary';
 
-export const statusAccent = (s: ServiceRequestStatus): AccentKey => {
-    switch (s) {
-        case ServiceRequestStatus.Submitted: return 'purple';
-        case ServiceRequestStatus.Triaged: return 'amber';
-        case ServiceRequestStatus.Accepted: return 'sky';
-        case ServiceRequestStatus.InProgress: return 'cyan';
-        case ServiceRequestStatus.Success: return 'emerald';
-        case ServiceRequestStatus.Failed:
-        case ServiceRequestStatus.Cancelled:
-        case ServiceRequestStatus.Refused:
-        case ServiceRequestStatus.Aborted:
-        case ServiceRequestStatus.GameError:
-            return 'red';
-        default: return 'slate';
-    }
+type RequestClient = Pick<HydratedServiceRequest, 'client' | 'unregisteredClientRsiHandle'>;
+
+/**
+ * The client's handle as the board shows it. A request linked to an account shows THAT account's handle,
+ * and none once the account is deleted (its handle is emptied; the label is then its name, "Former
+ * member N"), even where a walk-in handle was typed when it was logged. The typed handle shows only on a
+ * request with no account behind it. (The warrant caution still keys on the typed handle: a crew meeting
+ * that person is warned whatever became of the account.)
+ */
+export const clientShownHandle = (r: RequestClient): string | null =>
+    (r.client ? r.client.rsiHandle : r.unregisteredClientRsiHandle) || null;
+
+/** Who filed, in words, the queue and the detail alike: the shown handle, else the account's name, else a walk-in. */
+export const clientShownLabel = (r: RequestClient): string => {
+    const handle = clientShownHandle(r);
+    if (handle) return `@${handle}`;
+    return r.client ? r.client.name || 'Unknown client' : 'Ad-hoc client';
 };
 
-export const statusLabel = (s: ServiceRequestStatus): string => {
-    switch (s) {
-        case ServiceRequestStatus.InProgress: return 'IN PROGRESS';
-        case ServiceRequestStatus.GameError: return 'GAME ERROR';
-        default: return s.toUpperCase();
-    }
-};
+/**
+ * The status WORDS come from one place, and their hue is the registry's (`resolveStatus`).
+ * Urgency and threat are not registry words — they are readings the row carries — so their hue
+ * is decided here, once, as a token TONE the kit's `Chip` / `MonoLabel` accept. The pre-v16
+ * `ACCENTS` bridge (a Tailwind hue per reading) is gone: no colour literal enters a request
+ * surface (Foundation 00). `urgencyTone` is the ONE urgency ladder — the queue's chip, the
+ * detail's FACTS cell and the mission log's "triaged it HIGH" all read it, so one fact wears
+ * one hue on every canvas.
+ */
 
-export const statusIcon = (s: ServiceRequestStatus): string => {
-    switch (s) {
-        case ServiceRequestStatus.Submitted: return 'fa-inbox';
-        case ServiceRequestStatus.Triaged: return 'fa-clipboard-check';
-        case ServiceRequestStatus.Accepted: return 'fa-circle-check';
-        case ServiceRequestStatus.InProgress: return 'fa-bolt';
-        case ServiceRequestStatus.Success: return 'fa-flag-checkered';
-        case ServiceRequestStatus.Failed: return 'fa-circle-xmark';
-        case ServiceRequestStatus.Cancelled: return 'fa-ban';
-        case ServiceRequestStatus.Refused: return 'fa-hand';
-        case ServiceRequestStatus.Aborted: return 'fa-stop-circle';
-        case ServiceRequestStatus.GameError: return 'fa-triangle-exclamation';
-        default: return 'fa-circle';
-    }
-};
+/** The registry word for a status (a queued FILED row reads "Queued" — pass the row's reason). */
+export const statusLabel = (s: ServiceRequestStatus, queuedReason?: QueuedReason | null): string =>
+    requestWord({ status: s, queuedReason });
 
-export const urgencyAccent = (u: UrgencyLevel): AccentKey => {
+/** The tones a reading may wear — the kit's status hues (`alert` and `info` included), minus `accent`. */
+export type ReadingTone = Exclude<StatusTone, 'accent'>;
+
+/** The four-tone urgency ladder — Critical risk · High alert · Medium warn · Low info — one rung per level, every level painted. */
+export const urgencyTone = (u: UrgencyLevel): ReadingTone => {
     switch (u) {
-        case UrgencyLevel.Critical: return 'red';
-        case UrgencyLevel.High: return 'orange';
-        case UrgencyLevel.Medium: return 'amber';
-        case UrgencyLevel.Low: return 'sky';
-        default: return 'slate';
+        case UrgencyLevel.Critical: return 'risk';
+        case UrgencyLevel.High: return 'alert';
+        case UrgencyLevel.Medium: return 'warn';
+        case UrgencyLevel.Low: return 'info';
+        default: return 'neutral';
     }
 };
 
@@ -63,22 +61,21 @@ export const urgencyIcon = (u: UrgencyLevel): string => {
     }
 };
 
-export const threatAccent = (t: ThreatLevel | IntelThreatLevel): AccentKey => {
+export const threatTone = (t: ThreatLevel | IntelThreatLevel): ReadingTone => {
     switch (t) {
         case ThreatLevel.PVP:
         case ThreatLevel.Critical:
         case IntelThreatLevel.Critical:
-            return 'red';
         case ThreatLevel.High:
         case IntelThreatLevel.High:
-            return 'orange';
+            return 'risk';
         case ThreatLevel.Medium:
         case IntelThreatLevel.Medium:
-            return 'amber';
+            return 'warn';
         case ThreatLevel.Low:
         case IntelThreatLevel.Low:
-            return 'emerald';
-        default: return 'slate';
+            return 'ok';
+        default: return 'neutral';
     }
 };
 
@@ -86,25 +83,17 @@ export const threatIcon = (t: ThreatLevel): string => {
     return t === ThreatLevel.PVP ? 'fa-crosshairs' : 'fa-skull-crossbones';
 };
 
-/** True when the threat level should pulse as a live alert. */
-export const threatIsAlarm = (t: ThreatLevel | IntelThreatLevel): boolean => {
-    return t === ThreatLevel.PVP
-        || t === ThreatLevel.Critical
-        || t === IntelThreatLevel.Critical
-        || t === ThreatLevel.High
-        || t === IntelThreatLevel.High;
-};
+/* ── Time formatting ────────────────────────────────────────────────────────── */
 
-export const reputationAccent = (rep: number): AccentKey => {
-    if (rep >= 75) return 'emerald';
-    if (rep >= 50) return 'sky';
-    if (rep >= 25) return 'amber';
-    return 'red';
-};
-
-export const timeAgo = (iso: string): string => {
+/**
+ * Relative times take the surface's `now` (Appearance: timed things take `now`) so one frame
+ * reads one clock — a surface that keeps a ticking `now` state for the pickup chip passes the
+ * same tick here, and the eslint-disabled "tick re-eval" memos become honest deps. The wall
+ * clock is only the default for a caller with no tick of its own.
+ */
+export const timeAgo = (iso: string, now: number = Date.now()): string => {
     const d = new Date(iso);
-    const diffMs = Date.now() - d.getTime();
+    const diffMs = now - d.getTime();
     const mins = Math.round(diffMs / 60_000);
     const hours = Math.round(diffMs / 3_600_000);
     const days = Math.round(diffMs / 86_400_000);
@@ -114,9 +103,9 @@ export const timeAgo = (iso: string): string => {
     return `${days}d ago`;
 };
 
-export const timeAgoShort = (iso: string): string => {
+export const timeAgoShort = (iso: string, now: number = Date.now()): string => {
     const d = new Date(iso);
-    const diffMs = Date.now() - d.getTime();
+    const diffMs = now - d.getTime();
     const mins = Math.round(diffMs / 60_000);
     const hours = Math.round(diffMs / 3_600_000);
     const days = Math.round(diffMs / 86_400_000);
@@ -134,81 +123,11 @@ export const formatDateFull = (iso: string, prefs?: FormatPrefs): string => {
     return formatUserDateTime(iso, prefs);
 };
 
-// SLA derivation is client-only (no backend changes).
-export const slaMinutes = (u: UrgencyLevel): number => {
-    switch (u) {
-        case UrgencyLevel.Critical: return 60;      // 1 hr
-        case UrgencyLevel.High: return 240;         // 4 hr
-        case UrgencyLevel.Medium: return 720;       // 12 hr
-        case UrgencyLevel.Low: return 2880;         // 48 hr
-        default: return 720;
-    }
-};
-
-export const slaDeadline = (createdAt: string, u: UrgencyLevel): Date => {
-    return new Date(new Date(createdAt).getTime() + slaMinutes(u) * 60_000);
-};
-
-export type SlaBucket = 'ok' | 'warning' | 'overdue';
-
-export interface SlaState {
-    remainingMs: number;
-    totalMs: number;
-    bucket: SlaBucket;
-    /** Short formatted countdown — e.g. "43m", "2h 10m", "OVERDUE 12m". */
-    label: string;
-    accent: AccentKey;
-}
-
-const formatCountdown = (ms: number): string => {
-    const absMs = Math.abs(ms);
-    const mins = Math.floor(absMs / 60_000);
-    if (mins < 60) return `${mins}m`;
-    const hours = Math.floor(mins / 60);
-    const rem = mins % 60;
-    if (hours < 24) return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`;
-    const days = Math.floor(hours / 24);
-    const remH = hours % 24;
-    return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
-};
-
-export const slaState = (createdAt: string, u: UrgencyLevel): SlaState => {
-    const totalMs = slaMinutes(u) * 60_000;
-    const deadline = slaDeadline(createdAt, u).getTime();
-    const remainingMs = deadline - Date.now();
-    let bucket: SlaBucket;
-    let accent: AccentKey;
-    if (remainingMs < 0) {
-        bucket = 'overdue';
-        accent = 'red';
-    } else if (remainingMs < totalMs * 0.5) {
-        bucket = 'warning';
-        accent = 'amber';
-    } else {
-        bucket = 'ok';
-        accent = 'emerald';
-    }
-    const label = remainingMs < 0
-        ? `OVERDUE ${formatCountdown(remainingMs)}`
-        : `SLA ${formatCountdown(remainingMs)}`;
-    return { remainingMs, totalMs, bucket, label, accent };
-};
-
-/**
- * Statuses the user can advance *to* from the current status via one-click.
- * Limited to the common forward paths; full transitions go through the Update Status modal.
+/*
+ * The pre-v16 "SLA" block (slaMinutes / slaDeadline / slaState) and the one-click
+ * `nextValidStatuses` table are gone: the pickup clock is `pickupMs` / `pickupLabel` /
+ * `pickupTargetMinutes` and the transition table is `allowedTransitions`, both in
+ * lib/requestStates.ts — the server's guard and the popover's menu are one function. The
+ * `reputationAccent` cut-points went with them: the band a client wears is lib/reputation.ts, and
+ * a second scheme here was read as one.
  */
-export const nextValidStatuses = (current: ServiceRequestStatus): ServiceRequestStatus[] => {
-    switch (current) {
-        case ServiceRequestStatus.Submitted:
-            return [ServiceRequestStatus.Triaged, ServiceRequestStatus.Accepted];
-        case ServiceRequestStatus.Triaged:
-            return [ServiceRequestStatus.Accepted];
-        case ServiceRequestStatus.Accepted:
-            return [ServiceRequestStatus.InProgress];
-        case ServiceRequestStatus.InProgress:
-            return [ServiceRequestStatus.Success, ServiceRequestStatus.Failed];
-        default:
-            return [];
-    }
-};

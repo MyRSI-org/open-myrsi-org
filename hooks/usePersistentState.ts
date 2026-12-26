@@ -17,6 +17,9 @@ interface Options<T> {
  * `options.deserialize`. Example for Set<number>:
  *   { serialize: v => JSON.stringify(Array.from(v)),
  *     deserialize: s => new Set(JSON.parse(s)) }
+ *
+ * Same defensive posture, just generalised so the pattern doesn't get
+ * re-implemented at every callsite.
  */
 export function usePersistentState<T>(
     key: string,

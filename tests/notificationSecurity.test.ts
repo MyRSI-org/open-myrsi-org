@@ -1,25 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { routeRealtimeSignals } from './helpers/realtimeCapture';
 
 // =============================================================================
-// Notification Center — security regressions (single-org)
+// Notification Center — Phase 1 security regressions
 // =============================================================================
-// The `notifications` table is service-role only (RLS deny-by-default + no
-// authenticated policy — schema.sql SECTION 6), so app code is the ONLY boundary.
-// These pin the invariants:
-//   • fail-closed: every helper throws on a missing/invalid userId BEFORE any
-//     query (a caller that forgets to scope can't issue an unscoped read/write
-//     under the RLS-bypassing service-role key).
+// The `notifications` table is service-role only (RLS deny_all + REVOKE), so app
+// code is the ONLY boundary. These pin the invariants:
+//   • fail-closed: every helper throws on a missing organizationId / userId
+//     BEFORE any query (a caller that forgets to scope can't issue an unscoped,
+//     cross-tenant read/write under the service-role key).
 //   • self-scoped reads: getUserNotifications returns ONLY the caller's rows and
-//     never surfaces the raw user_id to the client.
-//   • cross-user BOLA: mark-read throws SecurityDenial (and writes nothing) for an
-//     id owned by another user; delete is scoped so a foreign id no-ops.
-//   • realtime is id-only: createNotification's broadcast carries just
-//     { notificationId, targetUserId } — no title/body on the wire.
-// Single-org: there is no organization_id — the user_id scoping is the boundary.
-//
-// notifications.ts imports supabase/handleSupabaseError/safeFetch/broadcastToOrg
-// from './common.js', so mocking '../lib/db/common.js' flows a behaviour-true
-// stub + a capturing broadcast into it (SecurityDenial comes from the real errors).
+//     never surfaces organizationId/userId to the client.
+//   • cross-user / cross-org BOLA: mark-read throws SecurityDenial (and writes
+//     nothing) for an id owned by another user or another org; delete is scoped
+//     so a foreign id no-ops without leaking.
+// Behaviour-true Supabase stub mirrors tests/bolaAuditFkFixes.test.ts.
 
 const h = vi.hoisted(() => {
     const state = {
@@ -44,7 +39,11 @@ const h = vi.hoisted(() => {
         const settle = (): Array<Record<string, unknown>> => {
             if (verb === 'insert') {
                 state.touched[table] = (state.touched[table] || 0) + insertRows.length;
-                return insertRows.map((r, i) => ({ id: 1000 + i, created_at: '2026-01-01T00:00:00Z', ...r }));
+                // Persisted, because createNotification (now a wrapper over notify) reads
+                // its own row back by id after the insert.
+                const created = insertRows.map((r, i) => ({ id: 1000 + i, created_at: '2026-01-01T00:00:00Z', read_at: null, ...r }));
+                (state.rows[table] ||= []).push(...created);
+                return created;
             }
             const matched = (state.rows[table] || []).filter(r => matches(r, preds));
             if (verb === 'update' || verb === 'delete') {
@@ -61,6 +60,8 @@ const h = vi.hoisted(() => {
             eq: (col: string, val: unknown) => { preds.push({ op: 'eq', col, val }); return builder; },
             in: (col: string, val: unknown) => { preds.push({ op: 'in', col, val }); return builder; },
             is: (col: string, val: unknown) => { preds.push({ op: 'is', col, val }); return builder; },
+            // The inbox read leaves a cleared notice out; these rows hold none, so the filter passes every row.
+            or: () => builder,
             order: () => builder,
             limit: () => builder,
             range: () => builder,
@@ -74,27 +75,35 @@ const h = vi.hoisted(() => {
         return builder;
     }
 
-    const supabaseStub = { from: (table: string) => makeBuilder(table) };
+    const supabaseStub = {
+        from: (table: string) => makeBuilder(table),
+        channel: () => ({ httpSend: async (event: string, payload: Record<string, unknown>) => { state.broadcasts.push({ event, payload }); return { success: true }; } }),
+        removeChannel: () => undefined,
+    };
     return { state, supabaseStub };
 });
 
-vi.mock('../lib/db/common.js', () => ({
+vi.mock('../lib/supabaseServer.js', () => ({
     supabase: h.supabaseStub,
     handleSupabaseError: ({ error, message }: { error: unknown; message: string }) => { if (error) throw new Error(message); },
-    safeFetch: async (query: PromiseLike<{ data: unknown; error: unknown }>, fallback: unknown) => {
-        const { data, error } = await query;
-        return error ? fallback : (data ?? fallback);
-    },
-    broadcastToOrg: (event: string, payload: Record<string, unknown>) => { h.state.broadcasts.push({ event, payload }); return Promise.resolve(); },
 }));
-// createNotification fires a best-effort web-push; stub it to a no-op resolve.
-vi.mock('../lib/push.js', () => ({ sendPushToUsers: () => Promise.resolve() }));
+// notify() sends a best-effort web-push through the raw transport (notifications.ts no
+// longer imports lib/push.js — push.ts wraps THIS module). Stub the transport to a no-op.
+vi.mock('../lib/pushTransport.js', () => ({
+    deliverPush: () => Promise.resolve(),
+    loadRecipientProfiles: async () => new Map(),
+}));
 
 import * as notif from '../lib/db/notifications';
 import { SecurityDenial } from '../lib/errors';
 
+const ORG = 'org-caller';
+const FOREIGN = 'org-victim';
 const CALLER = 7;
 const OTHER = 99;
+
+// An org signal reaches the shared sink (tests/helpers/realtimeCapture.ts), not a channel; it is recorded here as before.
+routeRealtimeSignals((s) => { h.state.broadcasts.push({ event: s.event, payload: s.payload }); });
 
 beforeEach(() => {
     h.state.rows = {};
@@ -102,67 +111,106 @@ beforeEach(() => {
     h.state.broadcasts = [];
 });
 
-describe('notifications — fail closed on missing/invalid user', () => {
+describe('notifications — fail closed on missing org/user', () => {
+    it('reads reject without organizationId', async () => {
+        await expect(notif.getUserNotifications('' as unknown as string, CALLER)).rejects.toThrow(/organizationId is required/);
+        await expect(notif.getUnreadCount('' as unknown as string, CALLER)).rejects.toThrow(/organizationId is required/);
+    });
     it('reads reject without a valid userId', async () => {
-        await expect(notif.getUserNotifications(0)).rejects.toThrow(/userId is required/);
-        await expect(notif.getUnreadCount(0)).rejects.toThrow(/userId is required/);
+        await expect(notif.getUserNotifications(ORG, 0)).rejects.toThrow(/userId is required/);
+        await expect(notif.getUnreadCount(ORG, 0)).rejects.toThrow(/userId is required/);
     });
-    it('createNotification rejects without user / type+title', async () => {
-        await expect(notif.createNotification(0, { type: 't', title: 'x' })).rejects.toThrow(/userId is required/);
-        await expect(notif.createNotification(CALLER, { type: '', title: '' })).rejects.toThrow(/type and title/);
+    it('the owed-work readers reject without org / user like their siblings', async () => {
+        await expect(notif.getOpenActions('' as unknown as string, CALLER)).rejects.toThrow(/organizationId is required/);
+        await expect(notif.getOpenActions(ORG, 0)).rejects.toThrow(/userId is required/);
+        await expect(notif.getOpenActionCount('' as unknown as string, CALLER)).rejects.toThrow(/organizationId is required/);
+        await expect(notif.getOpenActionCount(ORG, 0)).rejects.toThrow(/userId is required/);
     });
-    it('mutations reject without a valid userId', async () => {
-        await expect(notif.markNotificationsRead(0, [1])).rejects.toThrow(/userId is required/);
-        await expect(notif.markAllNotificationsRead(0)).rejects.toThrow(/userId is required/);
-        await expect(notif.deleteNotification(0, 1)).rejects.toThrow(/userId is required/);
+    it('createNotification rejects without org / user / type+title', async () => {
+        await expect(notif.createNotification('' as unknown as string, CALLER, { type: 't', title: 'x' })).rejects.toThrow(/organizationId is required/);
+        await expect(notif.createNotification(ORG, 0, { type: 't', title: 'x' })).rejects.toThrow(/userId is required/);
+        await expect(notif.createNotification(ORG, CALLER, { type: '', title: '' })).rejects.toThrow(/type and title/);
+    });
+    it('mutations reject without org / user', async () => {
+        await expect(notif.markNotificationsRead('' as unknown as string, CALLER, [1])).rejects.toThrow(/organizationId is required/);
+        await expect(notif.markAllNotificationsRead('' as unknown as string, CALLER)).rejects.toThrow(/organizationId is required/);
+        await expect(notif.deleteNotification('' as unknown as string, CALLER, 1)).rejects.toThrow(/organizationId is required/);
+        await expect(notif.markNotificationsRead(ORG, 0, [1])).rejects.toThrow(/userId is required/);
+        await expect(notif.deleteNotification(ORG, 0, 1)).rejects.toThrow(/userId is required/);
     });
 });
 
 describe('notifications — self-scoped reads', () => {
     it('returns ONLY the caller\'s rows', async () => {
         h.state.rows.notifications = [
-            { id: 1, user_id: CALLER, type: 'x', title: 'mine', body: null, link: null, metadata: {}, read_at: null, created_at: '2026-01-01' },
-            { id: 2, user_id: OTHER, type: 'x', title: 'theirs', body: null, link: null, metadata: {}, read_at: null, created_at: '2026-01-02' },
+            { id: 1, organization_id: ORG, user_id: CALLER, type: 'x', title: 'mine', body: null, link: null, metadata: {}, read_at: null, created_at: '2026-01-01' },
+            { id: 2, organization_id: ORG, user_id: OTHER, type: 'x', title: 'theirs', body: null, link: null, metadata: {}, read_at: null, created_at: '2026-01-02' },
         ];
-        const rows = await notif.getUserNotifications(CALLER);
+        const rows = await notif.getUserNotifications(ORG, CALLER);
         expect(rows.map(r => r.id)).toEqual([1]);
         expect(rows.map(r => r.title)).not.toContain('theirs');
     });
-    it('does not surface the raw user_id to the client', async () => {
-        h.state.rows.notifications = [{ id: 1, user_id: CALLER, type: 'x', title: 't', body: null, link: null, metadata: {}, read_at: null, created_at: '2026-01-01' }];
-        const [row] = await notif.getUserNotifications(CALLER);
+    it('does not surface organizationId/userId to the client', async () => {
+        h.state.rows.notifications = [{ id: 1, organization_id: ORG, user_id: CALLER, type: 'x', title: 't', body: null, link: null, metadata: {}, read_at: null, created_at: '2026-01-01' }];
+        const [row] = await notif.getUserNotifications(ORG, CALLER);
+        expect(row).not.toHaveProperty('organizationId');
         expect(row).not.toHaveProperty('userId');
-        expect(row).not.toHaveProperty('user_id');
+    });
+    it('getOpenActions returns ONLY the caller\'s open actions — never another user\'s or another org\'s, never a resolved one', async () => {
+        const open = (id: number, organization_id: string, user_id: number, resolved_at: string | null = null) => ({
+            id, organization_id, user_id, kind: 'action', category: 'work', source: 'finance', source_id: String(id), resolved_at,
+            resolved_by: resolved_at ? 'user:1' : null, type: 'x', title: `t${id}`, body: null, link: null, metadata: {}, read_at: null, created_at: '2026-01-01',
+        });
+        h.state.rows.notifications = [open(1, ORG, CALLER), open(2, ORG, OTHER), open(3, FOREIGN, CALLER), open(4, ORG, CALLER, '2026-01-02')];
+        const rows = await notif.getOpenActions(ORG, CALLER);
+        expect(rows.map(r => r.id)).toEqual([1]);
+        expect(rows[0]).not.toHaveProperty('organizationId');
+        expect(rows[0]).not.toHaveProperty('userId');
+        expect(await notif.getOpenActionCount(ORG, CALLER)).toBe(1);
     });
 });
 
-describe('notifications — cross-user BOLA', () => {
+describe('notifications — cross-user / cross-org BOLA', () => {
     it('mark-read throws SecurityDenial on another user\'s id and writes nothing', async () => {
-        h.state.rows.notifications = [{ id: 5, user_id: OTHER, read_at: null }];
-        await expect(notif.markNotificationsRead(CALLER, [5])).rejects.toBeInstanceOf(SecurityDenial);
+        h.state.rows.notifications = [{ id: 5, organization_id: ORG, user_id: OTHER, read_at: null }];
+        await expect(notif.markNotificationsRead(ORG, CALLER, [5])).rejects.toBeInstanceOf(SecurityDenial);
+        expect(h.state.touched.notifications || 0).toBe(0);
+    });
+    it('mark-read throws SecurityDenial on a foreign-org id and writes nothing', async () => {
+        h.state.rows.notifications = [{ id: 6, organization_id: FOREIGN, user_id: CALLER, read_at: null }];
+        await expect(notif.markNotificationsRead(ORG, CALLER, [6])).rejects.toBeInstanceOf(SecurityDenial);
         expect(h.state.touched.notifications || 0).toBe(0);
     });
     it('mark-read updates the caller\'s own unread rows', async () => {
-        h.state.rows.notifications = [{ id: 7, user_id: CALLER, read_at: null }];
-        const n = await notif.markNotificationsRead(CALLER, [7]);
+        h.state.rows.notifications = [{ id: 7, organization_id: ORG, user_id: CALLER, read_at: null }];
+        const n = await notif.markNotificationsRead(ORG, CALLER, [7]);
         expect(n).toBe(1);
         expect(h.state.touched.notifications).toBe(1);
     });
-    it('delete is scoped to userId — a foreign-user id no-ops without error', async () => {
-        h.state.rows.notifications = [{ id: 8, user_id: OTHER }];
-        await notif.deleteNotification(CALLER, 8);
+    it('delete is scoped to (org,user) — a foreign-user id no-ops without error', async () => {
+        h.state.rows.notifications = [{ id: 8, organization_id: ORG, user_id: OTHER }];
+        await notif.deleteNotification(ORG, CALLER, 8);
         expect(h.state.touched.notifications || 0).toBe(0);
     });
 });
 
 describe('notifications — realtime signal is id-only', () => {
-    it('createNotification broadcasts notification_update with ONLY {notificationId, targetUserId}', async () => {
-        const n = await notif.createNotification(CALLER, { type: 'request', title: 'Sensitive Title', body: 'Sensitive Body', link: 'requests' });
+    it('createNotification broadcasts notification_update with ONLY { targetUserIds } — no id, no content', async () => {
+        // notify() resolves the recipient org-scoped: the caller must be a live member.
+        h.state.rows.users = [{ id: CALLER, organization_id: ORG, deleted_at: null }];
+        const n = await notif.createNotification(ORG, CALLER, { type: 'request', title: 'Sensitive Title', body: 'Sensitive Body', link: '/requests/1' });
         expect(n?.id).toBe(1000);
         const bc = h.state.broadcasts.find(b => b.event === 'notification_update');
         expect(bc).toBeTruthy();
-        expect(bc!.payload).toEqual({ notificationId: 1000, targetUserId: CALLER });
-        // No row content (title/body) ever rides the channel.
+        expect(bc!.payload).toEqual({ targetUserIds: [CALLER] });
+        // No row content (title/body) ever rides the org channel.
         expect(JSON.stringify(bc!.payload)).not.toMatch(/Sensitive/);
+    });
+    it('createNotification writes NOTHING for a recipient outside the caller\'s org', async () => {
+        h.state.rows.users = [{ id: OTHER, organization_id: FOREIGN, deleted_at: null }];
+        const n = await notif.createNotification(ORG, OTHER, { type: 'request', title: 'x' });
+        expect(n).toBeNull();
+        expect(h.state.touched.notifications || 0).toBe(0);
+        expect(h.state.broadcasts).toHaveLength(0);
     });
 });

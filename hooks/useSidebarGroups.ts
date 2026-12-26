@@ -3,14 +3,18 @@ import { useCallback, useEffect, useState } from 'react';
 /**
  * Persisted expand/collapse state for sidebar groups.
  *
- * - State lives in localStorage under `sidebar-group-state-v1` so group state
+ * - State lives in localStorage under `sidebar-group-state-v2` so group state
  *   survives page reloads and deploys.
  * - Each group id maps to a boolean (true = expanded).
  * - Groups not yet in the map use the `defaultExpanded` passed to the hook
- *   per-call — so default behaviour is the caller's to decide.
+ *   per-call — so default behaviour is the caller's to decide. The Sidebar
+ *   passes OPEN (groups start open and a member's fold is remembered; the
+ *   group holding the active view is opened through `ensureExpanded`). v2
+ *   left behind v1's memory, written while every group started folded, so
+ *   each member starts once from the open tree.
  */
 
-const STORAGE_KEY = 'sidebar-group-state-v1';
+const STORAGE_KEY = 'sidebar-group-state-v2';
 
 type GroupState = Record<string, boolean>;
 
@@ -42,13 +46,13 @@ export function useSidebarGroups() {
     useEffect(() => { writeState(state); }, [state]);
 
     const isExpanded = useCallback(
-        (id: string, defaultExpanded: boolean = true) => {
+        (id: string, defaultExpanded: boolean = false) => {
             return state[id] === undefined ? defaultExpanded : state[id];
         },
         [state],
     );
 
-    const toggle = useCallback((id: string, defaultExpanded: boolean = true) => {
+    const toggle = useCallback((id: string, defaultExpanded: boolean = false) => {
         setState((prev) => {
             const current = prev[id] === undefined ? defaultExpanded : prev[id];
             return { ...prev, [id]: !current };

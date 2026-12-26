@@ -1,5 +1,6 @@
 import React from 'react';
-import WindowFrame from '../layout/WindowFrame';
+import Modal, { type ModalTone } from '../shared/ui/surface/Modal';
+import ActionButton from '../shared/ui/surface/ActionButton';
 
 export interface ConfirmDialogOptions {
     title: string;
@@ -7,6 +8,7 @@ export interface ConfirmDialogOptions {
     confirmText?: string;
     cancelText?: string;
     variant?: 'danger' | 'info' | 'warning';
+    /** The confirm action's glyph, a Font Awesome class ("fa-solid fa-trash"). The header's is the tone's own. */
     icon?: string;
 }
 
@@ -17,6 +19,18 @@ interface ConfirmDialogProps {
     onCancel: () => void;
 }
 
+const TONE: Record<NonNullable<ConfirmDialogOptions['variant']>, ModalTone> = {
+    danger: 'danger',
+    warning: 'warn',
+    info: 'info',
+};
+
+/**
+ * The app's one yes-or-no question (NotificationContext `confirm()`), on the kit Modal: a native
+ * `<dialog>` in the top layer, so it sits above any other open dialog. Esc, the backdrop and the X
+ * are Cancel; focus starts on the dialog itself (never the confirm, so Enter cannot answer blind)
+ * and goes back to whatever had it when the question was asked.
+ */
 const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ isOpen, options, onConfirm, onCancel }) => {
     const {
         title,
@@ -24,65 +38,33 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ isOpen, options, onConfir
         confirmText = 'Confirm',
         cancelText = 'Cancel',
         variant = 'info',
-        icon
+        icon,
     } = options;
 
-    const getColor = () => {
-        switch (variant) {
-            case 'danger': return 'red';
-            case 'warning': return 'amber';
-            case 'info':
-            default: return 'sky';
-        }
-    };
-
-    const getIcon = () => {
-        if (icon) return icon;
-        switch (variant) {
-            case 'danger': return 'fa-solid fa-triangle-exclamation';
-            case 'warning': return 'fa-solid fa-circle-exclamation';
-            case 'info':
-            default: return 'fa-solid fa-circle-info';
-        }
-    };
+    const glyph = icon ?? (variant === 'danger' ? 'fa-solid fa-check' : undefined);
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onCancel}
             title={title}
-            icon={getIcon()}
-            color={getColor()}
-            width="max-w-md"
-            initialX={window.innerWidth / 2 - 200} // Approximate center if needed, though WindowFrame centers 
-            initialY={window.innerHeight / 2 - 150}
-        >
-            <div className="flex flex-col p-6 space-y-6">
-                <p className="text-slate-300 text-sm leading-relaxed">
-                    {message}
-                </p>
-                <div className="flex justify-end gap-3 pt-2">
-                    <button
-                        onClick={onCancel}
-                        className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors bg-slate-800/50 hover:bg-slate-800 rounded-sm border border-slate-700 hover:border-slate-600"
-                    >
-                        {cancelText}
-                    </button>
-                    <button
+            size="confirm"
+            tone={TONE[variant] ?? 'info'}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onCancel}>{cancelText}</ActionButton>
+                    <ActionButton
+                        variant={variant === 'danger' ? 'danger' : 'primary'}
                         onClick={onConfirm}
-                        className={`px-5 py-2 text-xs font-bold uppercase tracking-wider rounded border shadow-lg transition-all active:scale-95 flex items-center gap-2 ${variant === 'danger'
-                            ? 'bg-red-500/10 text-red-400 border-red-500/30 hover:bg-red-500/20 shadow-red-900/20'
-                            : variant === 'warning'
-                                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20 shadow-amber-900/20'
-                                : 'bg-sky-500/10 text-sky-400 border-sky-500/30 hover:bg-sky-500/20 shadow-sky-900/20'
-                            }`}
+                        icon={glyph ? <i className={glyph} aria-hidden="true" /> : undefined}
                     >
-                        {variant === 'danger' && <i className="fa-solid fa-check"></i>}
                         {confirmText}
-                    </button>
-                </div>
-            </div>
-        </WindowFrame>
+                    </ActionButton>
+                </>
+            )}
+        >
+            <p className="text-[13px] leading-[1.55] text-ink-2 wrap-break-word">{message}</p>
+        </Modal>
     );
 };
 

@@ -1,251 +1,253 @@
-# myRSI Deployment Guide (Single-Org, Self-Hosted)
+# Setting up MyRSI v16
 
-This guide covers deploying the **single-org self-hosted** build of myRSI to any Node host, backed by **Supabase**.
+For a new org on your own server. It takes about half an hour, and most of it is copying keys from one page to another.
 
-This build serves the org dashboard from a single domain. There is **no** billing, customer portal, landing page, or tenant subdomains.
+- **Already on 15.x?** Stop here and follow [`UPGRADE_TO_V16.md`](./UPGRADE_TO_V16.md) instead.
+- **Coming from myrsi.org?** Importing an org exported from the hosted service is **not in this release**. It comes in the next one.
 
-## Prerequisites
-
-1. **Supabase project** — for the database + realtime.
-2. **A host** — any Node 24.22.3+ runtime (a VPS, a container, or a PaaS — your choice).
-3. **A domain** — e.g. `yourdomain.com`, pointed at the host. A single record.
-4. **A Discord application** — for login (and optionally a bot for role sync / event posting).
-5. *(Optional)* Google Gemini key, LiveKit credentials, UEX API key, a Star Comms shard.
+**Contents:** [What you need](#what-you-need) · [1. Supabase](#1-supabase) · [2. Discord](#2-discord) · [3. Settings](#3-settings) · [4. Deploy](#4-deploy) · [5. The setup page](#5-the-setup-page) · [6. First things to do](#6-first-things-to-do) · [What next](#what-next) · [When something is wrong](#when-something-is-wrong)
 
 ---
 
-## 1. Database Setup (Supabase)
+## What you need
 
-1. Open **Supabase Dashboard → SQL Editor**.
-2. *(Optional)* run `reset_db.sql` to drop and recreate the `public` schema, then run `schema.sql` to create all tables, enable RLS, and install policies (including the realtime-authorization policies that gate the private live-update channels). `schema.sql` is the complete, consolidated single-org schema — it is all a fresh self-hosted install needs.
-3. **Regenerate the DB types for your project** (one-time, optional but recommended). The committed `lib/database.types.ts` is a generated snapshot — regenerate it against your own project so the types match exactly:
-   ```bash
-   supabase link --project-ref <your-project-ref>   # once
-   npm run gen:types
+| | |
+|---|---|
+| A Supabase project | [supabase.com](https://supabase.com). The free plan is enough to start |
+| Somewhere to run the server | A VPS, a home server, or a host like Coolify, with Node 24.22.3 or newer |
+| A domain name | For example `ops.yourdomain.com`, pointed at your server, with https |
+| A Discord account | To make the application your members sign in with |
+
+Run **one** copy of the server, on a host that does not put it to sleep. Live updates, reminders and scheduled work live in it.
+
+---
+
+## 1. Supabase
+
+1. Make a new, empty project. Any region near your server is fine.
+2. Open **Project Settings**, then **API Keys**. You need two things from Supabase:
+   - the **project URL**, like `https://abcdefgh.supabase.co`;
+   - a **secret key**. It starts with `sb_secret_`. The older `service_role` key works too.
+
+The secret key can read and change everything. It goes in your server's settings and nowhere else. You do not need the publishable (or `anon`) key.
+
+You do not run any SQL yet. The setup page tells you when.
+
+---
+
+## 2. Discord
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and press **New Application**.
+2. Under **OAuth2**, copy the **Client ID**, and press **Reset Secret** to get the **Client Secret**.
+3. On the same page, under **Redirects**, add your site's address exactly, with no slash at the end: `https://ops.yourdomain.com`.
+
+**If you want the bot** (posts in your channels, role sync, commands):
+
+4. Under **Bot**, press **Reset Token** and copy the token.
+5. In Discord, switch on **Settings, Advanced, Developer Mode**. Then right-click your server and choose **Copy Server ID**.
+6. Invite the bot. Put your Client ID in place of `YOUR-CLIENT-ID`, open this address and choose your server:
+
    ```
-   The app builds and runs without this (queries use explicit column lists), but regenerating keeps the type layer honest.
+   https://discord.com/oauth2/authorize?client_id=YOUR-CLIENT-ID&scope=bot+applications.commands&permissions=8876411984
+   ```
 
-Running `schema.sql` also sets up the two Supabase **Storage buckets** used for uploaded images — your org logo and icons, and any pictures placed inside wiki or government documents. They're locked down so only the server can write to them (and the private one can't be read without a temporary signed link), so there's nothing to create by hand in Supabase's Storage tab.
-
-> Structural defaults (roles, ranks, units, permissions, locations, settings) are seeded automatically on first boot — see the first-boot section below.
+   Discord shows what it asks for: Manage Channels, Manage Roles, Manage Events, View Channels, Send Messages, Embed Links, Add Reactions, Read Message History, Mention Everyone, Connect and Move Members. Leave them all ticked: without one, the part that needs it does not work.
 
 ---
 
-## 2. Environment Variables
+## 3. Settings
 
-Copy `.env.example` to `.env` and fill it in (or set them in your host's environment-variable UI). Minimum required:
+Your server reads its settings from **environment variables**. On a host like Coolify you type them into a page. On a VPS you copy `.env.example` to `.env` and fill that in. `.env.example` explains every one.
 
-| Variable | Notes |
-| :--- | :--- |
+**You need these:**
+
+| Setting | What goes in it |
+|---|---|
 | `NODE_ENV` | `production` |
-| `PORT` | `3000` |
-| `APP_URL` | `https://yourdomain.com` (no trailing slash). **Set this.** It overrides the `appUrl` stored in the database and is what Discord deep links and alliance pairing use — see [Moving to a new domain](#moving-to-a-new-domain) |
-| `SUPABASE_URL` | Project URL |
-| `SUPABASE_ANON_KEY` | The project's **publishable** key (`sb_publishable_…`) or its legacy `anon` key. This one is sent to every visitor, so it must never be the service-role / `sb_secret_…` key: the server **refuses to start in production** if it is a secret key (the service-role value, an `sb_secret_…` key, or a JWT whose role is not `anon`, such as a `service_role` one). Anything else it cannot recognise as publishable — a leftover placeholder, say — is never sent to a browser and is reported at boot and in Database Tools, but does not stop the server (live updates stay off). Unset = live updates disabled, nothing else |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Required.** Server-only; bypasses RLS |
-| `SUPABASE_JWT_SECRET` | **Required for live updates.** Project JWT secret (Dashboard → Settings → API → JWT Secret). The server mints short-lived per-user tokens with it to authorize the private realtime channels; unset = realtime disabled (fail-closed), and the app still works via manual refresh |
-| `JWT_SECRET` | **Required in production.** Signs every login session. Generate it with `openssl rand -hex 32` and use it for nothing else; there is no fallback to any other key. The server **refuses to start** if it is missing, shorter than 16 characters, or the same value as `SUPABASE_ANON_KEY` or `VAPID_PUBLIC_KEY` — both are sent to every visitor, so pasting either one here would let anyone sign a login. It **starts but warns** (boot log + Database Tools) if it is 16–31 characters or the same value as `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` or `SECRETS_ENCRYPTION_KEY`. Changing it signs everyone out — see [Rotating the session secret](#rotating-the-session-secret) |
-| `SECRETS_ENCRYPTION_KEY` | **Required in production** (the server refuses to start without it, and rejects anything under 32 characters). Encrypts at-rest secrets. Changeable — see [Rotating the encryption key](#rotating-the-encryption-key) |
-| `SECRETS_ENCRYPTION_KEY_PREVIOUS` | Only while rotating. The *old* key, kept readable so existing secrets still decrypt. Remove it once the rotation is finished |
-| `BALLOT_PEPPER` | Optional. Pins the value used to de-duplicate secret-ballot votes so a key rotation cannot re-open a vote in progress — see the rotation section |
-| `SESSION_COOKIE_SECURE` | Optional. Leave blank to derive it from `APP_URL`. Set to `1` if TLS terminates upstream and the app only sees plain HTTP; set to `0` only for a deliberate plain-HTTP LAN deployment. Getting it wrong in the strict direction means the browser silently discards the login cookie and **nobody can sign in**, so the server warns at boot rather than guessing strictly |
-| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Required for Discord login |
-| `DISCORD_BOT_TOKEN` / `DISCORD_GUILD_ID` | Optional — bot features |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web push |
-| `GEMINI_API_KEY`, `LIVEKIT_*`, `UEX_API_KEY` | Optional |
-| `STARCOMMS_BASE_URL` / `STARCOMMS_API_KEY` | Optional. Leave both blank to manage Star Comms in the admin console — see [Connecting Star Comms](#connecting-star-comms) |
+| `APP_URL` | Your site's address, with no slash at the end: `https://ops.yourdomain.com` |
+| `SUPABASE_URL` | The project URL from step 1 |
+| `SUPABASE_SERVICE_ROLE_KEY` | The secret key from step 1 |
+| `JWT_SECRET` | A long random value. It signs your members in |
+| `SECRETS_ENCRYPTION_KEY` | Another long random value. It protects the keys saved in the database |
+| `PUBLIC_SALT` | A third one. It hides the real ids on your public page |
+| `DISCORD_CLIENT_ID` | From step 2 |
+| `DISCORD_CLIENT_SECRET` | From step 2 |
 
-The server fails fast on boot if `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SECRETS_ENCRYPTION_KEY` or `JWT_SECRET` is missing in production — and also if `SECRETS_ENCRYPTION_KEY` is shorter than 32 characters, if `JWT_SECRET` is shorter than 16 characters or reuses a key that is sent to visitors (the anon or VAPID public key), or if `SUPABASE_ANON_KEY` is actually a secret key. A `JWT_SECRET` of 16–31 characters, or one that reuses the service-role, Supabase JWT or encryption key, does not stop the server: it logs an error at boot and shows a warning in Database Tools until you rotate it. Outside production the same problems are logged instead, so a dev server still starts.
+Make the three random values yourself, a different one each. A new install refuses short or simple ones. Any of these will do:
 
-Image uploads work out of the box. If you want to change the defaults, five optional variables let you: `MEDIA_MAX_UPLOAD_BYTES` (largest single image, default 5 MB), `MEDIA_MAX_STORAGE_BYTES` (total space uploads may use, default 250 MB), `MEDIA_GC_DRY_RUN=true` (makes the nightly cleanup only *report* unused images instead of deleting them — handy while you build confidence), and two that control how long a link to a private image stays valid: `MEDIA_SIGN_TTL_SECONDS` (default 900, i.e. 15 minutes — used when a page is shown to a reader) and `MEDIA_SIGN_TTL_EDITOR_SECONDS` (default 3600, i.e. an hour — used for the preview of an image you have just uploaded but not yet saved, so a long editing session doesn't lose it). Both are clamped to between 1 minute and 24 hours. Lowering the first is safe; images simply get re-fetched more often.
+- **A password manager:** let it make a password of 64 letters and digits, without symbols.
+- **Windows:** open PowerShell and run `[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')`
+- **Linux or a Mac:** run `openssl rand -hex 32`
 
-### Connecting Star Comms
+**Keep a copy of `SECRETS_ENCRYPTION_KEY` somewhere safe.** Without it, keys saved in the database cannot be read again.
 
-[Star Comms](https://star-comms.org) is a separate, paid voice network for Star Citizen orgs. If your org runs its own shard, radio managers can see its nets and who is on them from **Radio Control** and the **My Status** tab of a live operation, open or close the operation, send ACARS alerts, and add or remove members from nets. Voice itself stays in the Star Comms desktop app. It is **off by default** and works alongside the built-in LiveKit radio.
+**Behind a proxy or Coolify, set this too:**
 
-1. In Star Comms, create an **Owner API key** (it starts with `scok_` and is shown once). Give it only what you need: `read:status` and `read:roster` to watch, plus `write:operation`, `write:acars` and `write:assignments` to control the shard from here.
-2. In **Admin → Optional Features**, switch on **Star Comms**, enter the shard's address and the key, click **Save**, then use **Test connection**. Only an Admin can save or remove the key; it is stored encrypted and never shown again.
-3. Anyone with the `radio:manage` permission (Dispatcher has it by default) now sees the nets.
+| Setting | What goes in it |
+|---|---|
+| `TRUST_PROXY_HOPS` | How many proxies stand in front of the server. `1` for Coolify, Caddy, nginx or Traefik. `0` when people reach the server directly |
 
-Worth knowing:
+If this is too low, your whole org counts as one visitor and shares one limit. If it is too high, a visitor can pretend to be someone else.
 
-- **The shard needs a public `https://` address.** Plain `http://` and private or LAN addresses are refused, because the key travels with every request. Put a self-hosted shard behind a reverse proxy with TLS.
-- **The address and key are saved together.** Changing either one means entering the key again, so a saved key can never be sent to a different server.
-- **Keys expire**, and they stop working if the shard subscription lapses. The panel says the shard refused the key when that happens.
-- Members are matched by Discord account. Someone on the shard who is not a member here is listed by name but cannot be managed from here.
-- An org import carries the on/off switch, never the address or key.
+**Cloudflare in front as well?** Let the server accept only Cloudflare, then set `TRUST_CF_PROXY=1`. Until then many of your visitors share one address and its limits.
+
+`TRUST_CF_PROXY=1` is only for a server that can be reached **through Cloudflare and no other way**, for example through a Cloudflare Tunnel. If people can also reach it directly, leave it empty.
+
+**If you want the bot:** `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` (the server ID). You can also add them later in the app: see [Keys for the extras](./docs/extras.md#keys-for-the-extras).
+
+**If you want alerts on phones and browsers:** they need a pair of keys. You can add them after the first start:
+
+1. Run `npx web-push generate-vapid-keys`. In Coolify, do it under **Terminal** of the running app. On a VPS, do it in the app's folder after `npm ci`.
+2. Put what it prints in `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and `mailto:` with your address in `VAPID_SUBJECT`. Restart.
+
+A value set here always wins over one saved in the app. Restart the server after a change.
 
 ---
 
-## 3. Build & Run
+## 4. Deploy
 
-The app is a standard Node service — it builds to static frontend assets plus a server that serves both the frontend and the API from a single port.
+### With Coolify
+
+1. **New Resource**, then your repository, branch `main`.
+2. **Build Pack**: Nixpacks. Leave the install, build and start commands empty: `npm ci`, `npm run build` and `npm start` are found by themselves.
+3. **Ports Exposes**: `3000`.
+4. **Domains**: `https://ops.yourdomain.com`. Coolify gets the certificate.
+5. **Environment Variables**: the settings from step 3, with `TRUST_PROXY_HOPS=1`. For `NODE_ENV`, untick **Available at Buildtime**, or the tools that build the site are not installed.
+6. **Health Check**: path `/healthz`, port `3000`.
+7. Press **Deploy**.
+
+### On a plain VPS
+
+You need Node 24.22.3 or newer (`node -v` tells you), git, and a web server for https.
 
 ```bash
-npm install
-npm run build     # type-checks, builds the client to dist/, compiles the server to dist-server/
-npm start         # node dist-server/server.js — serves the frontend + API on $PORT (default 3000)
+git clone https://github.com/MyRSI-org/open-myrsi-org.git myrsi
+cd myrsi
+cp .env.example .env      # then fill it in
+npm ci
+npm run build
+npm start                 # reads .env. Ctrl+C stops it
 ```
 
-Set the environment variables from step 2, then run the app under a process manager (systemd, pm2, Docker, or your platform's runner) so it restarts on crash/reboot. Node ≥ 24.22.3 is required (`engines` in `package.json`): it is the Node 24 security release, and npm only warns on an older one, so check `node -v` on your host. PaaS build images can lag behind.
+Keep it running with systemd. Save this as `/etc/systemd/system/myrsi.service`, with your own user and folder:
 
-> **Using Coolify (or another Nixpacks/PaaS host)?** New Resource → Public/Private Repository → this repo, branch `main`. Build Pack: Nixpacks, with Install `npm install`, Build `npm run build`, Start `npm start`. Add the env vars from step 2 and set a single application domain. Most container/PaaS hosts work the same way.
+```ini
+[Unit]
+Description=MyRSI
+After=network-online.target
 
----
+[Service]
+User=myrsi
+WorkingDirectory=/home/myrsi/myrsi
+ExecStart=/usr/bin/npm start
+Restart=always
 
-## 4. Domain & TLS
-
-1. Point an **A record** for `yourdomain.com` at your host's IP. No wildcard record or cert is needed — this is a single hostname.
-2. Terminate **HTTPS** in front of the app. The server itself speaks plain HTTP on `$PORT`; put a TLS-terminating reverse proxy (Caddy, nginx, Traefik) or your platform's built-in certificates in front of it. Make sure the proxy forwards the original `Host` and `X-Forwarded-Proto` headers — the server uses them to build OAuth redirect URLs and Open Graph meta. HTTPS is also assumed by the alliance federation handshake.
-3. **Client-IP trust** (rate limiting + abuse blocking key on the client IP, so the server must know which proxy headers to believe):
-   - `TRUST_PROXY_HOPS` — **most setups want `1`** (one reverse proxy or a PaaS like Coolify in front of the app). Leave it at the default `0` only if nothing sits in front and visitors reach the app directly. That's the whole decision for typical installs; the rest is detail. It's the count of reverse proxies in front of the app: with no proxy the default `0` is safe because the server uses the real connection IP, which clients cannot spoof; for deeper chains (CDN → load balancer → app) set `2+`. Leaving it at `0` behind a proxy still works but is coarse (everyone shares the proxy's IP for rate limits), while setting it higher than your real proxy count lets a client fake a forwarded hop — so match it to your actual setup.
-   - `TRUST_CF_PROXY=1` — set **only** if the origin is reachable exclusively through Cloudflare (Cloudflare Tunnel or an origin firewall allow-listing Cloudflare's IP ranges). The server then trusts `CF-Connecting-IP` for the real client address. If the origin is reachable directly, leave it unset — otherwise a direct caller can spoof the header to evade rate limits or frame another IP into the abuse blocker.
-4. **Set your public domain in the static SEO files.** `public/sitemap.xml`, `public/robots.txt`, and the `og:url` meta in `index.html` ship with a `https://yourdomain.com` placeholder — replace it with your actual domain so crawlers and social-share cards point at your instance. Everything else is runtime-driven: page title, description, and OG image come from **Admin → Branding** (the server rewrites the meta tags per request from your config and the `X-Forwarded-Host` header), and `og:image` falls back to the bundled `/media/opengraph.jpg`. Only those three static files need a manual edit.
-
-> **Using Coolify?** It issues a Let's Encrypt certificate for the single hostname automatically (HTTP-01 challenge) and forwards the proxy headers for you — no manual reverse-proxy config needed.
-
-### Health check
-
-`GET /healthz` returns `200 {"status":"ok"}` as soon as the app is accepting requests. It is a **liveness** check: it deliberately does not touch the database, so a brief Supabase hiccup does not take every instance out of rotation and turn a degraded read path into a total outage. It is uncached and never counts toward the abuse blocker, so you can poll it as often as you like.
-
-- **Coolify** — set *Health Check Path* to `/healthz`.
-- **Docker** — `HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://localhost:3000/healthz || exit 1`
-
-Before this existed, a probe pointed at `/` would answer `200` even while the database was unreachable, because the page still renders with default branding — so it reported healthy during an outage. If you have a probe on `/`, move it.
-
----
-
-## 5. First-Boot Admin Setup
-
-On first start with an empty database, the server seeds the structural defaults (roles, ranks, units, permissions, locations, settings), detects that **no Admin user exists**, and prints a **one-time setup code** to the server console/logs inside an `OPEN MYRSI.ORG` banner.
-
-To claim the Admin seat, open `https://yourdomain.com` — the first-run setup wizard walks you through it: a preflight check, sign in with Discord, paste the `SETUP-XXXX` code, verify (or skip) your RSI handle, optionally import existing data, and you're in as Admin. The code is single-use and consumed on success.
-
-Notes:
-- The code is rate-limited (10 failed attempts → revoked).
-- Lost the code? **Restart the server** to regenerate one (only happens while no Admin exists).
-- After this, manage everything in-app under **Admin** — including Discord bot token/guild, AI key, and other secrets (stored encrypted at rest when `SECRETS_ENCRYPTION_KEY` is set).
-
----
-
-## 6. Importer / Re-host Note
-
-If you seed/import a `users` row by `discord_id` (e.g. migrating from another deployment), that user's `auth_user_id` is bound automatically on their first successful Discord login, keeping their original `user.id` and all historical records (requests, intel, ops) intact. You can import a full org export during first-run setup, or any time from **Admin → Import**.
-
-### Moving to a new domain
-
-Set `APP_URL` on the new host and restart. That is the whole procedure — `APP_URL` **wins** over the `appUrl` value stored in the database's `settings.systemConfig` row, so a migrated database carrying the old origin no longer overrides it.
-
-This matters because that stored row is org data: it comes across in a `pg_dump`/restore or a Supabase project move, and it is what Discord announcement deep links, Discord scheduled-event locations, and the origin advertised to alliance federation peers are built from. Before `APP_URL` took precedence, a correct `.env` on the new host was silently ignored and announcements kept linking to the old deployment.
-
-On every boot the server logs which source it used, so you can confirm it from the deploy log:
-
-```text
-app origin resolved   {"effective":"https://newdomain.com","source":"env"}
+[Install]
+WantedBy=multi-user.target
 ```
 
-If the old value is still in the database you'll also get, harmlessly:
-
-```text
-APP_URL and the stored systemConfig.appUrl disagree — APP_URL wins  {"env":"https://newdomain.com","stored":"https://olddomain.com"}
+```bash
+sudo systemctl enable --now myrsi
+journalctl -u myrsi -f     # the server's console, where the setup code appears
 ```
 
-`APP_URL` wins, so this needs no action. To silence it, clear the stale key in the **Supabase SQL Editor**:
+For https, [Caddy](https://caddyserver.com) is the least work. This is the whole file:
 
-```sql
-UPDATE settings
-SET value = value - 'appUrl'
-WHERE key = 'systemConfig';
+```
+ops.yourdomain.com {
+    reverse_proxy localhost:3000
+}
 ```
 
-A `source` of `stored` means `APP_URL` was blank or rejected (unparseable, not `http(s)`, or left as the `yourdomain.com` placeholder — placeholders are ignored on purpose so a half-edited `.env` can't publish links to a domain you don't own). A `source` of `fallback` in production means neither was usable and links will point at `localhost`; that one is logged as an error.
+With **nginx**, live updates and picture uploads need these lines in the `location` that points at the server:
 
-The importer already strips `systemConfig.appUrl` from an **Admin → Import** org export, so a normal import never carries another deployment's origin in. A raw database restore bypasses that, which is why `APP_URL` is the reliable control.
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Connection "";
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    client_max_body_size 12m;
+}
+```
 
-Two related things do **not** need changing when you move: Discord OAuth uses the browser's own origin (register the new redirect URL in the Discord Developer Portal), and web-push deep links are origin-relative.
+Close port 3000 to the outside, so that nobody goes around the proxy.
 
-### Rotating the session secret
+### How big a server
 
-`JWT_SECRET` signs every login session. **If you generated it with `openssl rand -hex 32` as this guide says, there is nothing to do.** Change it only if it was ever exposed, if the server refuses to start because of it (the error says exactly why: under 16 characters, or a copy of the anon or VAPID public key), or — when convenient — if Database Tools shows a Session Secret warning. Changing it **signs everyone out** — each member just logs in again with Discord.
-
-1. **Pin your public ids first.** The opaque ids of the testimonials on your public org page are derived from `JWT_SECRET` unless `PUBLIC_SALT` is set. So before changing anything, set `PUBLIC_SALT` to your **current (old)** `JWT_SECRET` value and leave it set permanently. Skip this and those ids change.
-2. **Set the new secret.** Generate one with `openssl rand -hex 32` and put it in `JWT_SECRET`. Don't reuse any other key.
-3. **Restart.** Everyone is signed out; logging in again issues sessions under the new secret.
-
-### Rotating the encryption key
-
-`SECRETS_ENCRYPTION_KEY` encrypts your stored credentials — the Discord client secret and bot token, the LiveKit key and secret, the Star Comms Owner key, the Gemini key, and alliance pairing material. If it is ever exposed, you can change it without downtime and without re-entering anything:
-
-1. **Keep the old key.** Set `SECRETS_ENCRYPTION_KEY_PREVIOUS` to your *current* value, and set `SECRETS_ENCRYPTION_KEY` to the new one. Generate a new key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
-2. **Restart.** Everything keeps working immediately: new secrets are written under the new key, and existing ones are still read using the old one.
-3. **Re-encrypt.** Open **Admin → Database Tools** and click **Rotate Encryption Key**. This rewrites every stored secret under the new key. It is safe to run more than once, and anything it cannot read is reported and left untouched rather than overwritten.
-4. **Check.** Click **Run Diagnostics**. The *Secret Encryption* row should read `OK` and tell you the previous key is no longer needed.
-5. **Remove `SECRETS_ENCRYPTION_KEY_PREVIOUS`** and restart once more. The old key is now out of your environment.
-
-**If you have already changed the key and things are failing**, this is also the recovery path: put the old value into `SECRETS_ENCRYPTION_KEY_PREVIOUS`, restart, and follow from step 3. The server still starts in this state, so nothing is lost as long as you still have the old key. If you *don't* have it, the affected credentials cannot be recovered and must be re-entered in the admin console — Diagnostics will tell you how many are affected.
-
-**One caveat, only if you use secret ballots.** Votes on a secret-ballot motion are de-duplicated using a value derived from the encryption key, so changing the key would let anyone who had already voted on a motion *currently in voting* cast a second vote. Two ways to avoid it: conclude any in-progress secret ballot before you rotate, or set `BALLOT_PEPPER` to your **old** `SECRETS_ENCRYPTION_KEY` value before starting and leave it in place permanently. Diagnostics warns you if a secret ballot is mid-vote while a rotation is in flight. Elections are unaffected — they have their own separate one-vote guard.
+The build needs about 1 GB of free memory and takes under a minute on most machines. The running server needs much less. A VPS with 2 GB is comfortable. On one with 1 GB, add 2 GB of swap first.
 
 ---
 
-## 7. Updating an Existing Deployment
+## 5. The setup page
 
-There is **no migrations folder** — `schema.sql` is the single, **re-runnable** source of truth. To take a newer release's schema changes (new tables, columns, RPCs, policies, permissions) onto a database that already has data:
+Open your site. Until it is set up, every visitor sees the setup page.
 
-1. **Update the code** — `git pull` and rebuild/redeploy the app as usual (Coolify redeploy, or `npm ci && npm run build` then restart). This alone updates the app but **not** the database.
-2. **Re-run `schema.sql`** — open **Supabase → SQL Editor**, paste the new `schema.sql`, and run it. It is fully idempotent: every statement is guarded (`CREATE … IF NOT EXISTS`, duplicate-safe `DO` blocks, `CREATE OR REPLACE`, `ON CONFLICT`), so it **adds what's new and leaves your existing data untouched**. Do **not** run `reset_db.sql` (that wipes everything).
-3. **Repair Database** — open **Admin → Database Tools → Repair Database**. This converges the things a schema re-run can't: it re-grants the Admin role every permission, tops up role grants, and refreshes seeded reference data. (This is also the fix if Catalogs or a new feature show "access denied" after an update.)
+1. **One step in Supabase.** Press **Copy**. In Supabase open the **SQL Editor**, start a new query, paste, and press **Run**. If Supabase warns that the text changes things, that is expected. The page goes on by itself. (The same text is in the file `setup.sql`.)
+2. **The code.** Your server printed a one-time code in its console, like `SETUP-1A2B3C4D5E6F7A8B`. In Coolify it is under **Logs**. Type it in.
+3. **The licence.** Read it and agree. Setup cannot go on without it.
+4. **Check the database.** This tries the whole install and puts everything back.
+5. **Install MyRSI.** It takes a few seconds. The site then opens by itself.
+6. **Sign in with Discord.** The app asks for the setup code again, already filled in on the same browser. The first Discord account that uses it becomes the admin.
 
-> **Updating from a version before 15.7.0-open: it narrowed database privileges, so re-running `schema.sql` is required, not optional.**
-> The schema used to grant `authenticated` (the role the browser holds for live
-> updates) SELECT on *every* table. It now revokes that and re-grants only the
-> twelve reference tables the live-update channels actually read. Deleting a
-> `GRANT` from a re-runnable script revokes nothing by itself, so the revoke only
-> takes effect once you run the new file against your database. Run it in the
-> **Supabase SQL Editor** — which runs as `postgres`, the role that created your
-> tables — and not through a pooler or a different database user: `ALTER DEFAULT
-> PRIVILEGES` only affects defaults recorded for the role that runs it. If live
-> updates stop arriving afterwards, the run did not complete; re-run it.
+If the page cannot see the code in your RSI profile, for example because the RSI site is down, press **Verify later**. You are in, and the app asks you to prove your handle at your next visit.
 
-> **15.7.0-open also closed reference-table live updates to the org's external
-> customers — so, updating from before it, run Repair Database as well, not just when something looks wrong.**
-> The realtime `authenticated_select` policy now requires the caller to be org
-> PERSONNEL as well as a live member, so a Client account no longer reads the role
-> table, the unit tree or the classification taxonomy — including the marker flag
-> that records which compartments must never leave the org — straight out of
-> PostgREST. Staff are recognised either by holding any permission beyond the six an
-> org may grant a customer, or by sitting on the seeded Admin role; that second arm
-> reads the role's `is_system` stamp, and a database whose roles arrived through an
-> org import can carry roles without it. **Run Repair Database (step 3) after
-> re-running `schema.sql`** — an Admin whose permission rows were pruned AND whose
-> role is unstamped would otherwise lose live reference-table updates until you do.
-> Customers lose nothing they can see except live refreshes of their own service
-> picker while a tab is open; the picker's data still arrives normally.
-
-> **15.7.0-open adds the Blueprint Manager, which is OFF by default.** Enable it in
-> **Admin → Optional Features**. On an EXISTING install the Member and Dispatcher
-> roles do not receive its five permissions until you **run Repair Database once**
-> — a one-shot backfill grants them, and it will not re-grant anything you have
-> deliberately revoked, now or later. Fresh installs are seeded with them already.
-> Blueprints and crafting requests are NOT carried by an org import; the on/off
-> toggle is.
-
-The applied schema version is recorded in `settings.schema_version`. A release that changes the schema will say so in its notes — when in doubt after pulling new code, re-running `schema.sql` + Repair Database is always safe.
-
-> **Tip:** apply a new release's `schema.sql` to a throwaway copy of your database first to confirm a clean run for your Postgres/Supabase version.
+The setup code stops working once it has made an admin. **Lost it?** Restart the server: it prints a new one for as long as there is no admin.
 
 ---
 
-## 8. Troubleshooting
+## 6. First things to do
 
-- **500s on boot:** missing env vars are the #1 cause — check `SUPABASE_*`.
-- **Discord login bounces:** verify the redirect URL is registered exactly (`https://yourdomain.com/**`), and that `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` match.
-- **`DISCORD_OAUTH_INVALID_CLIENT`:** the Client Secret is wrong/rotated — reset it in the Discord Developer Portal and update `.env` (or Admin → Discord settings).
-- **Live updates not working:** set `SUPABASE_JWT_SECRET` (Dashboard → Settings → API → JWT Secret); without it realtime is disabled (the app still works, refreshing manually).
-- **DB/RLS errors:** confirm `schema.sql` ran and the service-role key is set.
-- **Setup code not appearing:** it only prints when **no Admin exists**. If you already have an Admin, that's expected. Check logs for `admin setup code generated (first boot)`.
-- **Discord announcements link to your old domain:** set `APP_URL` on the new host and restart — see [Moving to a new domain](#moving-to-a-new-domain). The boot log line `app origin resolved` tells you which value is actually in use.
-- **Alliance pairing fails with `no_pending_pairing`:** the origin you advertise must byte-match what the peer's admin typed into **Add Peer** (exact match — scheme, `www.`, and port all count). Check `app origin resolved` in your boot log against their peer entry. Pairing needs a public **https** origin, so it will refuse to run on the `localhost` fallback.
-- **UEX catalog sync returns 403 / a Cloudflare "Just a moment..." page:** the UEX CDN is challenging your server's IP — a `curl` with the same token from the same box can still succeed. Set `UEX_API_BASE=https://api.uexcorp.uk/2.0` (the same API on a different zone) or point it at your own outbound proxy, then restart and retry **Sync from UEX**. No source edit or rebuild needed.
-- **UEX sync returns 429:** raise `UEX_REQUEST_DELAY_MS` (default `600`).
-- **Uploaded images fail or don't appear:** make sure `schema.sql` has been run — it creates the image storage buckets. If an upload says you don't have permission, run **Admin → Database Tools → Repair Database** so your Admin role picks up the newer permissions.
+Open the **Admin console** from the menu.
+
+1. **Branding, Identity**: your name, logo and colour.
+2. **Server, Data & maintenance, Lists of the game**: press **Fetch the lists**. It brings in the ships. Items, commodities and places need a free UEX key first: see [UEX](./docs/extras.md#uex-items-commodities-and-places).
+3. **Modules**: switch on what you want. Academy, Finances, Government, Logistics and Marketplace start off.
+4. **People, Permission sets**: what each role may do.
+
+New people sign in with Discord and start as clients, who can only ask your org for help. Make them members under **People, Clients**.
+
+---
+
+## What next
+
+| | |
+|---|---|
+| [`docs/extras.md`](./docs/extras.md) | The Discord bot, voice, AI, and the lists of items and places |
+| [`docs/partner-orgs.md`](./docs/partner-orgs.md) | Linking with another org that runs its own server |
+| [`docs/looking-after-it.md`](./docs/looking-after-it.md) | Backups, updates, a new domain, changing keys, and getting back in without an admin |
+
+---
+
+## When something is wrong
+
+**The reason is almost always in the server's console.** In Coolify that is **Logs**, on a VPS `journalctl -u myrsi`.
+
+| What you see | What to do |
+|---|---|
+| The build says `vite: not found` | The build tools were not installed, because `NODE_ENV=production` was set during the build. Untick **Available at Buildtime** for it, or run `npm ci --include=dev` |
+| The build stops without a reason, or says `Killed` or `heap out of memory` | The server ran out of memory. Close what else is running, or add 2 GB of swap |
+| `Startup aborted: JWT_SECRET is not configured` or `shorter than 16 characters` | Set it to a random value, made as in [Settings](#3-settings) |
+| `Startup aborted: SECRETS_ENCRYPTION_KEY is not set` or `shorter than 32 characters` | The same. If you had one before, use that one |
+| The setup page asks for stronger keys | `JWT_SECRET` or `SECRETS_ENCRYPTION_KEY` is short or simple. The page names it. Make a new one as in [Settings](#3-settings) and restart. Only a new install asks for this |
+| The page says **MyRSI cannot reach its database** | Check that the Supabase project is running (free ones are paused after a week without use), then `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` |
+| The page keeps asking for the paste in Supabase | You ran it in another project, or with an error. Run it again and read what Supabase says under it |
+| Discord says **Invalid OAuth2 redirect_uri** | The address under **OAuth2, Redirects** is not exactly yours. No slash at the end, and `https`, not `http` |
+| You sign in, and are signed out at once | The site is open on `http` while `APP_URL` says `https`. Use the https address, or for a server on your own network set `APP_URL` to its `http` address |
+| Discord sign-in says the client secret is wrong | Press **Reset Secret** in the Developer Portal and put the new one in `DISCORD_CLIENT_SECRET`. If nothing is set there, the one saved in the app is used: set it here and restart to get back in |
+| Pages do not update until you reload | The proxy holds the live stream back. In nginx, `proxy_buffering off`. Also check that only one copy of the server runs |
+| Everyone is told to slow down | `TRUST_PROXY_HOPS` is `0` behind a proxy. Set it to `1`. With Cloudflare in front as well: let the server accept only Cloudflare, then set `TRUST_CF_PROXY=1` |
+| The voice server does not connect after you changed its address | Reload the page. A page that was already open keeps the old address |
+| A picture will not upload | The page says why. Over 5 MB, or no room left: see [Room for pictures](./docs/looking-after-it.md#room-for-pictures). If it says nothing, the proxy has a limit of its own. In nginx, `client_max_body_size 12m` |
+| Pictures in the wiki are missing | The database was put into another Supabase project. See [Copying the pictures](./docs/looking-after-it.md#copying-the-pictures) |
+| A partner does not connect | Both sides need the other's address and a code from the last 15 minutes. See [Pairing](./docs/partner-orgs.md#pairing) |
+| Links in Discord posts go to the wrong address | `APP_URL` is wrong or empty |
+| UEX answers `403`, or a page that says "Just a moment" | Set `UEX_API_BASE` to `https://api.uexcorp.uk/2.0` and restart |
+| UEX answers `429` | Set `UEX_REQUEST_DELAY_MS` to `1200` and restart |
+| Your host's health check fails | It must ask for `/healthz` on port 3000 |
+
+Something looks off in your data after an update? Open the console's **Home** and run **Health check**. If it finds something it can put right, it offers **Repair**.

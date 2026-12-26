@@ -1,12 +1,21 @@
-import { createHash } from 'node:crypto';
+import { createHash, scryptSync } from 'node:crypto';
 
-// Salt for opaque public IDs. Sourced from explicit config (PUBLIC_SALT) or the
-// session secret — there is deliberately NO baked-in default: a predictable salt
-// would make opaque IDs guessable/reversible. JWT_SECRET is required + validated
-// at server startup, so this is always present in a real deployment.
-const SALT = process.env.PUBLIC_SALT || process.env.JWT_SECRET;
+// The salt of every public id (the public page's openings and testimonials): PUBLIC_SALT, else a key drawn from JWT_SECRET that says
+// nothing about it. An id is public, so with JWT_SECRET itself as the salt anybody could try guesses at it on their own machine, at
+// millions a second. Drawing it is slow on purpose, so it is done once, at start (lib/setup/startUp.ts).
+let salt: string | null = null;
+
+export function publicSalt(): string {
+    if (salt !== null) return salt;
+    const own = process.env.PUBLIC_SALT ?? '';
+    const secret = process.env.JWT_SECRET ?? '';
+    // The old guide had PUBLIC_SALT set to the session secret: the one still in use is no salt.
+    salt = own !== '' && own !== secret ? own
+        // The constant is for tests and development alone: production does not start without JWT_SECRET (lib/envGuard.ts).
+        : scryptSync(secret || 'my-rsi-org-default-public-salt', 'myrsi public ids v1', 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 2 ** 26 }).toString('hex');
+    return salt;
+}
 
 export function opaqueId(internalId: string | number): string {
-    if (!SALT) throw new Error('PUBLIC_SALT or JWT_SECRET must be set to derive opaque public IDs.');
-    return createHash('sha256').update(`${internalId}::${SALT}`).digest('hex').slice(0, 12);
+    return createHash('sha256').update(`${internalId}::${publicSalt()}`).digest('hex').slice(0, 12);
 }

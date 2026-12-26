@@ -1,10 +1,15 @@
-
 import React, { useState } from 'react';
 import { Commendation } from '../../types';
 import { useMembers } from '../../contexts/MembersContext';
-
-import WindowFrame from '../layout/WindowFrame';
+import { useAuth } from '../../contexts/AuthContext';
+import { useData } from '../../contexts/DataContext';
 import { useNotification } from '../../contexts/NotificationContext';
+import { citationProblem } from '../../lib/commendations';
+import { toChipData } from '../../lib/memberChip';
+import { ActionButton, MemberChip, Modal } from '../shared/ui';
+import { cx } from '../shared/ui/surface/cx';
+import CitationField from './CitationField';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 interface AwardCommendationModalProps {
     isOpen: boolean;
@@ -12,12 +17,33 @@ interface AwardCommendationModalProps {
     commendation: Commendation;
 }
 
+/** The server's per-call cap on `admin:bulk_grant_commendation` (lib/db/system.ts bulkAwardCommendation). */
+const BULK_AWARD_MAX = 100;
+
+/** How many a bulk call awarded, read from its `{ updated, total, skipped }`; anything else counts as none. */
+const awardedIn = (res: unknown): number => {
+    const n = (res as { updated?: unknown } | null)?.updated;
+    return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : 0;
+};
+
+const reasonOf = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'Try again.');
+
+/**
+ * Award one commendation to the members picked here, with one shared citation. One member is one
+ * `admin:award_commendation`; more than one is `admin:bulk_grant_commendation`, in calls of at
+ * most the server's 100. It says what it did: all of them, some of them (the rest were not found
+ * in the org, or a later call failed), or none.
+ */
 const AwardCommendationModal: React.FC<AwardCommendationModalProps> = ({ isOpen, onClose, commendation }) => {
-    const { members, awardCommendation } = useMembers();
+    const { members, awardCommendation, refreshRosterSoon } = useMembers();
+    const { currentUser } = useAuth();
+    const { rpcAction } = useData();
     const { addToast } = useNotification();
     const [selectedUserIds, setSelectedUserIds] = useState<Set<number>>(() => new Set());
     const [reason, setReason] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const confirmDiscard = useDiscardQuestion();
 
     const handleToggleUser = (userId: number) => {
         setSelectedUserIds(prev => {
@@ -31,98 +57,115 @@ const AwardCommendationModal: React.FC<AwardCommendationModalProps> = ({ isOpen,
         });
     };
 
+    const citationRefused = citationProblem(reason) !== null;
+
     const handleSave = async () => {
-        if (selectedUserIds.size === 0 || !reason.trim()) return;
+        if (selectedUserIds.size === 0 || citationRefused || isLoading) return;
+        const ids = Array.from(selectedUserIds);
+        const citation = reason.trim();
         setIsLoading(true);
-        try {
-            const awardPromises = Array.from(selectedUserIds).map(userId =>
-                awardCommendation(userId, commendation.id, reason.trim())
-            );
-            await Promise.all(awardPromises);
-            onClose();
-        } catch (err) {
-            console.error("Failed to bulk award commendations:", err);
-            addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while awarding commendations. Please try again." });
-        } finally {
-            setIsLoading(false);
+        setRefusal(null);
+        if (ids.length === 1) {
+            try {
+                await awardCommendation(ids[0], commendation.id, citation);
+                onClose();
+            } catch (e) {
+                setRefusal(`Not awarded. ${reasonOf(e)}`);
+            } finally {
+                setIsLoading(false);
+            }
+            return;
         }
+
+        // Several members: the bulk path, a call per 100, in order. A call that fails stops the
+        // rest; the members of the calls that went through leave the selection, so Award selected
+        // again awards only the ones still owed and never anyone twice.
+        let awarded = 0;
+        const sent: number[] = [];
+        let failure: unknown = null;
+        for (let i = 0; i < ids.length; i += BULK_AWARD_MAX) {
+            const chunk = ids.slice(i, i + BULK_AWARD_MAX);
+            try {
+                const res = await rpcAction('admin:bulk_grant_commendation', {
+                    targetUserIds: chunk,
+                    commendationId: commendation.id,
+                    reason: citation,
+                });
+                awarded += awardedIn(res);
+                sent.push(...chunk);
+            } catch (e) {
+                failure = e;
+                break;
+            }
+        }
+        if (sent.length > 0) refreshRosterSoon();
+        setIsLoading(false);
+
+        if (failure !== null) {
+            if (sent.length > 0) {
+                setSelectedUserIds((prev) => new Set([...prev].filter((id) => !sent.includes(id))));
+                setRefusal(`Awarded to ${awarded} of ${ids.length}. ${reasonOf(failure)}`);
+            } else {
+                setRefusal(`Not awarded. ${reasonOf(failure)}`);
+            }
+            return;
+        }
+        if (awarded < ids.length) {
+            addToast(`Awarded to ${awarded} of ${ids.length}`, null, '', { variant: 'warning', description: 'The rest are not in the org.' });
+        }
+        onClose();
     };
 
-    if (!isOpen) return null;
+    // Esc, the backdrop and the X ask before dropping what was typed.
+    const dirty = selectedUserIds.size > 0 || reason.trim() !== '';
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title={`Award: ${commendation.name}`}
-            subtitle="Commendation"
-            icon="fa-solid fa-medal"
-            color="amber"
-            width="max-w-lg"
-        >
-            <div className="flex flex-col h-full">
-                {/* Body */}
-                <div className="p-4 flex-1 overflow-hidden flex flex-col space-y-4">
-                    <div>
-                        <label htmlFor="reason" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Reason for Award</label>
-                        <textarea
-                            id="reason"
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            rows={3}
-                            placeholder="e.g., For exceptional leadership during Operation Nightingale."
-                            className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-amber-500 focus:border-amber-500 outline-hidden transition-all resize-none"
-                            required
-                            disabled={isLoading}
-                        />
-                    </div>
-                    <div className="flex-1 overflow-y-auto custom-scrollbar space-y-2 pr-1">
-                        <p className="text-xs text-slate-400 mb-2">Select members to award this commendation to.</p>
-                        {members.map(member => {
-                            const isChecked = selectedUserIds.has(member.id);
-                            return (
-                                <label key={member.id} className={`flex items-center p-3 rounded-lg transition-colors cursor-pointer border ${isChecked ? 'bg-amber-500/10 border-amber-500/30' : 'bg-slate-800/40 border-slate-700 hover:bg-slate-800'}`}>
-                                    <input
-                                        type="checkbox"
-                                        checked={isChecked}
-                                        onChange={() => handleToggleUser(member.id)}
-                                        className="hidden"
-                                    />
-                                    <div className={`w-4 h-4 rounded-sm border flex items-center justify-center mr-3 ${isChecked ? 'bg-amber-500 border-amber-500' : 'border-slate-500'}`}>
-                                        {isChecked && <i className="fa-solid fa-check text-[10px] text-black"></i>}
-                                    </div>
-                                    <div className="flex items-center space-x-3">
-                                        <img src={member.avatarUrl} alt={member.name} className="h-8 w-8 rounded-full" />
-                                        <div>
-                                            <div className="font-bold text-sm text-white">{member.name}</div>
-                                            <div className="text-[10px] text-slate-500 uppercase">{member.rank?.name || 'Member'}</div>
-                                        </div>
-                                    </div>
-                                </label>
-                            )
-                        })}
-                    </div>
-                </div>
-
-                {/* Footer */}
-                <div className="flex justify-between items-center p-4 bg-slate-900/50 border-t border-white/5 rounded-b-xl shrink-0">
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+            busy={isLoading}
+            dirty={dirty}
+            confirmDiscard={confirmDiscard}
+            refusal={refusal}
+            eyebrow="Commendation"
+            title={`Award ${commendation.name}`}
+            footer={(
+                <>
+                    <p className="mr-auto self-center font-mono text-[11px] uppercase tracking-[0.12em] text-mute" aria-live="polite">
                         {selectedUserIds.size} selected
                     </p>
-                    <div className="flex gap-3">
-                        <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors" disabled={isLoading}>Cancel</button>
-                        <button
-                            type="button"
-                            onClick={handleSave}
-                            className="px-6 py-2 bg-amber-600/10 text-amber-400 border border-amber-600/30 hover:bg-amber-600/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50"
-                            disabled={isLoading || selectedUserIds.size === 0 || !reason.trim()}
-                        >
-                            {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : `Award Selected`}
-                        </button>
-                    </div>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton onClick={() => { void handleSave(); }} loading={isLoading} disabled={isLoading || selectedUserIds.size === 0 || citationRefused}>Award selected</ActionButton>
+                </>
+            )}
+        >
+            <div className="flex flex-col gap-4">
+                <CitationField value={reason} onChange={setReason} disabled={isLoading} />
+                <div className="flex flex-col gap-2">
+                    <p className="text-[12.5px] text-mute">Select members to award this commendation to.</p>
+                    {/* Never the presser: the server refuses a commendation to yourself, and with it the whole call. */}
+                    <ul className="flex flex-col overflow-hidden rounded-lg border border-line" aria-label="Members">
+                        {members.filter((member) => member.id !== currentUser?.id).map(member => {
+                            const isChecked = selectedUserIds.has(member.id);
+                            return (
+                                <li key={member.id} className="border-b border-line-2 last:border-b-0">
+                                    <label className={cx('flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2', isChecked ? 'bg-accent-soft' : 'hover:bg-ghost')}>
+                                        <input
+                                            type="checkbox"
+                                            checked={isChecked}
+                                            onChange={() => handleToggleUser(member.id)}
+                                            className="size-4 accent-accent"
+                                            aria-label={`Award to ${member.name}`}
+                                        />
+                                        <MemberChip userId={member.id} person={toChipData(member)} density="row" link="none" className="min-w-0" />
+                                    </label>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </div>
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 

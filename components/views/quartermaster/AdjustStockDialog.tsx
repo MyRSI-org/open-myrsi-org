@@ -1,8 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { ActionButton, ChoiceCard, Field, Modal, TextArea, TextInput } from '../../shared/ui';
+import Segmented from '../../shared/ui/surface/Segmented';
+import { refusalWords } from '../../shared/ui/surface/refusalWords';
+import { useDiscardQuestion } from '../../shared/useDiscardQuestion';
 import { useData } from '../../../contexts/DataContext';
 import type { QmInventoryItem, QmMovementReason } from '../../../types';
 import { useNotification } from '../../../contexts/NotificationContext';
-import { MAX_STOCK_TOTAL } from '../../../lib/stockLimits';
 
 type AdjustReasonKey = 'restock' | 'adjust' | 'loss' | 'destruction';
 
@@ -65,111 +68,80 @@ interface Props {
 export default function AdjustStockDialog({ isOpen, inventory, onClose, onSubmitted }: Props) {
     const { rpcAction } = useData();
     const { addToast, confirm } = useNotification();
+    const discardQuestion = useDiscardQuestion();
 
     const [mode, setMode] = useState<'delta' | 'set'>('delta');
     const [reasonKey, setReasonKey] = useState<AdjustReasonKey>('restock');
     const [deltaInput, setDeltaInput] = useState('');
-    const [setTotalInput, setSetTotalInput] = useState('');
+    const [setTotalInput, setSetTotalInput] = useState(() => String(inventory?.quantityOnHand ?? 0));
     const [notes, setNotes] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
 
     const reason = useMemo(() => REASON_OPTIONS.find((r) => r.key === reasonKey)!, [reasonKey]);
 
-    // Reset the editable form fields when the dialog opens or the target item
-    // changes. We do this during render with a previous-key tracker (the
-    // React-documented "adjust state during render" pattern) instead of an
-    // effect: React re-renders before paint, so it is equivalent to the old
-    // effect-reset but the rule does not fire. The seed reads
-    // inventory?.quantityOnHand at the moment of open / id-change only — it is
-    // intentionally NOT part of the key, so a later realtime quantity update on
-    // the same item does NOT re-trigger the reset and clobber the user's typed
-    // delta (this preserves the old exhaustive-deps exclusion). The null sentinel
-    // makes the very first render seed the form when the dialog is mounted open.
-    const resetKey = `${isOpen ? '1' : '0'}|${inventory?.id ?? ''}`;
-    const [prevResetKey, setPrevResetKey] = useState<string | null>(null);
+    // Reset the form when the dialog opens or the targeted item changes while open.
+    // Done as a during-render previous-value sync (instead of an effect) so the
+    // set-state-in-effect rule does not fire. We intentionally key only on isOpen /
+    // inventory.id — reading quantityOnHand here without tracking it mirrors the old
+    // effect's deps, so a realtime stock update won't clobber the user's typed delta.
+    const inventoryId = inventory?.id;
+    const [prevResetKey, setPrevResetKey] = useState(`${isOpen}:${inventoryId}`);
+    // The total the dialog opened with, for the discard question.
+    const [openedTotal, setOpenedTotal] = useState(() => String(inventory?.quantityOnHand ?? 0));
+    const resetKey = `${isOpen}:${inventoryId}`;
     if (resetKey !== prevResetKey) {
         setPrevResetKey(resetKey);
         if (isOpen) {
+            const total = String(inventory?.quantityOnHand ?? 0);
             setMode('delta');
             setReasonKey('restock');
             setDeltaInput('');
-            setSetTotalInput(String(inventory?.quantityOnHand ?? 0));
+            setSetTotalInput(total);
+            setOpenedTotal(total);
             setNotes('');
             setSubmitting(false);
+            setRefusal(null);
         }
     }
-
-    useEffect(() => {
-        if (!isOpen) return;
-        const handler = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
-    }, [isOpen, onClose]);
 
     if (!isOpen || !inventory) return null;
 
     const currentQty = inventory.quantityOnHand;
     const itemName = inventory.catalog?.name || inventory.customName || 'Item';
-    const locationName = inventory.location?.name || '—';
+    const locationName = inventory.location?.name || '·';
 
-    const targetTotal: number | null = (() => {
-        if (mode !== 'set') return null;
-        const n = parseInt(setTotalInput, 10);
-        return Number.isFinite(n) ? n : null;
-    })();
-
-    // In SET mode this is an ESTIMATE, for the preview line only — it is never submitted.
-    // `inventory` is a snapshot frozen when the dialog opened and re-synced by nothing, so
-    // (target - currentQty) is arithmetic on a possibly-stale number. The server recomputes
-    // the delta inside the transaction under the row lock (qm_set_inventory_total). Two
-    // managers each correcting 10 -> 8 used to both send -2, leaving the row on 6.
     const computedDelta: number | null = (() => {
         if (mode === 'delta') {
             const n = parseInt(deltaInput, 10);
             return Number.isFinite(n) ? n : null;
         }
-        return targetTotal == null ? null : targetTotal - currentQty;
+        const n = parseInt(setTotalInput, 10);
+        if (!Number.isFinite(n)) return null;
+        return n - currentQty;
     })();
 
-    const projectedTotal = mode === 'set'
-        ? targetTotal
-        : (computedDelta == null ? null : currentQty + computedDelta);
+    const projectedTotal = computedDelta == null ? null : currentQty + computedDelta;
+    const typed = (mode === 'delta' ? deltaInput : setTotalInput).trim() !== '';
 
     let validationError: string | null = null;
-    if (mode === 'set') {
-        // Deliberately NO sign check and NO zero check here. Both would have to judge
-        // computedDelta, which is derived from the stale snapshot — a client gate deciding
-        // submittability from an untrusted number is the very defect this change removes,
-        // pointed the other way. Concretely: snapshot says 10, real on-hand is 8, the
-        // manager types 8 — a zero check would refuse the one correction that is needed.
-        // The server owns both rules and its error names the real current total.
-        if (targetTotal == null) validationError = 'Enter a number.';
-        else if (targetTotal < 0) validationError = 'New total cannot be negative.';
-        else if (targetTotal > MAX_STOCK_TOTAL) validationError = `New total cannot exceed ${MAX_STOCK_TOTAL.toLocaleString()}.`;
-        else if (reason.notesRequired && !notes.trim()) validationError = `Notes are required for ${reason.label.toLowerCase()}.`;
-    } else {
-        if (computedDelta == null) validationError = 'Enter a number.';
-        else if (computedDelta === 0) validationError = 'Delta must be non-zero.';
-        else if (reason.deltaSign === 'positive' && computedDelta < 0) validationError = 'Restock delta must be positive. Use "Adjust" or "Loss" to decrease.';
-        else if (reason.deltaSign === 'negative' && computedDelta > 0) validationError = `${reason.label} delta must be negative.`;
-        else if (projectedTotal != null && projectedTotal < 0) validationError = `Would take stock below zero (current ${currentQty}).`;
-        else if (reason.notesRequired && !notes.trim()) validationError = `Notes are required for ${reason.label.toLowerCase()}.`;
-    }
+    if (computedDelta == null) validationError = 'Enter a number.';
+    else if (computedDelta === 0) validationError = 'Delta must be non-zero.';
+    else if (reason.deltaSign === 'positive' && computedDelta < 0) validationError = 'Restock delta must be positive. Use "Adjust" or "Loss" to decrease.';
+    else if (reason.deltaSign === 'negative' && computedDelta > 0) validationError = `${reason.label} delta must be negative.`;
+    // Units added to a line already below zero pass (076): a restock may reach it by part.
+    else if (projectedTotal != null && projectedTotal < 0 && (mode === 'set' || computedDelta < 0)) validationError = `Would take stock below zero (current ${currentQty}).`;
+    else if (reason.notesRequired && !notes.trim()) validationError = `Notes are required for ${reason.label.toLowerCase()}.`;
+
+    const dirty = deltaInput !== '' || setTotalInput !== openedTotal || notes !== '' || reasonKey !== 'restock' || mode !== 'delta';
 
     const handleSubmit = async () => {
-        if (validationError) return;
-        if (mode === 'set' ? targetTotal == null : computedDelta == null) return;
+        if (validationError || computedDelta == null) return;
 
         if (reason.destructive) {
             const confirmed = await confirm({
                 title: `Confirm ${reason.label}`,
-                message: mode === 'set'
-                    // Never quotes a browser-computed quantity: in set mode we genuinely
-                    // do not know how many units this will move until the server runs.
-                    ? `Set ${itemName} to ${targetTotal} and record the difference as ${reason.label.toLowerCase()}? The exact quantity is computed server-side against the live total and logged to the movement ledger.`
-                    : `Record ${Math.abs(computedDelta!)} ${itemName} as ${reason.label.toLowerCase()}? This is logged to the movement ledger and cannot be reverted directly — you'd need an opposite restock.`,
+                message: `Record ${Math.abs(computedDelta)} ${itemName} as ${reason.label.toLowerCase()}? This is logged to the movement ledger and cannot be reverted directly. You'd need an opposite restock.`,
                 confirmText: reason.label,
                 variant: 'danger',
             });
@@ -177,200 +149,94 @@ export default function AdjustStockDialog({ isOpen, inventory, onClose, onSubmit
         }
 
         setSubmitting(true);
+        setRefusal(null);
         try {
-            if (mode === 'set') {
-                await rpcAction('qm:set_inventory_total', {
-                    inventoryId: inventory.id,
-                    targetTotal,
-                    reason: reason.serverReason,
-                    notes: notes.trim() || undefined,
-                });
-            } else {
-                await rpcAction('qm:adjust_inventory', {
-                    inventoryId: inventory.id,
-                    delta: computedDelta,
-                    reason: reason.serverReason,
-                    notes: notes.trim() || undefined,
-                });
-            }
-            addToast(
-                'Stock adjusted',
-                <i className="fa-solid fa-check" />,
-                'bg-emerald-500/10 text-emerald-400 border-emerald-500/50',
-                // In set mode the old "${currentQty} → ${projectedTotal}" restated the
-                // stale snapshot as fact. The target is the only figure we actually know.
-                { description: mode === 'set' ? `${itemName}: set to ${targetTotal}` : `${itemName}: ${currentQty} → ${projectedTotal}` }
-            );
+            await rpcAction('qm:adjust_inventory', {
+                inventoryId: inventory.id,
+                delta: computedDelta,
+                reason: reason.serverReason,
+                notes: notes.trim() || undefined,
+            });
+            addToast('Stock adjusted', <i className="fa-solid fa-check" />, '', { variant: 'success', description: `${itemName}: ${currentQty} → ${projectedTotal}` });
             onSubmitted();
             onClose();
-        } catch (err: any) {
-            addToast(
-                'Adjustment failed',
-                <i className="fa-solid fa-xmark" />,
-                'bg-red-500/10 text-red-400 border-red-500/50',
-                { description: err?.message || 'Could not adjust stock.' }
-            );
+        } catch (err: unknown) {
+            setRefusal(refusalWords(err, 'Could not adjust stock.'));
         } finally {
             setSubmitting(false);
         }
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-            <div onClick={onClose} className="absolute inset-0 bg-slate-950/80 backdrop-blur-xs" />
-            <div className="relative w-full max-w-lg bg-slate-950/95 border border-white/10 rounded-xl shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
-                    <div className="min-w-0">
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-[0.25em]">Adjust Stock</p>
-                        <h2 className="text-base font-bold text-white truncate">{itemName}</h2>
-                        <p className="text-[11px] text-slate-500 truncate">at {locationName}</p>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="text-slate-500 hover:text-white text-sm w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-800 transition-colors"
-                        aria-label="Close"
-                    >
-                        <i className="fa-solid fa-xmark" />
-                    </button>
+        <Modal
+            open
+            onClose={onClose}
+            size="standard"
+            eyebrow="Adjust stock"
+            title={itemName}
+            consequence={`at ${locationName}`}
+            dirty={dirty}
+            confirmDiscard={discardQuestion}
+            busy={submitting}
+            refusal={refusal}
+            onSubmit={() => { void handleSubmit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" size="md" className="max-md:min-h-11" disabled={submitting} onClick={onClose}>Cancel</ActionButton>
+                    <ActionButton type="submit" variant={reason.destructive ? 'danger' : 'primary'} size="md" className="max-md:min-h-11" loading={submitting} disabled={!!validationError}>Apply</ActionButton>
+                </>
+            )}
+        >
+            <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between rounded-lg border border-line bg-well px-4 py-3">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-faint">Current on hand</span>
+                    <span className="font-mono text-[22px] font-semibold tabular-nums text-ink">{currentQty}</span>
                 </div>
 
-                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 custom-scrollbar">
-                    <div className="flex items-center justify-between rounded-lg bg-slate-900/60 border border-white/5 px-4 py-3">
-                        <span className="text-[10px] font-mono uppercase tracking-widest text-slate-500">Current on hand</span>
-                        <span className="text-2xl font-black font-mono text-white">{currentQty}</span>
-                    </div>
+                <Segmented
+                    label="How to adjust"
+                    options={[{ value: 'delta', label: 'Change by' }, { value: 'set', label: 'Set new total' }]}
+                    value={mode}
+                    onChange={(v) => setMode(v === 'set' ? 'set' : 'delta')}
+                />
 
-                    <div className="flex items-center gap-1 bg-slate-900 rounded-lg border border-white/10 p-1">
-                        <button
-                            onClick={() => setMode('delta')}
-                            className={`flex-1 px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest transition ${
-                                mode === 'delta' ? 'bg-orange-500/20 text-orange-200' : 'text-slate-400 hover:text-slate-200'
-                            }`}
-                        >
-                            Delta (+/-)
-                        </button>
-                        <button
-                            onClick={() => setMode('set')}
-                            className={`flex-1 px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-widest transition ${
-                                mode === 'set' ? 'bg-orange-500/20 text-orange-200' : 'text-slate-400 hover:text-slate-200'
-                            }`}
-                        >
-                            Set new total
-                        </button>
-                    </div>
+                {mode === 'delta' ? (
+                    <Field label="Change by" hint="Use a minus sign to decrease.">
+                        <TextInput type="text" inputMode="numeric" autoComplete="off" value={deltaInput} onChange={(e) => setDeltaInput(e.target.value)} placeholder="5 or -3" className="font-mono" />
+                    </Field>
+                ) : (
+                    <Field label="New total">
+                        <TextInput type="text" inputMode="numeric" autoComplete="off" value={setTotalInput} onChange={(e) => setSetTotalInput(e.target.value)} className="font-mono" />
+                    </Field>
+                )}
 
-                    {mode === 'delta' ? (
-                        <div>
-                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">
-                                Change by (use - to decrease)
-                            </label>
-                            <input
-                                type="number"
-                                value={deltaInput}
-                                onChange={(e) => setDeltaInput(e.target.value)}
-                                placeholder="e.g. 5 or -3"
-                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base font-mono text-white focus:ring-2 focus:ring-orange-500 outline-hidden"
-                                autoFocus
-                            />
-                        </div>
-                    ) : (
-                        <div>
-                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">
-                                New total
-                            </label>
-                            <input
-                                type="number"
-                                min={0}
-                                value={setTotalInput}
-                                onChange={(e) => setSetTotalInput(e.target.value)}
-                                className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base font-mono text-white focus:ring-2 focus:ring-orange-500 outline-hidden"
-                                autoFocus
-                            />
-                        </div>
-                    )}
+                <ChoiceCard
+                    name="qm-adjust-reason"
+                    legend="Reason"
+                    legendStyle="label"
+                    columns={1}
+                    options={REASON_OPTIONS.map((opt) => ({ value: opt.key, title: opt.label, sentence: opt.description }))}
+                    value={reasonKey}
+                    onChange={(k) => setReasonKey(k)}
+                />
 
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Reason</label>
-                        <div className="space-y-1.5">
-                            {REASON_OPTIONS.map((opt) => (
-                                <label
-                                    key={opt.key}
-                                    className={`flex items-start gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${
-                                        reasonKey === opt.key
-                                            ? opt.destructive
-                                                ? 'bg-red-500/10 border-red-500/40'
-                                                : 'bg-orange-500/10 border-orange-500/40'
-                                            : 'bg-slate-900/40 border-slate-700/40 hover:border-slate-600'
-                                    }`}
-                                >
-                                    <input
-                                        type="radio"
-                                        name="qm-adjust-reason"
-                                        value={opt.key}
-                                        checked={reasonKey === opt.key}
-                                        onChange={() => setReasonKey(opt.key)}
-                                        className={`mt-0.5 ${opt.destructive ? 'accent-red-500' : 'accent-orange-500'}`}
-                                    />
-                                    <div className="flex-1">
-                                        <div className={`text-xs font-bold ${opt.destructive ? 'text-red-200' : 'text-white'}`}>{opt.label}</div>
-                                        <div className="text-[11px] text-slate-400">{opt.description}</div>
-                                    </div>
-                                </label>
-                            ))}
-                        </div>
-                    </div>
+                <Field label="Notes" required={reason.notesRequired}>
+                    <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={reason.notesRequired ? 'What happened?' : 'Context for the audit log'} />
+                </Field>
 
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">
-                            Notes {reason.notesRequired && <span className="text-red-400">*</span>}
-                        </label>
-                        <textarea
-                            rows={2}
-                            value={notes}
-                            onChange={(e) => setNotes(e.target.value)}
-                            placeholder={reason.notesRequired ? 'Required — what happened?' : 'Optional context for the audit log'}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 focus:ring-2 focus:ring-orange-500 outline-hidden resize-none"
-                        />
-                    </div>
-
-                    {projectedTotal != null && validationError == null && (
-                        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-200">
-                            <i className="fa-solid fa-arrow-right-arrow-left mr-2" />
-                            <strong>{currentQty}</strong> → <strong>{projectedTotal}</strong>
-                            <span className="text-emerald-400/70 ml-2">({computedDelta != null && computedDelta > 0 ? `+${computedDelta}` : computedDelta})</span>
-                            {mode === 'set' && (
-                                <span className="block mt-1 text-[10px] text-emerald-400/60">
-                                    Change estimated from the figure loaded above; the server applies the difference against the live total.
-                                </span>
-                            )}
-                        </div>
-                    )}
-                    {validationError && (
-                        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                            <i className="fa-solid fa-triangle-exclamation mr-2" />{validationError}
-                        </div>
-                    )}
-                </div>
-
-                <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-white/10 bg-slate-900/40">
-                    <button
-                        onClick={onClose}
-                        disabled={submitting}
-                        className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700 transition-colors disabled:opacity-50"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={handleSubmit}
-                        disabled={submitting || !!validationError}
-                        className={`px-4 py-2 text-xs font-bold uppercase tracking-widest rounded-lg text-white transition-colors disabled:opacity-50 ${
-                            reason.destructive ? 'bg-red-600 hover:bg-red-500' : 'bg-orange-600 hover:bg-orange-500'
-                        }`}
-                    >
-                        {submitting ? <><i className="fa-solid fa-spinner fa-spin mr-1.5" />Saving…</> : <><i className="fa-solid fa-check mr-1.5" />Apply</>}
-                    </button>
-                </div>
+                {projectedTotal != null && validationError == null && (
+                    <p className="text-[12.5px] text-ok" data-testid="adjust-projection">
+                        <span className="font-mono tabular-nums">{`${currentQty} → ${projectedTotal}`}</span>
+                        <span className="ml-2 text-mute">{`(${computedDelta != null && computedDelta > 0 ? `+${computedDelta}` : computedDelta})`}</span>
+                    </p>
+                )}
+                {validationError && typed && (
+                    <p className="flex items-start gap-1.5 text-[12.5px] text-risk">
+                        <i className="fa-solid fa-triangle-exclamation mt-[3px] text-[11px]" aria-hidden="true" />
+                        <span>{validationError}</span>
+                    </p>
+                )}
             </div>
-        </div>
+        </Modal>
     );
 }

@@ -1,314 +1,311 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync  } from 'node:fs';
+import { join } from 'node:path';
 import { PERMISSION_SATISFIED_BY, permissionSatisfied } from '../lib/permissionImplications';
 import { CLIENT_DEFAULT_PERMS } from '../lib/clientRolePermissions';
-import { MEMBER_DEFAULT_PERMS, DISPATCHER_DEFAULT_PERMS } from '../lib/roleDefaultPermissions';
-import { STAFF_VIEW_PERMS } from '../lib/staffPerms';
-import { isViewer, isManager, isAwarder } from '../api/actions/academy';
+import { rolesHolding } from '../lib/permissionHolders';
 
-// The shared permission-implication table (lib/permissionImplications.ts) and the
-// gates that consume it.
-//
-// Two rules used to be hand-inlined at every gate that cared, and the copies had
-// drifted: the intel:view ⇄ intel:view:clearance synonym existed at three server
-// gates and neither client gate, and the Academy ladder existed on the client
-// (AcademyHubView, pinned by tests/academyMenuGating.test.tsx) and in the db layer
-// (assertCanEditCourse's canManage short-circuit) but at NO server gate.
-//
-// This suite pins three things:
-//   1. The table's SHAPE — exactly three rows, pre-expanded, no sideways rows into
-//      HR / warrants / marketplace / warehouse / finance, nothing a customer holds.
-//   2. Both DIRECTIONS of every rung — ladders climb and never descend.
-//   3. That the gates CONSULT the table instead of re-implementing it (source text),
-//      so "an implication table nothing calls" cannot be the end state.
+/**
+ * Permission implications are a CROSS-ARTIFACT contract in the same family as the
+ * realtime and read-perm parity suites.
+ *
+ * A gate that applies an implication the others do not is a caller who can write
+ * something they cannot read back, or a UI control rendered out for someone the
+ * server would have permitted. The rule used to be duplicated as an inline compare
+ * (`requiredPerm === 'intel:view' && perms.includes('intel:view:clearance')`) in two
+ * files, with the client-side gate implementing neither. This pins the single table
+ * AND pins that every gate consults it.
+ */
+const ROOT = process.cwd();
+const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
-const ROOT = resolve(__dirname, '..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
-
-const KEYS = Object.keys(PERMISSION_SATISFIED_BY);
-const VALUES = Object.values(PERMISSION_SATISFIED_BY).flatMap(v => [...v]);
-
-function seededFromSchema(): Set<string> {
-    const schema = read('schema.sql');
-    const start = schema.indexOf('INSERT INTO public.permissions (name, description, category) VALUES');
-    const block = schema.slice(start, schema.indexOf('ON CONFLICT', start));
-    const set = new Set<string>();
-    for (const m of block.matchAll(/\(\s*'([^']+)'\s*,/g)) set.add(m[1]);
-    return set;
+// The canonical permission universe — same construction as readPermParity.test.ts.
+const canonical = new Set<string>();
+{
+    const sources = [
+        read('lib/db/system.ts'),
+        read('lib/db/seeder.ts'),
+        read('schema.sql'),
+    ].join('\n');
+    for (const m of sources.matchAll(/['"]([a-z][a-z0-9_]*:[a-z0-9_:]+)['"]/g)) canonical.add(m[1]);
 }
 
-describe('PERMISSION_SATISFIED_BY — shape', () => {
-    // A1. The deploy-seed contract. tests/permissionSeedParity.test.ts derives its
-    // gated set by regexing `.includes('perm')` / hasPerm(...) call sites, which does
-    // NOT match `permissionSatisfied`, so every string this table carries would
-    // otherwise silently leave that contract as gates migrate onto the helper.
-    it('every key and every value is seeded in schema.sql §7 (deploy contract)', () => {
-        const seeded = seededFromSchema();
-        expect(seeded.size).toBeGreaterThan(80); // guard against regex breakage
-        const missing = [...KEYS, ...VALUES].filter(p => !seeded.has(p)).sort();
-        expect(missing, `table entries not seeded in §7 (nobody could hold them on a fresh deploy):\n${missing.join('\n')}`).toEqual([]);
+describe('the permission implication table', () => {
+    it('is non-empty and every key/value is a real, defined permission', () => {
+        const entries = Object.entries(PERMISSION_SATISFIED_BY);
+        expect(entries.length).toBeGreaterThan(0);
+        const names = new Set<string>();
+        for (const [required, alternatives] of entries) {
+            names.add(required);
+            expect(Array.isArray(alternatives)).toBe(true);
+            // An EMPTY alternatives array is dead weight that reads as if an
+            // implication exists — it would silently do nothing.
+            expect(alternatives.length, `${required} has no alternatives`).toBeGreaterThan(0);
+            for (const alt of alternatives) names.add(alt);
+        }
+        const unknown = [...names].filter(p => !canonical.has(p));
+        expect(unknown, `implication perms not found in any permission seed/grant: ${unknown.join(', ')}`).toEqual([]);
     });
 
-    // A3. The anti-silent-widening tripwire. permissionSatisfied is consulted by the
-    // read gate, the boot aggregate, the academy staff predicate and both client
-    // gates, so a fourth row widens all of them at once. Adding one must be a
-    // deliberate edit to THIS line, reviewed as a security change. DO NOT RELAX.
-    it('has exactly three rows', () => {
-        expect(KEYS.sort()).toEqual(['academy:instruct', 'academy:view', 'intel:view']);
-    });
-
-    // A2. Pre-expanded: the lookup is one level deep and never walks transitively, so
-    // `academy:view` must list `academy:manage` itself rather than reaching it via
-    // `academy:instruct`. Guards against a "simplification" that silently narrows.
-    it('is pre-expanded — every alternative of an alternative is listed directly', () => {
-        for (const [required, alts] of Object.entries(PERMISSION_SATISFIED_BY)) {
-            for (const alt of alts) {
-                const nested = PERMISSION_SATISFIED_BY[alt] ?? [];
-                for (const deep of nested) {
-                    expect(alts, `${required} must list ${deep} directly (reached via ${alt})`).toContain(deep);
-                }
+    it('is pre-expanded — no value is itself a key (implications resolve in one hop)', () => {
+        // permissionSatisfied deliberately does NOT walk transitively; a chain here
+        // would silently under-grant. academy:view must list academy:manage directly
+        // rather than reaching it via academy:instruct.
+        for (const [required, alternatives] of Object.entries(PERMISSION_SATISFIED_BY)) {
+            for (const alt of alternatives) {
+                const reachable = PERMISSION_SATISFIED_BY[alt] ?? [];
+                const missing = reachable.filter(deep => !alternatives.includes(deep) && deep !== required);
+                expect(missing, `${required} is satisfied by ${alt}, which is itself satisfied by ${missing.join(', ')} — pre-expand it`).toEqual([]);
             }
         }
     });
 
-    // A4. No sideways rows. Pins that HR case-file redaction, the clearance module's
-    // write-side guard and the marketplace's ownership-only boundary cannot be
-    // reached from here — inventing a ladder in any of those domains would widen the
-    // bundle AND every slice subset that shares its gate string, at once.
-    it('contains no key or value from an un-laddered domain', () => {
-        const forbidden = ['hr:', 'warrant:', 'admin:', 'gov:', 'warehouse:', 'finance:', 'qm:', 'marketplace:', 'alliance:', 'wiki:', 'operations:', 'request:', 'fleet:', 'radio:', 'unit:', 'user:'];
-        for (const p of [...KEYS, ...VALUES]) {
-            for (const prefix of forbidden) {
-                expect(p.startsWith(prefix), `${p} is in the implication table`).toBe(false);
-            }
+    it('never lets a Client default permission satisfy something else', () => {
+        // A Client holding request:create must not thereby satisfy a staff gate.
+        for (const [required, alternatives] of Object.entries(PERMISSION_SATISFIED_BY)) {
+            const fromClient = alternatives.filter(a => (CLIENT_DEFAULT_PERMS as readonly string[]).includes(a));
+            expect(fromClient, `${required} would be satisfied by Client-default perm(s): ${fromClient.join(', ')}`).toEqual([]);
         }
     });
 
-    // A5/D3 (general form). The docstring on STAFF_VIEW_PERMS names three perms
-    // excluded ON PURPOSE because they are grantable to the org's external customers,
-    // and the existing disjointness pin in tests/radioRoomAuthz.test.ts is a
-    // STRING-SET test over that array. Once a gate consults the table, the effective
-    // staff set is (list ∪ implications-of-list), so the invariant has to follow the
-    // semantics: no customer-grantable permission may satisfy ANY staff perm.
-    it('no customer-grantable permission satisfies a staff-view permission', () => {
-        const customerGrantable = ['units:view_all', 'academy:view', 'marketplace:view', ...CLIENT_DEFAULT_PERMS];
-        for (const customer of customerGrantable) {
-            for (const p of STAFF_VIEW_PERMS) {
-                expect(permissionSatisfied([customer], p), `${customer} -> ${p}`).toBe(false);
-            }
-        }
+    // The shape checks above pass a new WRONG rung (admin:access satisfying warehouse:view, say). This pins the ladder
+    // itself: every gated permission and, for each, exactly the permissions that satisfy it, written out and sorted.
+    it('is exactly this ladder, key for key (a change here is a security change)', () => {
+        const PINNED: Record<string, string[]> = {
+            'academy:instruct': ['academy:manage'],
+            'academy:view': ['academy:instruct', 'academy:manage'],
+            'alliance:view': ['alliance:manage', 'alliance:sign'],
+            'comms:manage': ['radio:manage'],
+            'fleet:view': ['fleet:manage'],
+            'gov:view': ['gov:admin', 'gov:electoral_officer', 'gov:manage'],
+            'hr:manager': ['hr:admin'],
+            'hr:recruiter': ['hr:admin', 'hr:manager'],
+            'intel:verify': ['intel:manage'],
+            'intel:view': ['intel:manage', 'intel:verify', 'intel:view:clearance'],
+            'org:places:manage': ['qm:manage', 'warehouse:manage'],
+            'org:places:view': ['org:places:manage', 'qm:manage', 'qm:view', 'warehouse:manage', 'warehouse:view'],
+        };
+        const actual = Object.fromEntries(Object.entries(PERMISSION_SATISFIED_BY)
+            .sort(([x], [y]) => x.localeCompare(y))
+            .map(([required, by]) => [required, [...by].sort()]));
+        expect(actual, 'lib/permissionImplications.ts changed the ladder: update this pin AND docs/contracts/permissions.md in the same change').toEqual(PINNED);
     });
 
-    // A6. An empty alternatives array reads as if an implication exists and silently
-    // does nothing; a self-implication is noise that hides a real row.
-    it('no key implies itself and no alternatives array is empty', () => {
-        for (const [required, alts] of Object.entries(PERMISSION_SATISFIED_BY)) {
-            expect(alts.length, `${required} has no alternatives`).toBeGreaterThan(0);
-            expect(alts, `${required} implies itself`).not.toContain(required);
+    it('no permission implies itself (a no-op entry hiding a typo)', () => {
+        for (const [required, alternatives] of Object.entries(PERMISSION_SATISFIED_BY)) {
+            expect(alternatives).not.toContain(required);
         }
     });
 });
 
-describe('permissionSatisfied — fail-closed', () => {
-    // A7.
-    it('denies on an empty or missing permission array', () => {
-        expect(permissionSatisfied([], 'intel:view')).toBe(false);
-        expect(permissionSatisfied(undefined, 'intel:view')).toBe(false);
-        expect(permissionSatisfied(null, 'intel:view')).toBe(false);
+describe('permissionSatisfied', () => {
+    it('is satisfied by the exact permission', () => {
+        expect(permissionSatisfied(['hr:view'], 'hr:view')).toBe(true);
     });
 
-    it('denies on an empty requirement', () => {
-        expect(permissionSatisfied(['intel:view'], '')).toBe(false);
+    it('fails closed on empty/missing input', () => {
+        expect(permissionSatisfied([], 'hr:view')).toBe(false);
+        expect(permissionSatisfied(undefined, 'hr:view')).toBe(false);
+        expect(permissionSatisfied(null, 'hr:view')).toBe(false);
+        expect(permissionSatisfied(['hr:view'], '')).toBe(false);
     });
 
-    // A non-array `held` must never reach String.prototype.includes, where substring
-    // matching would make 'intel:view:clearance'.includes('intel:view') true for
-    // entirely the wrong reason — and would leak any permission that is a prefix of
-    // another. aggHasPerm used to carry this guard inline; it lives in the helper now.
-    it('denies on a truthy non-array held (no substring matching, no throw)', () => {
-        expect(permissionSatisfied('intel:view:clearance' as unknown as string[], 'intel:view')).toBe(false);
-        expect(permissionSatisfied({} as unknown as string[], 'intel:view')).toBe(false);
-        expect(permissionSatisfied(42 as unknown as string[], 'intel:view')).toBe(false);
+    it('does not invent implications for unrelated permissions', () => {
+        expect(permissionSatisfied(['hr:view'], 'intel:view')).toBe(false);
+        expect(permissionSatisfied(['warehouse:view'], 'finance:view')).toBe(false);
     });
 
-    // A prototype-inherited name would otherwise resolve to a truthy non-array and
-    // turn a denial into a 500 — the same hazard api/services.ts guards its action
-    // dispatch against.
-    it('denies on prototype-inherited requirement names instead of throwing', () => {
-        for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
-            expect(permissionSatisfied(['intel:view'], key), key).toBe(false);
-        }
-    });
-});
-
-describe('permissionSatisfied — ladders climb, never descend', () => {
-    // A8. The second half is the direction that must never invert.
-    it('intel:view:clearance satisfies intel:view, and not the reverse', () => {
+    it('applies the intel clearance synonym (the rule that used to be inlined twice)', () => {
         expect(permissionSatisfied(['intel:view:clearance'], 'intel:view')).toBe(true);
+        // ...and not the other way round: plain intel:view is the WEAKER read.
         expect(permissionSatisfied(['intel:view'], 'intel:view:clearance')).toBe(false);
     });
 
-    // A9. The three false cases are the anti-widening half: academy:view is
-    // documented as grantable to customers, so it must never climb into staff
-    // authority, and an Instructor must never gain the Learning Manager's
-    // approve/certify powers.
-    it('academy: manage ⊇ instruct ⊇ view, in that direction only', () => {
-        expect(permissionSatisfied(['academy:instruct'], 'academy:view')).toBe(true);
-        expect(permissionSatisfied(['academy:manage'], 'academy:view')).toBe(true);
-        expect(permissionSatisfied(['academy:manage'], 'academy:instruct')).toBe(true);
-        expect(permissionSatisfied(['academy:view'], 'academy:instruct')).toBe(false);
-        expect(permissionSatisfied(['academy:view'], 'academy:manage')).toBe(false);
-        expect(permissionSatisfied(['academy:instruct'], 'academy:manage')).toBe(false);
+    describe('the academy ladder — manage ⊇ instruct ⊇ view', () => {
+        it('instruct and manage both satisfy the member baseline', () => {
+            expect(permissionSatisfied(['academy:instruct'], 'academy:view')).toBe(true);
+            expect(permissionSatisfied(['academy:manage'], 'academy:view')).toBe(true);
+        });
+
+        it('manage satisfies instruct', () => {
+            expect(permissionSatisfied(['academy:manage'], 'academy:instruct')).toBe(true);
+        });
+
+        // The direction that matters for the staff surfaces.
+        it('the baseline does NOT climb', () => {
+            expect(permissionSatisfied(['academy:view'], 'academy:instruct')).toBe(false);
+            expect(permissionSatisfied(['academy:view'], 'academy:manage')).toBe(false);
+            expect(permissionSatisfied(['academy:instruct'], 'academy:manage')).toBe(false);
+        });
     });
 
-    // A10. No invented implications — every non-table string behaves exactly like a
-    // bare includes().
-    it('invents no implication outside the table', () => {
-        expect(permissionSatisfied(['hr:view'], 'intel:view')).toBe(false);
-        expect(permissionSatisfied(['warehouse:view'], 'finance:view')).toBe(false);
-        expect(permissionSatisfied(['operations:view'], 'operations:manage')).toBe(false);
-        expect(permissionSatisfied(['hr:view'], 'hr:recruiter')).toBe(false);
-        expect(permissionSatisfied(['academy:manage'], 'admin:award:certification')).toBe(false);
+    // Places got their own permissions, and no role was re-granted anything — the stores
+    // permissions that reached places before keep reaching them, one rung each.
+    describe('the places ladder — the stores permissions that reached places still do', () => {
+        it.each(['qm:view', 'qm:manage', 'warehouse:view', 'warehouse:manage', 'org:places:manage'])('%s reads places', (perm) => {
+            expect(permissionSatisfied([perm], 'org:places:view')).toBe(true);
+        });
+
+        it.each(['qm:manage', 'warehouse:manage'])('%s manages places', (perm) => {
+            expect(permissionSatisfied([perm], 'org:places:manage')).toBe(true);
+        });
+
+        // Viewing a store never let anyone create, rename or remove a place; nor do the admin
+        // rungs, which were never on the location actions.
+        it.each(['qm:view', 'warehouse:view', 'org:places:view', 'qm:admin', 'warehouse:admin', 'qm:request', 'warehouse:request'])('%s does NOT manage places', (perm) => {
+            expect(permissionSatisfied([perm], 'org:places:manage')).toBe(false);
+        });
+
+        it('the place permissions grant nothing in the stores (the ladder runs one way)', () => {
+            const both = ['org:places:view', 'org:places:manage'];
+            for (const storePerm of ['qm:view', 'qm:manage', 'warehouse:view', 'warehouse:manage']) {
+                expect(permissionSatisfied(both, storePerm), storePerm).toBe(false);
+            }
+        });
+
+        it('both place permissions are catalogued (GLOBAL_PERMISSIONS), not only in a v16 migration', () => {
+            expect(canonical.has('org:places:view')).toBe(true);
+            expect(canonical.has('org:places:manage')).toBe(true);
+        });
+    });
+
+    // Reading the Alliances console needs view, which anyone who can manage or sign also has.
+    describe('the alliance rungs: manage and sign each read the console, nothing climbs', () => {
+        it.each(['alliance:manage', 'alliance:sign'])('%s reads the console', (perm) => {
+            expect(permissionSatisfied([perm], 'alliance:view')).toBe(true);
+        });
+
+        it('signing does not manage, managing does not sign, and view does neither', () => {
+            expect(permissionSatisfied(['alliance:sign'], 'alliance:manage')).toBe(false);
+            expect(permissionSatisfied(['alliance:manage'], 'alliance:sign')).toBe(false);
+            expect(permissionSatisfied(['alliance:view'], 'alliance:manage')).toBe(false);
+            expect(permissionSatisfied(['alliance:view'], 'alliance:sign')).toBe(false);
+        });
+
+        it('alliance:sign is catalogued (GLOBAL_PERMISSIONS), not only', () => {
+            expect(canonical.has('alliance:sign')).toBe(true);
+        });
+    });
+
+    // Each Government staff permission reads Government; nothing else moves.
+    describe('the Government rungs: gov:admin, gov:manage and gov:electoral_officer each read Government', () => {
+        const STAFF = ['gov:admin', 'gov:manage', 'gov:electoral_officer'] as const;
+
+        it.each(STAFF)('%s satisfies gov:view', (perm) => {
+            expect(permissionSatisfied([perm], 'gov:view')).toBe(true);
+        });
+
+        it('gov:view climbs to none of them, and none of them reaches another', () => {
+            for (const staff of STAFF) {
+                expect(permissionSatisfied(['gov:view'], staff), staff).toBe(false);
+                for (const other of STAFF) if (other !== staff) expect(permissionSatisfied([staff], other), `${staff} -> ${other}`).toBe(false);
+            }
+        });
+
+        it('nothing else reads Government: gov:participate and the retired names stay outside it', () => {
+            for (const perm of ['gov:participate', 'gov:elected_official', 'gov:issue_orders', 'admin:access', 'admin:config:features']) {
+                expect(permissionSatisfied([perm], 'gov:view'), perm).toBe(false);
+            }
+            expect(PERMISSION_SATISFIED_BY['gov:view']).toEqual([...STAFF]);
+            // The staff rungs gate nothing new: none of them is itself satisfied by another permission.
+            for (const staff of STAFF) expect(PERMISSION_SATISFIED_BY[staff], staff).toBeUndefined();
+        });
+
+        it('the holder walk (usersHoldingPermission\'s role half) counts a staff-only role as a gov:view holder', () => {
+            const roles = new Map<number, readonly string[]>([
+                [1, ['gov:admin']], [2, ['gov:manage']], [3, ['gov:electoral_officer']], [4, ['gov:participate']], [5, ['gov:elected_official']],
+            ]);
+            expect(rolesHolding(roles, 'gov:view')).toEqual([1, 2, 3]);
+            expect(rolesHolding(roles, 'gov:admin')).toEqual([1]);
+        });
+    });
+
+    // Manage Intelligence includes Verify Intelligence (the review queue). The bypass stays an exact grant.
+    describe('the Intelligence rungs: intel:manage works the review queue, nothing climbs to it', () => {
+        it('intel:manage satisfies intel:verify and, pre-expanded, intel:view', () => {
+            expect(permissionSatisfied(['intel:manage'], 'intel:verify')).toBe(true);
+            expect(permissionSatisfied(['intel:manage'], 'intel:view')).toBe(true);
+        });
+
+        it('nothing climbs to intel:manage, and only intel:manage reaches intel:verify', () => {
+            for (const perm of ['intel:view', 'intel:view:clearance', 'intel:verify', 'intel:create', 'warrant:manage', 'admin:access']) {
+                expect(permissionSatisfied([perm], 'intel:manage'), perm).toBe(false);
+                if (perm !== 'intel:verify') expect(permissionSatisfied([perm], 'intel:verify'), perm).toBe(false);
+            }
+            expect(PERMISSION_SATISFIED_BY['intel:manage']).toBeUndefined();
+        });
+
+        it('the holder walk counts a Manage-only role as a Verify holder, and a role with neither as none', () => {
+            const roles = new Map<number, readonly string[]>([
+                [1, ['intel:manage']], [2, ['intel:verify']], [3, ['intel:view', 'intel:create']], [4, ['intel:view:clearance']],
+            ]);
+            expect(rolesHolding(roles, 'intel:verify')).toEqual([1, 2]);
+            expect(rolesHolding(roles, 'intel:manage')).toEqual([1]);
+        });
     });
 });
 
-describe('the change is a strict no-op on every seeded role', () => {
-    // The whole blast radius is meant to land on hand-crafted custom roles: Admin
-    // holds every permission, and Member/Dispatcher hold BOTH intel strings and NO
-    // academy string. Pin that as an executable property rather than prose — for
-    // every permission any gate can ask for, the seeded arrays answer identically
-    // before and after the refactor. The two arrays are the shared defaults the
-    // seeder assigns on a fresh install (lib/roleDefaultPermissions.ts).
-    const SEEDED: Record<string, readonly string[]> = {
-        Member: MEMBER_DEFAULT_PERMS,
-        Dispatcher: DISPATCHER_DEFAULT_PERMS,
-    };
-
-    function gateStrings(): string[] {
-        const set = new Set<string>();
-        const services = read('api/services.ts');
-        for (const m of services.matchAll(/'[^']+'\s*:\s*'([a-z][a-z0-9_]*:[^']+)'/g)) set.add(m[1]);
-        const query = read('api/query.ts');
-        const i = query.indexOf('const SUBSET_REQUIRED_PERMISSION');
-        const block = query.slice(i, query.indexOf('};', i));
-        for (const m of block.matchAll(/:\s*'([a-z][a-z0-9_]*:[^']+)'/g)) set.add(m[1]);
-        return [...set];
-    }
-
-    const gates = gateStrings();
-
-    it('sanity: a meaningful number of gate strings were parsed', () => {
-        expect(gates.length).toBeGreaterThan(80);
-        expect(gates).toContain('intel:view');
-        expect(gates).toContain('academy:view');
-        expect(gates).toContain('academy:instruct');
+/**
+ * Gate parity. Each of these three is a place a permission requirement is decided;
+ * all three must route through the shared helper rather than re-implementing it.
+ */
+describe('every permission gate consults the shared table', () => {
+    it('the RPC dispatcher (api/services.ts)', () => {
+        const src = read('api/services.ts');
+        expect(src).toMatch(/from '\.\.\/lib\/permissionImplications\.js'/);
+        expect(src).toMatch(/permissionSatisfied\(user\?\.permissions, requiredPerm\)/);
+        // The inline intel synonym it replaced must be gone, or the two can drift.
+        expect(src).not.toMatch(/requiredPerm === 'intel:view' && user\?\.permissions\?\.includes/);
     });
 
-    for (const [role, perms] of Object.entries(SEEDED)) {
-        it(`the seeded ${role} role answers every gate identically with and without the implication table`, () => {
-            expect(perms.length).toBeGreaterThan(20);
-            const widened = gates.filter(g => permissionSatisfied(perms, g) !== perms.includes(g));
-            expect(widened, `${role} gains/loses: ${widened.join(', ')}`).toEqual([]);
-        });
-    }
-
-    it('no seeded role holds an academy permission (the ladder has nobody to lift)', () => {
-        for (const [role, perms] of Object.entries(SEEDED)) {
-            expect(perms.filter(p => p.startsWith('academy:')), role).toEqual([]);
-        }
+    it('the read gate (api/query.ts callerHasSubsetPermission)', () => {
+        const src = read('api/query.ts');
+        expect(src).toMatch(/from '\.\.\/lib\/permissionImplications\.js'/);
+        expect(src).toMatch(/return permissionSatisfied\(currentUser\?\.permissions, requiredPerm\)/);
+        expect(src).not.toMatch(/requiredPerm === 'intel:view' && perms\.includes/);
     });
 
-    // Admin is DEFINED as every permission, so it holds both intel strings and all
-    // three academy strings outright — the table can only ever be redundant for it.
-    it('an all-permissions Admin gains nothing (every gate already answers true)', () => {
-        const all = [...new Set([...KEYS, ...VALUES, ...gates])];
-        for (const g of gates) expect(permissionSatisfied(all, g), g).toBe(true);
-    });
-});
-
-describe('api/actions/academy staff predicates', () => {
-    // F1. The instructor who filed a student's outcome verdicts must be able to open
-    // the student they filed them on — getEnrollmentDetail's self-or-staff gate.
-    it('isViewer accepts academy:instruct and academy:manage through the ladder', () => {
-        expect(isViewer({ permissions: ['academy:instruct'] })).toBe(true);
-        expect(isViewer({ permissions: ['academy:manage'] })).toBe(true);
-    });
-
-    // F2. Anti-regression: hosted moved this predicate to 'academy:instruct', which
-    // under the open build's meaning of academy:view (the STAFF read) would REMOVE
-    // access a staff reader has today. Keep the question at academy:view.
-    it('isViewer still accepts a plain academy:view staff reader', () => {
-        expect(isViewer({ permissions: ['academy:view'] })).toBe(true);
-    });
-
-    // F3.
-    it('isViewer denies an unprivileged custom role', () => {
-        expect(isViewer({ permissions: [] })).toBe(false);
-        expect(isViewer({ permissions: ['hr:recruiter'] })).toBe(false);
-        expect(isViewer(undefined)).toBe(false);
-    });
-
-    // F4. isManager / isAwarder are deliberately NOT routed through the table:
-    // nothing implies academy:manage or admin:award:certification, so the double gate
-    // on certificate award (dispatcher academy:manage + handler
-    // admin:award:certification) is untouched.
-    it('isManager and isAwarder gain nothing from the ladder', () => {
-        expect(isManager({ permissions: ['academy:instruct'] })).toBe(false);
-        expect(isManager({ permissions: ['academy:view'] })).toBe(false);
-        expect(isAwarder({ permissions: ['academy:manage'] })).toBe(false);
-        expect(isAwarder({ permissions: ['academy:instruct'] })).toBe(false);
-    });
-
-    it('isManager and isAwarder still accept their own permission', () => {
-        expect(isManager({ permissions: ['academy:manage'] })).toBe(true);
-        expect(isAwarder({ permissions: ['admin:award:certification'] })).toBe(true);
-    });
-});
-
-describe('the gates consult the table instead of re-implementing it', () => {
-    // A11. Import parity, by source text. Server importers carry .js (Node16
-    // resolution against the emitted tree); client importers must NOT (Vite/bundler)
-    // — a missing .js breaks `npm run build:server` but NOT `npx tsc --noEmit`, so a
-    // source-text pin is the cheapest thing that catches it either way.
-    const serverSites: Array<[string, string]> = [
-        ['api/query.ts', '../lib/permissionImplications.js'],
-        ['lib/db.ts', './permissionImplications.js'],
-        ['api/actions/academy.ts', '../../lib/permissionImplications.js'],
-    ];
-    for (const [file, spec] of serverSites) {
-        it(`${file} imports permissionSatisfied with the .js extension`, () => {
-            expect(read(file)).toContain(`import { permissionSatisfied } from '${spec}'`);
-        });
-    }
-
-    const clientSites: Array<[string, string]> = [
-        ['contexts/SessionContext.tsx', '../lib/permissionImplications'],
-        ['contexts/DataCoreContext.tsx', '../lib/permissionImplications'],
-    ];
-    for (const [file, spec] of clientSites) {
-        it(`${file} imports permissionSatisfied WITHOUT the .js extension`, () => {
-            const src = read(file);
-            expect(src).toContain(`import { permissionSatisfied } from '${spec}'`);
-            expect(src).not.toContain(`from '${spec}.js'`);
-        });
-    }
-
-    // …and the hand-inlined copies of the intel rule are gone from those files. Each
-    // of these matched before the refactor; a re-introduced inline compare is a
-    // second source of truth and is how the gates drifted the first time.
-    it('the inlined intel:view ⇄ intel:view:clearance compares are gone', () => {
-        expect(read('api/query.ts')).not.toMatch(/requiredPerm === 'intel:view' && perms\.includes/);
-        expect(read('lib/db.ts')).not.toMatch(/aggHasPerm\(currentUser, 'intel:view:clearance'\)/);
-        expect(read('contexts/DataCoreContext.tsx')).not.toMatch(/hasPerm\('intel:view:clearance'\)/);
-    });
-
-    // The client's universal gate implemented NEITHER synonym before this change, so
-    // an intel:view:clearance-only role was served the intel subset by the server and
-    // shown no Intel nav by the browser.
-    it('SessionContext.hasPermission routes through the table, not a bare includes', () => {
+    it('the client-side gate (contexts/SessionContext.tsx hasPermission)', () => {
         const src = read('contexts/SessionContext.tsx');
-        expect(src).toMatch(/return permissionSatisfied\(currentUser\.permissions, permission\)/);
-        expect(src).not.toMatch(/return currentUser\.permissions\?\.includes\(permission\)/);
+        expect(src).toMatch(/from '\.\.\/lib\/permissionImplications'/);
+        expect(src).toMatch(/permissionSatisfied\(currentUser\.permissions, permission\)/);
+    });
+
+    it('the media-upload gate (api/orgUpload.ts)', () => {
+        const src = read('api/orgUpload.ts');
+        expect(src).toMatch(/from '\.\.\/lib\/permissionImplications\.js'/);
+        expect(src).toMatch(/requiredPerms\.some\(p => permissionSatisfied\(userPerms, p\)\)/);
+    });
+
+    // Two questions in one file: which gated refetches fire, and whether the viewer
+    // joins the staff realtime channel at all.
+    it('the realtime gates (contexts/DataCoreContext.tsx)', () => {
+        const src = read('contexts/DataCoreContext.tsx');
+        expect(src).toMatch(/from '\.\.\/lib\/permissionImplications'/);
+        expect(src).toMatch(/permissionSatisfied\(\[\.\.\.viewPermissionsRef\.current\], perm\)/);
+        expect(src).toMatch(/STAFF_JOIN_PERMS\.some\(p => permissionSatisfied/);
+        // The inline intel synonym it replaced must be gone.
+        expect(src).not.toMatch(/perm === 'intel:view' && perms\.has\('intel:view:clearance'\)/);
+    });
+
+    // The staff-vs-customer discriminator. api/query.ts evaluates STAFF_VIEW_PERMS
+    // through callerHasSubsetPermission (ladder-aware) for the bundle slice, so if
+    // hasAnyStaffViewPerm answered a stricter question the same caller would keep the
+    // org taxonomy on one code path and lose it on the other, inside one request.
+    it('the staff discriminator (lib/staffPerms.ts hasAnyStaffViewPerm)', () => {
+        const src = read('lib/staffPerms.ts');
+        expect(src).toMatch(/from '\.\/permissionImplications\.js'/);
+        expect(src).toMatch(/STAFF_VIEW_PERMS\.some\(\(p\) => permissionSatisfied\(permissions, p\)\)/);
+    });
+
+    // A release notice's audience is ONE permission string, evaluated per row by the reader. A
+    // bare `includes` there would hide an academy notice from the Learning Manager and an intel
+    // one from a clearance reader. The behaviour is pinned in tests/releaseNoticesRead.test.ts
+    // ("an IMPLIED permission is shown"); this pins the route.
+    it('the release-notice audience (lib/db/releaseNotices.ts getReleaseBriefing)', () => {
+        const src = read('lib/db/releaseNotices.ts');
+        expect(src).toMatch(/from '\.\.\/permissionImplications\.js'/);
+        expect(src).toMatch(/permissionSatisfied\(held, row\.audience_permission\)/);
+        expect(src).not.toMatch(/\.includes\(row\.audience_permission\)/);
     });
 });

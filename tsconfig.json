@@ -31,6 +31,10 @@
     "node_modules",
     "legacy-portal",
     "supabase-reports",
-    "porting"
+    "manage-portal-designpack",
+    "design_handoff_v16",
+    "v16-designs-pack",
+    "dist",
+    "dist-server"
   ]
 }

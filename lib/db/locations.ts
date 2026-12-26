@@ -22,9 +22,8 @@
 // =============================================================================
 
 import { supabase, handleSupabaseError } from './common.js';
+import { sanitizeOrSearchTerm } from '../pgrest.js';
 import { toPlatformLocation } from './mappers.js';
-import { safeSearchTerm, clampListOffset } from '../pgrest.js';
-import { stripHtmlSingleLine } from '../textSanitize.js';
 import {
     fetchUexStarSystems, fetchUexOrbits, fetchUexPlanets, fetchUexMoons,
     fetchUexSpaceStations, fetchUexCities, fetchUexOutposts, fetchUexPois,
@@ -35,10 +34,18 @@ import {
 import type { PlatformLocation, PlatformLocationKind } from '../../types.js';
 import type { Tables } from './rows.js';
 import { log as baseLog } from '../log.js';
+import { assertPlatformWroteRow, platformRecordGone } from './platformRecordGone.js';
 
 const log = baseLog.child({ module: 'db.locations' });
 
+// Explicit column list for platform_locations (toPlatformLocation reads all of
+// them) — replaces select('*'). No cast needed: all-cols → assignable to Tables<>.
+const PLATFORM_LOCATION_COLS = 'id, kind, external_id, parent_id, star_system_id, name, nickname, code, path, is_available_live, is_visible, is_landable, is_armistice, is_decommissioned, is_internal, is_hidden, pad_types, amenities, faction_name, jurisdiction_name, wiki_url, uex_date_added, uex_date_modified, last_synced_at, created_at, updated_at';
+
 const BATCH_SIZE = 100;
+// A range without an order is an arbitrary slice, so the loop could re-read
+// one page and never read another, silently dropping rows from the parent
+// lookup / path recompute.
 const PAGE_SIZE = 1000;
 
 // ---------------------------------------------------------------------------
@@ -63,20 +70,19 @@ export interface ListLocationsOptions {
  */
 export async function getPlatformLocations(opts: ListLocationsOptions = {}): Promise<PlatformLocation[]> {
     const limit = Math.min(Math.max(opts.limit ?? 200, 1), 2000);
-    const offset = clampListOffset(opts.offset);
+    const offset = Math.max(opts.offset ?? 0, 0);
 
-    let qb = supabase.from('platform_locations').select('id, kind, external_id, parent_id, star_system_id, name, nickname, code, path, is_available_live, is_visible, is_landable, is_armistice, is_decommissioned, is_internal, is_hidden, pad_types, amenities, faction_name, jurisdiction_name, wiki_url, uex_date_added, uex_date_modified, last_synced_at, created_at, updated_at');
+    let qb = supabase.from('platform_locations').select(PLATFORM_LOCATION_COLS);
     if (opts.kind) qb = qb.eq('kind', opts.kind);
     if (opts.starSystemId) qb = qb.eq('star_system_id', opts.starSystemId);
     if (!opts.includeInternal) qb = qb.eq('is_internal', false);
     if (!opts.includeHidden) qb = qb.eq('is_hidden', false);
     if (!opts.includeDecommissioned) qb = qb.or('is_decommissioned.is.null,is_decommissioned.eq.false');
-    if (opts.search && opts.search.trim()) {
-        // Allow-list the term before it enters the .or() grammar.
-        const safe = safeSearchTerm(opts.search);
-        if (safe) qb = qb.or(`name.ilike.%${safe}%,path.ilike.%${safe}%,nickname.ilike.%${safe}%`);
+    const safe = sanitizeOrSearchTerm(opts.search);
+    if (safe) {
+        qb = qb.or(`name.ilike.%${safe}%,path.ilike.%${safe}%,nickname.ilike.%${safe}%`);
     }
-    qb = qb.order('kind').order('name').order('id', { ascending: true }).range(offset, offset + limit - 1);
+    qb = qb.order('kind').order('name').range(offset, offset + limit - 1);
 
     const { data, error } = await qb;
     if (error && error.code === '42P01') return [];
@@ -117,20 +123,17 @@ export async function searchPlatformLocations(
     { query, kind, starSystemId, limit = 50 }:
     { query: string; kind?: PlatformLocationKind; starSystemId?: number; limit?: number },
 ): Promise<PlatformLocation[]> {
-    const q = (query || '').trim();
-    if (!q) return [];
-    // Allow-list before interpolating into the .or() grammar.
-    const safe = safeSearchTerm(query);
+    const safe = sanitizeOrSearchTerm(query);
     if (!safe) return [];
     const cap = Math.min(Math.max(limit, 1), 200);
 
-    let qb = supabase.from('platform_locations').select('id, kind, external_id, parent_id, star_system_id, name, nickname, code, path, is_available_live, is_visible, is_landable, is_armistice, is_decommissioned, is_internal, is_hidden, pad_types, amenities, faction_name, jurisdiction_name, wiki_url, uex_date_added, uex_date_modified, last_synced_at, created_at, updated_at')
+    let qb = supabase.from('platform_locations').select(PLATFORM_LOCATION_COLS)
         .eq('is_internal', false)
         .eq('is_hidden', false)
         .or(`name.ilike.%${safe}%,path.ilike.%${safe}%,nickname.ilike.%${safe}%`);
     if (kind) qb = qb.eq('kind', kind);
     if (starSystemId) qb = qb.eq('star_system_id', starSystemId);
-    qb = qb.order('name').order('id', { ascending: true }).limit(cap);
+    qb = qb.order('name').limit(cap);
 
     const { data, error } = await qb;
     if (error && error.code === '42P01') return [];
@@ -150,7 +153,14 @@ const ADMIN_PROTECTED_FIELDS = new Set([
     'uex_date_added', 'uex_date_modified',
 ]);
 
+/** A catalogue location's id is an integer: anything else names no row, so it is the portal's one 404 with no query (Postgres would refuse it, 22P02). */
+function assertLocationId(id: unknown): void {
+    const integer = (typeof id === 'number' && Number.isSafeInteger(id)) || (typeof id === 'string' && /^-?[0-9]{1,15}$/.test(id));
+    if (!integer) throw platformRecordGone();
+}
+
 export async function updatePlatformLocation(id: number, patch: Partial<Tables<'platform_locations'>>) {
+    assertLocationId(id);
     const safe: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(patch)) {
         if (ADMIN_PROTECTED_FIELDS.has(k)) continue;
@@ -158,11 +168,20 @@ export async function updatePlatformLocation(id: number, patch: Partial<Tables<'
     }
     if (!Object.keys(safe).length) throw new Error('No updatable fields provided');
     safe.updated_at = new Date().toISOString();
-    const { error } = await supabase.from('platform_locations').update(safe).eq('id', id);
+    const { data: wrote, error } = await supabase.from('platform_locations').update(safe).eq('id', id).select('id');
     handleSupabaseError({ error, message: 'Failed to update platform location' });
+    // A row another operator removed (or never there) is the portal's one 404, never an edit that "worked".
+    assertPlatformWroteRow(wrote);
 }
 
+/**
+ * "A catalogue row an org uses cannot be deleted". An org place pinned to this row — or, for a
+ * star system, to any row inside it (`star_system_id` is ON DELETE CASCADE, so deleting a
+ * system would delete those rows too) — refuses the delete in words. The place FK
+ * (quartermaster_locations.platform_location_id, ON DELETE RESTRICT) is the backstop.
+ */
 export async function deletePlatformLocation(id: number) {
+    assertLocationId(id);
     const { count, error: countErr } = await supabase.from('platform_locations')
         .select('id', { count: 'exact', head: true })
         .eq('parent_id', id);
@@ -170,8 +189,27 @@ export async function deletePlatformLocation(id: number) {
     if (count && count > 0) {
         throw new Error(`Cannot delete: ${count} child row(s) reference this location. Delete or repoint them first.`);
     }
-    const { error } = await supabase.from('platform_locations').delete().eq('id', id);
+    const [direct, inside] = await Promise.all([
+        supabase.from('quartermaster_locations')
+            .select('id', { count: 'exact', head: true })
+            .eq('platform_location_id', id),
+        supabase.from('quartermaster_locations')
+            .select('id, pin:platform_locations!inner(star_system_id)', { count: 'exact', head: true })
+            .eq('pin.star_system_id', id),
+    ]);
+    handleSupabaseError({ error: direct.error, message: 'Failed to check org places before delete' });
+    handleSupabaseError({ error: inside.error, message: 'Failed to check org places before delete' });
+    const pinned = direct.count ?? 0;
+    const pinnedInside = inside.count ?? 0;
+    if (pinned > 0) {
+        throw new Error(`Cannot delete: ${pinned} org ${pinned === 1 ? 'place is' : 'places are'} pinned to this location.`);
+    }
+    if (pinnedInside > 0) {
+        throw new Error(`Cannot delete: ${pinnedInside} org ${pinnedInside === 1 ? 'place is' : 'places are'} pinned to a location inside this system.`);
+    }
+    const { data: gone, error } = await supabase.from('platform_locations').delete().eq('id', id).select('id');
     handleSupabaseError({ error, message: 'Failed to delete platform location' });
+    assertPlatformWroteRow(gone);
 }
 
 // ---------------------------------------------------------------------------
@@ -227,7 +265,8 @@ async function upsertBatch(rows: Array<Partial<Tables<'platform_locations'>>>): 
                     .upsert(row, { onConflict: 'kind,external_id' });
                 if (rowErr) {
                     errors++;
-                    if (perRowErrors.length < 5) perRowErrors.push(`${row.kind} "${row.name}": ${rowErr.message}`);
+                    // Our label and the code: the database's own words (constraints, columns, values) reach no operator.
+                    if (perRowErrors.length < 5) perRowErrors.push(`${row.kind} "${row.name}": could not be saved (code ${rowErr.code || 'unknown'}).`);
                 } else {
                     inserted++;
                 }
@@ -249,7 +288,8 @@ async function refreshLookupForKind(kind: PlatformLocationKind, lookup: Lookup):
         const { data, error } = await supabase.from('platform_locations')
             .select('id, kind, external_id, nickname, is_hidden, is_internal, wiki_url')
             .eq('kind', kind)
-            .order('id', { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+            .order('id', { ascending: true })
+            .range(offset, offset + PAGE_SIZE - 1);
         handleSupabaseError({ error, message: `Failed to reload ${kind} lookup` });
         const batch = data || [];
         for (const r of batch) {
@@ -300,7 +340,7 @@ function makeRow(
         external_id: externalId,
         parent_id: parentDbId,
         star_system_id: starSystemDbId,
-        name: stripHtmlSingleLine(name, 200) || name,   // strip markup from UEX display name
+        name,
         code: extras.code ?? null,
         is_available_live: extras.is_available_live ?? null,
         is_visible: extras.is_visible ?? null,
@@ -309,8 +349,8 @@ function makeRow(
         is_decommissioned: extras.is_decommissioned ?? null,
         pad_types: extras.pad_types ?? null,
         amenities: extras.amenities ?? {},
-        faction_name: stripHtmlSingleLine(extras.faction_name, 120) || null,
-        jurisdiction_name: stripHtmlSingleLine(extras.jurisdiction_name, 120) || null,
+        faction_name: extras.faction_name ?? null,
+        jurisdiction_name: extras.jurisdiction_name ?? null,
         uex_date_added: extras.uex_date_added ?? null,
         uex_date_modified: extras.uex_date_modified ?? null,
         last_synced_at: new Date().toISOString(),
@@ -357,7 +397,8 @@ async function recomputePaths(): Promise<{ updated: number }> {
     for (let offset = 0; ; offset += PAGE_SIZE) {
         const { data, error } = await supabase.from('platform_locations')
             .select('id, name, parent_id')
-            .order('id', { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+            .order('id', { ascending: true })
+            .range(offset, offset + PAGE_SIZE - 1);
         handleSupabaseError({ error, message: 'Failed to load rows for path computation' });
         const batch = data || [];
         all.push(...batch);
@@ -411,7 +452,8 @@ export async function syncPlatformLocations(): Promise<SyncLocationsResult> {
     for (let offset = 0; ; offset += PAGE_SIZE) {
         const { data, error } = await supabase.from('platform_locations')
             .select('id, kind, external_id, nickname, is_hidden, is_internal, wiki_url')
-            .order('id', { ascending: true }).range(offset, offset + PAGE_SIZE - 1);
+            .order('id', { ascending: true })
+            .range(offset, offset + PAGE_SIZE - 1);
         handleSupabaseError({ error, message: 'Failed to pre-load locations lookup' });
         const batch = data || [];
         for (const r of batch) {
@@ -542,9 +584,11 @@ export async function syncPlatformLocations(): Promise<SyncLocationsResult> {
         await refreshLookupForKind('moon', lookup);
     }
 
-    // --- Pass 5: cities (synced before stations so station→city parents resolve) ---
-    // A station can sit "in" a city, so cities must load first for the station
-    // parent lookup to find them on the first sync.
+    // --- Pass 5: space_stations (parent: city > moon > planet > orbit > system) ---
+    // Note: cities aren't synced yet at this point. UEX doesn't have a strict
+    // ordering (a station can sit "in" a city), but cities depend on planets/moons
+    // which are already loaded. A second sync run would fix them up. To handle this
+    // in one pass we sync cities BEFORE stations. Reordering done below.
     const cities: UexCity[] = await fetchUexCities();
     perKind.city.fetched = cities.length;
     {

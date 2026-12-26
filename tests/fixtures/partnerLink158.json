@@ -1,0 +1,782 @@
+{
+ "pairing": {
+  "theirCode": "xZ8hx3v-6ntzBxtI2pngbEUwWf0",
+  "ourCode": "q8Ut4RbJUjPuLwm_0rsbo3X3LrA",
+  "privateKey": "MC4CAQAwBQYDK2VuBCIEIIg0v9XW/GQy0YlH/TzC3hvdPxsQpbb9dHQGiKzO8HJw",
+  "request": {
+   "fromBaseUrl": "https://us.example",
+   "ephemeralPub": "MCowBQYDK2VuAyEAp94W09o1yLjjl5uakjpRNAEk65cW8cYuTsYrAcdGvws=",
+   "nonce": "g7lrQ5c1SrglrHIWYuju/w==",
+   "codeProof": "x8ftqG0UGMHaBQNGkJX9sAY6+guOfdyDdBqpFSt34d0="
+  },
+  "answer": {
+   "ephemeralPub": "MCowBQYDK2VuAyEAgaYCxdRIB14S+igE6ffkos2SuFr5Xmq7/baUFIbzlxk=",
+   "nonce": "tH9MzsUEaiZFs5u/rzrEKQ==",
+   "mac": "UBOG7gaHYehEtuxhEEzuTc0cdzm+13KRL9GKsh42SVw="
+  },
+  "key": "ak_rzlHu7vxflNwjPtQ4eIuBov9IOkLzMGE",
+  "keyMark": {
+   "h": "dfb808d5ee00a7e133d4866f732ba3b87fea9002e5549e3de0f14e2e825614cf",
+   "scopes": [
+    "alliance"
+   ],
+   "label": "alliance:b9ccff4d-96f4-41e9-857b-4f59554eea54"
+  }
+ },
+ "rosterClosed": {
+  "status": 403,
+  "body": {
+   "error": "forbidden"
+  }
+ },
+ "profile": {
+  "status": 200,
+  "body": {
+   "orgName": "Old Guard",
+   "directoryVisible": true,
+   "blurb": "Since 2949.",
+   "orgTag": "OLDG",
+   "iconUrl": "https://cdn.example.org/og.png",
+   "contactDiscord": "oldguard"
+  }
+ },
+ "data": {
+  "status": 200,
+  "body": {
+   "countReports": 1,
+   "countWarrants": 1,
+   "countBulletins": 1,
+   "fetchedAt": "2026-12-25T04:45:41.872Z",
+   "reports": [
+    {
+     "id": "5c18b99d-25fe-47c0-b8c0-3db27e92081f",
+     "target_id": "Pirate",
+     "subject_type": "Person",
+     "threat_level": "High",
+     "tags": [
+      "raider"
+     ],
+     "summary": "Seen at Grim HEX",
+     "created_at": "2026-12-25T15:45:41.772028+11:00",
+     "affiliated_org": "Skulls",
+     "classification_level": 1,
+     "limiting_markers": [
+      "CH"
+     ]
+    }
+   ],
+   "warrants": [
+    {
+     "id": "cecd5287-1d4a-4d19-bb84-442d6c09345e",
+     "target_rsi_handle": "Wanted",
+     "reason": "Ramming",
+     "action": "Caution",
+     "uec_reward": 5000,
+     "status": "Active",
+     "created_at": "2026-12-25T15:45:41.8191+11:00"
+    }
+   ],
+   "bulletins": [
+    {
+     "id": "841c2497-4571-45be-9eaa-e95ae7f8b847",
+     "title": "Lanes closed",
+     "body": "Avoid the gate",
+     "threat_level": "High",
+     "location": "Pyro",
+     "expires_at": "2026-12-26T15:45:41.842052+11:00",
+     "classification_level": 0,
+     "created_at": "2026-12-25T15:45:41.842052+11:00",
+     "limiting_markers": []
+    }
+   ],
+   "_meta": {
+    "maxShareableLevel": 3,
+    "fetchedAt": "2026-12-25T04:45:41.872Z"
+   }
+  }
+ },
+ "roster": {
+  "status": 200,
+  "body": {
+   "memberCount": 9,
+   "members": [
+    {
+     "id": 1,
+     "rsiHandle": "Handle_1",
+     "name": "Member 1",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png",
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Admin",
+     "isDuty": true,
+     "specializations": []
+    },
+    {
+     "id": 2,
+     "rsiHandle": "Handle_2",
+     "name": "Member 2",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png",
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Dispatcher",
+     "isDuty": true,
+     "specializations": []
+    },
+    {
+     "id": 3,
+     "rsiHandle": "Handle_3",
+     "name": "Member 3",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png",
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Member",
+     "isDuty": false,
+     "specializations": []
+    },
+    {
+     "id": 4,
+     "rsiHandle": "Handle_4",
+     "name": "Member 4",
+     "avatarUrl": "https://cdn.discordapp.com/avatars/1/a.png",
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Member",
+     "isDuty": false,
+     "specializations": []
+    },
+    {
+     "id": 5,
+     "rsiHandle": "Handle_5",
+     "name": "Member 5",
+     "avatarUrl": "https://media.discordapp.net/x.png",
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Member",
+     "isDuty": false,
+     "specializations": []
+    },
+    {
+     "id": 6,
+     "rsiHandle": "Handle_6",
+     "name": "Member 6",
+     "avatarUrl": "https://example.org/me.jpg",
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Quartermaster",
+     "isDuty": false,
+     "specializations": []
+    },
+    {
+     "id": 7,
+     "rsiHandle": "",
+     "name": "Member 9",
+     "avatarUrl": null,
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Member",
+     "isDuty": false,
+     "specializations": []
+    },
+    {
+     "id": 8,
+     "rsiHandle": "Handle_12",
+     "name": "Member 12",
+     "avatarUrl": "https://cdn.discordapp.com/avatars/1/a.png",
+     "rankName": null,
+     "rankIcon": null,
+     "unitName": null,
+     "roleName": "Member",
+     "isDuty": false,
+     "specializations": []
+    },
+    {
+     "id": 9,
+     "rsiHandle": "rsi_handle users",
+     "name": "name users",
+     "avatarUrl": "https://cdn.discordapp.com/avatars/1/a.png",
+     "rankName": "name ranks",
+     "rankIcon": "icon_url ranks",
+     "unitName": "name units",
+     "roleName": "name roles",
+     "isDuty": false,
+     "specializations": [
+      {
+       "name": "name specialization_tags",
+       "icon": "icon specialization_tags"
+      }
+     ]
+    }
+   ],
+   "fetchedAt": "2026-12-25T04:45:41.895Z"
+  }
+ },
+ "fleet": {
+  "status": 200,
+  "body": {
+   "groupCount": 3,
+   "totalShips": 5,
+   "shipsByCategory": [
+    {
+     "category": "Other",
+     "count": 4
+    },
+    {
+     "category": "career platform_ships",
+     "count": 1
+    }
+   ],
+   "groups": [
+    {
+     "name": "Home fleet",
+     "type": "Division",
+     "totalShips": 2
+    },
+    {
+     "name": "Wing A",
+     "type": "Custom",
+     "totalShips": 1
+    },
+    {
+     "name": "name fleet_groups",
+     "type": "type fleet_groups",
+     "totalShips": 1
+    }
+   ],
+   "fetchedAt": "2026-12-25T04:45:41.910Z"
+  }
+ },
+ "invite": {
+  "url": "/api/alliance/op-mirror/invite",
+  "headers": {
+   "x-api-key": true,
+   "content-type": "application/json"
+  },
+  "body": {
+   "v": 1,
+   "op_id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+   "version": 2,
+   "snapshot": {
+    "id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+    "name": "Long Haul",
+    "type": "PvP",
+    "status": "Scheduled",
+    "description": "Escort to Pyro",
+    "isJoint": true,
+    "isSpecial": false,
+    "isTraining": false,
+    "clearanceLevel": 1,
+    "maxParticipants": null,
+    "createdAt": "2026-12-25T15:45:41.934425+11:00",
+    "updatedAt": "2026-12-25T15:45:41.948+11:00",
+    "scheduledStart": "2026-12-26T21:45:41.911+11:00",
+    "scheduledEnd": "2026-12-27T00:45:41.911+11:00",
+    "activeStartTime": null,
+    "activeEndTime": null,
+    "roe": "Fire when fired upon",
+    "commsPlan": [],
+    "location": null,
+    "additionalLocations": [],
+    "limitingMarkers": [],
+    "ownerId": 0,
+    "owner": {
+     "id": 0,
+     "name": "Member 1",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+    },
+    "participants": [
+     {
+      "userId": 1,
+      "user": {
+       "id": 1,
+       "name": "Member 1",
+       "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "timeJoined": "2026-12-25T15:45:41.938391+11:00",
+      "isReady": false,
+      "roleRequested": "Command",
+      "shipUtilized": null,
+      "rsvpStatus": "Pending"
+     }
+    ],
+    "phases": [],
+    "scheduleEntries": [],
+    "tasks": [],
+    "commandNodes": [],
+    "boardElements": [],
+    "logistics": [],
+    "alliedOrgs": [],
+    "alliedParticipants": [],
+    "tracksUec": false,
+    "totalUec": 0,
+    "totalCosts": 0,
+    "payoutMode": "equal",
+    "log": []
+   }
+  }
+ },
+ "manifestInvited": {
+  "status": 200,
+  "body": {
+   "v": 1,
+   "fetchedAt": "2026-12-25T04:45:42.106Z",
+   "accepted": {},
+   "invited": [
+    "8db1c082-43bd-4359-935b-edf024cb20ad"
+   ]
+  }
+ },
+ "accept": {
+  "status": 200,
+  "body": {
+   "v": 1,
+   "op_id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+   "version": 2,
+   "snapshot": {
+    "id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+    "name": "Long Haul",
+    "type": "PvP",
+    "status": "Scheduled",
+    "description": "Escort to Pyro",
+    "isJoint": true,
+    "isSpecial": false,
+    "isTraining": false,
+    "clearanceLevel": 1,
+    "maxParticipants": null,
+    "createdAt": "2026-12-25T15:45:41.934425+11:00",
+    "updatedAt": "2026-12-25T15:45:42.082+11:00",
+    "scheduledStart": "2026-12-26T21:45:41.911+11:00",
+    "scheduledEnd": "2026-12-27T00:45:41.911+11:00",
+    "activeStartTime": null,
+    "activeEndTime": null,
+    "roe": "Fire when fired upon",
+    "commsPlan": [],
+    "location": null,
+    "additionalLocations": [],
+    "limitingMarkers": [],
+    "ownerId": 0,
+    "owner": {
+     "id": 0,
+     "name": "Member 1",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+    },
+    "participants": [
+     {
+      "userId": 1,
+      "user": {
+       "id": 1,
+       "name": "Member 1",
+       "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "timeJoined": "2026-12-25T15:45:41.938391+11:00",
+      "isReady": false,
+      "roleRequested": "Command",
+      "shipUtilized": null,
+      "rsvpStatus": "Pending"
+     }
+    ],
+    "phases": [],
+    "scheduleEntries": [],
+    "tasks": [],
+    "commandNodes": [],
+    "boardElements": [],
+    "logistics": [],
+    "alliedOrgs": [
+     {
+      "id": 906,
+      "operationId": "8db1c082-43bd-4359-935b-edf024cb20ad",
+      "peerId": "",
+      "accepted": true,
+      "invitedAt": "2026-12-25T15:45:42.071+11:00",
+      "acceptedAt": "2026-12-25T15:45:42.13+11:00",
+      "label": "Us",
+      "peerOrgName": null,
+      "peerOrgTag": null,
+      "peerIconUrl": null
+     }
+    ],
+    "alliedParticipants": [],
+    "tracksUec": false,
+    "totalUec": 0,
+    "totalCosts": 0,
+    "payoutMode": "equal",
+    "log": []
+   }
+  }
+ },
+ "rsvp": {
+  "sent": {
+   "v": 1,
+   "op_id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+   "remoteUserHandle": "Guest_One",
+   "displayName": "Guest One",
+   "avatarUrl": null,
+   "role": null,
+   "shipText": "Cutlass",
+   "rsvpStatus": "Accepted",
+   "isReady": true
+  },
+  "status": 200,
+  "body": {
+   "ok": true
+  }
+ },
+ "operation": {
+  "status": 200,
+  "body": {
+   "v": 1,
+   "op_id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+   "version": 3,
+   "snapshot": {
+    "id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+    "name": "Long Haul",
+    "type": "PvP",
+    "status": "Scheduled",
+    "description": "Escort to Pyro",
+    "isJoint": true,
+    "isSpecial": false,
+    "isTraining": false,
+    "clearanceLevel": 1,
+    "maxParticipants": null,
+    "createdAt": "2026-12-25T15:45:41.934425+11:00",
+    "updatedAt": "2026-12-25T15:45:42.221+11:00",
+    "scheduledStart": "2026-12-26T21:45:41.911+11:00",
+    "scheduledEnd": "2026-12-27T00:45:41.911+11:00",
+    "activeStartTime": null,
+    "activeEndTime": null,
+    "roe": "Fire when fired upon",
+    "commsPlan": [],
+    "location": null,
+    "additionalLocations": [],
+    "limitingMarkers": [],
+    "ownerId": 0,
+    "owner": {
+     "id": 0,
+     "name": "Member 1",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+    },
+    "participants": [
+     {
+      "userId": 1,
+      "user": {
+       "id": 1,
+       "name": "Member 1",
+       "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "timeJoined": "2026-12-25T15:45:41.938391+11:00",
+      "isReady": false,
+      "roleRequested": "Command",
+      "shipUtilized": null,
+      "rsvpStatus": "Pending"
+     }
+    ],
+    "phases": [],
+    "scheduleEntries": [],
+    "tasks": [],
+    "commandNodes": [],
+    "boardElements": [],
+    "logistics": [],
+    "alliedOrgs": [
+     {
+      "id": 906,
+      "operationId": "8db1c082-43bd-4359-935b-edf024cb20ad",
+      "peerId": "",
+      "accepted": true,
+      "invitedAt": "2026-12-25T15:45:42.071+11:00",
+      "acceptedAt": "2026-12-25T15:45:42.13+11:00",
+      "label": "Us",
+      "peerOrgName": null,
+      "peerOrgTag": null,
+      "peerIconUrl": null
+     }
+    ],
+    "alliedParticipants": [
+     {
+      "operationId": "8db1c082-43bd-4359-935b-edf024cb20ad",
+      "peerId": "",
+      "remoteUserHandle": "Guest_One",
+      "displayName": "Guest One",
+      "avatarUrl": null,
+      "role": null,
+      "shipText": "Cutlass",
+      "rsvpStatus": "Accepted",
+      "isReady": true,
+      "updatedAt": "2026-12-25T15:45:42.215+11:00"
+     }
+    ],
+    "tracksUec": false,
+    "totalUec": 0,
+    "totalCosts": 0,
+    "payoutMode": "equal",
+    "log": []
+   }
+  }
+ },
+ "operationUnchanged": {
+  "status": 200,
+  "body": {
+   "unchanged": true
+  }
+ },
+ "manifestAccepted": {
+  "status": 200,
+  "body": {
+   "v": 1,
+   "fetchedAt": "2026-12-25T04:45:42.314Z",
+   "accepted": {
+    "8db1c082-43bd-4359-935b-edf024cb20ad": 3
+   },
+   "invited": []
+  }
+ },
+ "pushStatus": {
+  "url": "/api/alliance/op-mirror/push",
+  "headers": {
+   "x-api-key": true,
+   "content-type": "application/json"
+  },
+  "body": {
+   "v": 1,
+   "op_id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+   "version": 4,
+   "event": "status_change",
+   "snapshot": {
+    "id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+    "name": "Long Haul",
+    "type": "PvP",
+    "status": "Active",
+    "description": "Escort to Pyro",
+    "isJoint": true,
+    "isSpecial": false,
+    "isTraining": false,
+    "clearanceLevel": 1,
+    "maxParticipants": null,
+    "createdAt": "2026-12-25T15:45:41.934425+11:00",
+    "updatedAt": "2026-12-25T15:45:42.38+11:00",
+    "scheduledStart": "2026-12-26T21:45:41.911+11:00",
+    "scheduledEnd": "2026-12-27T00:45:41.911+11:00",
+    "activeStartTime": "2026-12-25T15:45:42.341+11:00",
+    "activeEndTime": null,
+    "roe": "Fire when fired upon",
+    "commsPlan": [],
+    "location": null,
+    "additionalLocations": [],
+    "limitingMarkers": [],
+    "ownerId": 0,
+    "owner": {
+     "id": 0,
+     "name": "Member 1",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+    },
+    "participants": [
+     {
+      "userId": 1,
+      "user": {
+       "id": 1,
+       "name": "Member 1",
+       "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "timeJoined": "2026-12-25T15:45:41.938391+11:00",
+      "isReady": false,
+      "roleRequested": "Command",
+      "shipUtilized": null,
+      "rsvpStatus": "Pending"
+     }
+    ],
+    "phases": [],
+    "scheduleEntries": [],
+    "tasks": [],
+    "commandNodes": [],
+    "boardElements": [],
+    "logistics": [],
+    "alliedOrgs": [
+     {
+      "id": 906,
+      "operationId": "8db1c082-43bd-4359-935b-edf024cb20ad",
+      "peerId": "",
+      "accepted": true,
+      "invitedAt": "2026-12-25T15:45:42.071+11:00",
+      "acceptedAt": "2026-12-25T15:45:42.13+11:00",
+      "label": "Us",
+      "peerOrgName": null,
+      "peerOrgTag": null,
+      "peerIconUrl": null
+     }
+    ],
+    "alliedParticipants": [
+     {
+      "operationId": "8db1c082-43bd-4359-935b-edf024cb20ad",
+      "peerId": "",
+      "remoteUserHandle": "Guest_One",
+      "displayName": "Guest One",
+      "avatarUrl": null,
+      "role": null,
+      "shipText": "Cutlass",
+      "rsvpStatus": "Accepted",
+      "isReady": true,
+      "updatedAt": "2026-12-25T15:45:42.215+11:00"
+     }
+    ],
+    "tracksUec": false,
+    "totalUec": 0,
+    "totalCosts": 0,
+    "payoutMode": "equal",
+    "log": []
+   }
+  }
+ },
+ "pushAlert": {
+  "url": "/api/alliance/op-mirror/push",
+  "headers": {
+   "x-api-key": true,
+   "content-type": "application/json"
+  },
+  "body": {
+   "v": 1,
+   "op_id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+   "version": 5,
+   "event": "alert",
+   "snapshot": {
+    "id": "8db1c082-43bd-4359-935b-edf024cb20ad",
+    "name": "Long Haul",
+    "type": "PvP",
+    "status": "Active",
+    "description": "Escort to Pyro",
+    "isJoint": true,
+    "isSpecial": false,
+    "isTraining": false,
+    "clearanceLevel": 1,
+    "maxParticipants": null,
+    "createdAt": "2026-12-25T15:45:41.934425+11:00",
+    "updatedAt": "2026-12-25T15:45:47.622+11:00",
+    "scheduledStart": "2026-12-26T21:45:41.911+11:00",
+    "scheduledEnd": "2026-12-27T00:45:41.911+11:00",
+    "activeStartTime": "2026-12-25T15:45:42.341+11:00",
+    "activeEndTime": null,
+    "roe": "Fire when fired upon",
+    "commsPlan": [],
+    "location": null,
+    "additionalLocations": [],
+    "limitingMarkers": [],
+    "ownerId": 0,
+    "owner": {
+     "id": 0,
+     "name": "Member 1",
+     "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+    },
+    "participants": [
+     {
+      "userId": 1,
+      "user": {
+       "id": 1,
+       "name": "Member 1",
+       "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png"
+      },
+      "timeJoined": "2026-12-25T15:45:41.938391+11:00",
+      "isReady": false,
+      "roleRequested": "Command",
+      "shipUtilized": null,
+      "rsvpStatus": "Pending"
+     }
+    ],
+    "phases": [],
+    "scheduleEntries": [],
+    "tasks": [],
+    "commandNodes": [],
+    "boardElements": [],
+    "logistics": [],
+    "alliedOrgs": [
+     {
+      "id": 906,
+      "operationId": "8db1c082-43bd-4359-935b-edf024cb20ad",
+      "peerId": "",
+      "accepted": true,
+      "invitedAt": "2026-12-25T15:45:42.071+11:00",
+      "acceptedAt": "2026-12-25T15:45:42.13+11:00",
+      "label": "Us",
+      "peerOrgName": null,
+      "peerOrgTag": null,
+      "peerIconUrl": null
+     }
+    ],
+    "alliedParticipants": [
+     {
+      "operationId": "8db1c082-43bd-4359-935b-edf024cb20ad",
+      "peerId": "",
+      "remoteUserHandle": "Guest_One",
+      "displayName": "Guest One",
+      "avatarUrl": null,
+      "role": null,
+      "shipText": "Cutlass",
+      "rsvpStatus": "Accepted",
+      "isReady": true,
+      "updatedAt": "2026-12-25T15:45:42.215+11:00"
+     }
+    ],
+    "tracksUec": false,
+    "totalUec": 0,
+    "totalCosts": 0,
+    "payoutMode": "equal",
+    "log": []
+   }
+  }
+ },
+ "theirAccept": {
+  "url": "/api/alliance/op/6f1c1b52-3a5d-4d58-9f3b-0e6b1a2c7d10/accept",
+  "headers": {
+   "x-api-key": true,
+   "content-type": "application/json"
+  },
+  "body": {
+   "v": 1,
+   "op_id": "6f1c1b52-3a5d-4d58-9f3b-0e6b1a2c7d10"
+  }
+ },
+ "theirAnswer": {
+  "url": "/api/alliance/op/6f1c1b52-3a5d-4d58-9f3b-0e6b1a2c7d10/rsvp",
+  "headers": {
+   "x-api-key": true,
+   "content-type": "application/json"
+  },
+  "body": {
+   "v": 1,
+   "op_id": "6f1c1b52-3a5d-4d58-9f3b-0e6b1a2c7d10",
+   "remoteUserHandle": "Handle_3",
+   "displayName": "Member 3",
+   "avatarUrl": "https://cdn.discordapp.com/embed/avatars/0.png",
+   "shipText": "Gladius",
+   "rsvpStatus": "Accepted",
+   "isReady": false
+  }
+ },
+ "theirWithdrawal": {
+  "url": "/api/alliance/op/6f1c1b52-3a5d-4d58-9f3b-0e6b1a2c7d10/rsvp",
+  "headers": {
+   "x-api-key": true,
+   "content-type": "application/json"
+  },
+  "body": {
+   "v": 1,
+   "op_id": "6f1c1b52-3a5d-4d58-9f3b-0e6b1a2c7d10",
+   "remoteUserHandle": "Handle_3",
+   "removed": true
+  }
+ },
+ "revoke": {
+  "url": "/api/alliance/op-mirror/revoke",
+  "headers": {
+   "x-api-key": true,
+   "content-type": "application/json"
+  },
+  "body": {
+   "v": 1,
+   "op_id": "8db1c082-43bd-4359-935b-edf024cb20ad"
+  }
+ }
+}

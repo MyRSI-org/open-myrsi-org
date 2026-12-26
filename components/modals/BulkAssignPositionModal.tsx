@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useHR } from '../../contexts/HRContext';
 import apiService from '../../services/apiService';
 import BulkActionShell from '../shared/BulkActionShell';
+import { Field, Select } from '../shared/ui';
 import BulkProgressDisplay from '../shared/BulkProgressDisplay';
 import { useBulkProgress } from '../../hooks/useBulkProgress';
 import { useBulkActionFlow } from '../../hooks/useBulkActionFlow';
@@ -12,10 +13,7 @@ interface Props {
     onClose: () => void;
 }
 
-/**
- * Assigns the chosen primary position (job title) to all selected users.
- * Operates on `users.position_id` only — secondary position is left alone.
- */
+/** Each selected member takes up the chosen position (their other positions stay). */
 const BulkAssignPositionModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
     const { hrPositions } = useHR();
     const [positionId, setPositionId] = useState<number | null>(null);
@@ -44,8 +42,8 @@ const BulkAssignPositionModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
 
     return (
         <BulkActionShell
-            title="Assign Primary Position"
-            subtitle="All selected members will be set to the chosen job title."
+            title="Assign a position"
+            subtitle="Each selected member takes up this position. Their other positions stay."
             selectedUsers={selectedUsers}
             onClose={onClose}
             onConfirm={onConfirm}
@@ -55,19 +53,17 @@ const BulkAssignPositionModal: React.FC<Props> = ({ selectedUsers, onClose }) =>
             hideFooter={isRunning || isFinished}
         >
             {!isRunning && !isFinished && (
-                <div className="space-y-2">
-                    <label className="text-sm font-bold text-white">Position</label>
-                    <select
+                <Field label="Position">
+                    <Select
                         value={positionId ?? ''}
                         onChange={(e) => setPositionId(e.target.value ? Number(e.target.value) : null)}
-                        className="w-full px-3 py-2 bg-slate-800 border border-white/10 rounded-md text-sm text-white focus:outline-none focus:border-sky-500/50"
                     >
-                        <option value="">— Select a position —</option>
+                        <option value="">Select a position</option>
                         {(hrPositions || []).map((p) => (
                             <option key={p.id} value={p.id}>{p.name}</option>
                         ))}
-                    </select>
-                </div>
+                    </Select>
+                </Field>
             )}
             {(isRunning || isFinished) && (
                 <BulkProgressDisplay

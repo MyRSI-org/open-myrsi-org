@@ -1,14 +1,20 @@
 // Push-notification context — owns the browser-side push subscription
 // lifecycle (permission prompt, VAPID key fetch, ServiceWorker register/
-// subscribe). Exposed on the useAuth() shim as isPushActive, subscribeToPush,
-// checkPushSubscription. Consumers: DashboardApp.tsx (PushNotificationBanner)
-// and components/views/personnel/ProfileView.tsx (diagnostics card).
+// subscribe). Carved out of AuthContext in Phase 2 because the push lifecycle
+// has nothing to do with auth state — the only reason it lived there was
+// historical co-location. Tiny by design (~70 LOC).
+//
+// Public shape preserved on the `useAuth()` shim:
+//   - isPushActive
+//   - subscribeToPush
+//   - checkPushSubscription
+// Consumers: DashboardApp.tsx (PushNotificationBanner) and the Settings tab's Alerts card
+// (components/views/personnel/settings/AlertsCard.tsx).
 
-import React, { createContext, use, useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
 import apiService from '../services/apiService';
 import { urlBase64ToUint8Array } from '../utils/pushUtils';
-import { getCurrentPushSubscription } from '../utils/sessionLogout';
-import { useSession } from './SessionContext';
+import { deviceLabel } from '../lib/pushDevice';
 
 export interface PushNotificationContextValue {
     /** True iff the browser currently has an active push subscription. Polled
@@ -24,15 +30,13 @@ export interface PushNotificationContextValue {
     subscribeToPush: () => Promise<void>;
     /** Reads the current ServiceWorker subscription (without prompting) and
      *  syncs isPushActive. Returns the active flag for one-shot callers
-     *  (ProfileView's diagnostics). */
+     *  (the Settings tab's Alerts card). */
     checkPushSubscription: () => Promise<boolean>;
 }
 
 const PushNotificationContext = createContext<PushNotificationContextValue | null>(null);
 
 export const PushNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    // Mounted inside SessionProvider (contexts/AuthContext.tsx), so the session is readable here.
-    const { currentUser } = useSession();
     const [isPushActive, setIsPushActive] = useState(false);
 
     const checkPushSubscription = useCallback(async () => {
@@ -66,7 +70,9 @@ export const PushNotificationProvider: React.FC<{ children: React.ReactNode }> =
                 userVisibleOnly: true,
                 applicationServerKey: urlBase64ToUint8Array(publicKey)
             });
-            await apiService.rpc('user:subscribe_push', sub);
+            // The subscription's JSON (endpoint, keys, expiry) and the device's name for the member's own list.
+            const json = JSON.parse(JSON.stringify(sub)) as Record<string, unknown>;
+            await apiService.rpc('user:subscribe_push', { ...json, label: deviceLabel(navigator.userAgent) });
             setIsPushActive(true);
         } catch (e: any) {
             console.error("Push subscription failed", e);
@@ -74,44 +80,25 @@ export const PushNotificationProvider: React.FC<{ children: React.ReactNode }> =
         }
     }, []);
 
-    // Initial check on mount. checkPushSubscription only calls setIsPushActive
-    // after awaiting the ServiceWorker subscription read, so awaiting it here
-    // keeps that state update off the synchronous effect path.
+    // Initial check on mount. Mirrors the previous AuthContext init() which
+    // called checkPushSubscription() once OAuth/refresh settled. Running it
+    // here at mount is equivalent because the provider mounts inside
+    // AuthProvider, which mounts inside DataProvider — i.e. after the same
+    // initial DOM/SW availability.
     useEffect(() => {
-        void (async () => {
-            await checkPushSubscription();
-        })();
+        // Wrapped in an async IIFE so the setState inside lands in an async
+        // callback rather than synchronously in the effect body
+        // (react-hooks/set-state-in-effect). Behaviour is identical — the call
+        // was already fire-and-forget.
+        void (async () => { await checkPushSubscription(); })();
     }, [checkPushSubscription]);
 
-    // RE-BIND an inherited subscription to whoever is signed in now. Logout drops the
-    // subscription, but a session can also end without a logout — expiry, a force-logout,
-    // a revocation — and the browser keeps its subscription through all of them. Its row
-    // still names the previous member, so the next person on a shared browser received
-    // that member's directives and notifications, and never saw the banner because the
-    // browser already held a subscription. savePushSubscription deletes the old row for
-    // the endpoint before inserting, so this moves it to the current user. Once per user
-    // id per page load; a failure only means the row stays where it was.
-    const reboundForRef = useRef<number | null>(null);
-    useEffect(() => {
-        const userId = currentUser?.id;
-        if (!userId || reboundForRef.current === userId) return;
-        reboundForRef.current = userId;
-        void (async () => {
-            const sub = await getCurrentPushSubscription();
-            if (!sub) return;
-            try {
-                await apiService.rpc('user:subscribe_push', sub.toJSON());
-            } catch (e) {
-                console.warn('[Push] Re-binding the existing subscription failed', e);
-            }
-        })();
-    }, [currentUser?.id]);
-
-    const value: PushNotificationContextValue = {
+    // The value changes only when the subscription flag does (both actions are stable).
+    const value = useMemo<PushNotificationContextValue>(() => ({
         isPushActive,
         subscribeToPush,
         checkPushSubscription,
-    };
+    }), [isPushActive, subscribeToPush, checkPushSubscription]);
 
     return <PushNotificationContext value={value}>{children}</PushNotificationContext>;
 };

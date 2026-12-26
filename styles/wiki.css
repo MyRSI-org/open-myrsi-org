@@ -1,0 +1,291 @@
+/* =============================================================================
+   The Wiki reader's layer. Each modern technique sits under its own @supports with the drawn fallback written OUTSIDE
+   it, so a browser without it gets the static page 1m names: no progress line, an instant page swap, the infobox
+   stacked above the prose, one head layout for a page with a cover and one without, normal wrapping, every block
+   painted. Every motion folds under prefers-reduced-motion and the member's Reduce motion
+   (`:root[data-motion='reduce']`, lib/motion.ts) as well as under index.css's global collapse; nothing here loops,
+   and nothing runs longer than 400ms. tests/wikiMotionFallbacks.test.ts holds the file to that shape.
+   =============================================================================  */
+
+/* The reading-progress line (a doctrine page can run long). Fallback: no line. */
+.wk-progress {
+  display: none;
+  height: 2px;
+  background: var(--sf-accent);
+  transform-origin: 0 50%;
+}
+@keyframes wk-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@supports (animation-timeline: scroll()) {
+  .wk-progress {
+    display: block;
+    animation: wk-progress linear both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+
+/* Same-document view transitions on a page change: the title and the cover carry across (lib/motion.ts
+   withViewTransition runs the swap; without the API, or under Reduce motion, it is an instant swap). */
+@supports (view-transition-name: none) {
+  .wk-title { view-transition-name: wk-title; }
+  .wk-hero { view-transition-name: wk-cover; }
+  ::view-transition-group(wk-title),
+  ::view-transition-group(wk-cover) { animation-duration: 240ms; }
+}
+
+/* The infobox beside the prose at width, a card above it when narrow, decided by the COLUMN (container query).
+   Fallback: stacked, the infobox first. */
+.wk-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.wk-layout > .wk-aside { order: -1; }
+@supports (container-type: inline-size) {
+  .wk-frame { container: wk-frame / inline-size; }
+  @container wk-frame (min-width: 760px) {
+    .wk-layout { flex-direction: row; align-items: flex-start; }
+    .wk-layout > .wk-aside { order: 1; flex: none; width: 236px; }
+    .wk-layout > .wk-main { flex: 1; min-width: 0; }
+  }
+}
+
+/* A template frame's body is as tall as its words (the plain frame keeps today's reader exactly). */
+.wk-frame .wiki-editor-content { min-height: 0; }
+
+/* The home's welcome (1i): the org's own words at the top, as tall as they are, a first heading at title size. */
+.wk-welcome .wiki-editor-content { min-height: 0; padding: 0; font-size: 13px; line-height: 1.55; }
+.wk-welcome .wiki-editor-content > :first-child { margin-top: 0; }
+.wk-welcome .wiki-editor-content > :last-child { margin-bottom: 0; }
+.wk-welcome .wiki-editor-content :is(h1, h2, h3) { font-size: 19px; line-height: 1.25; margin: 0 0 6px; }
+
+/* The head with a cover lays out differently from one without (no template flag, nothing measured).
+   Fallback: one layout for both. */
+.wk-hero { min-height: 158px; }
+@supports selector(:has(*)) {
+  .wk-hero:has(> .wk-hero-img) { min-height: 220px; }
+  .wk-hero.wk-hero-lore:has(> .wk-hero-img) { min-height: 300px; }
+}
+
+/* A long body skips painting what is off screen. Fallback: every block painted. */
+@supports (content-visibility: auto) {
+  .wk-body[data-long] .ProseMirror > * {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 120px;
+  }
+}
+
+/* Typographic wrapping. Fallback: normal wrapping. */
+@supports (text-wrap: balance) {
+  .wk-title,
+  .wk-welcome .wiki-editor-content :is(h1, h2, h3) { text-wrap: balance; }
+}
+@supports (text-wrap: pretty) {
+  .wk-body blockquote,
+  .wk-summary { text-wrap: pretty; }
+}
+
+/* Lore: the house serif at a generous measure, and a drop cap. `initial-letter` where the browser has it; the float
+   is the fallback. */
+.wk-lore .ProseMirror {
+  font-family: var(--font-serif, ui-serif, Georgia, serif);
+  font-size: 15px;
+  line-height: 1.85;
+}
+.wk-lore .ProseMirror > p:first-child::first-letter {
+  float: left;
+  font-size: 3.4em;
+  line-height: 0.9;
+  padding: 0.06em 0.1em 0 0;
+  color: var(--sf-ink);
+}
+@supports (initial-letter: 3) {
+  .wk-lore .ProseMirror > p:first-child::first-letter {
+    float: none;
+    font-size: inherit;
+    line-height: inherit;
+    padding: 0 0.12em 0 0;
+    initial-letter: 3;
+  }
+}
+
+/* A heading an address opens (`&section=`) lands below the sticky bar, not under it. Static: no motion to fold. */
+.wk-body .ProseMirror > [id] { scroll-margin-top: 5rem; }
+
+/* The folds: under either reduce rule the progress line goes (1m's fallback) and the names leave the page, so a page
+   change is an instant swap even where withViewTransition is bypassed. */
+@media (prefers-reduced-motion: reduce) {
+  .wk-progress { display: none; animation: none; }
+  .wk-title,
+  .wk-hero { view-transition-name: none; }
+}
+:root[data-motion='reduce'] .wk-progress { display: none; animation: none; }
+:root[data-motion='reduce'] .wk-title,
+:root[data-motion='reduce'] .wk-hero { view-transition-name: none; }
+
+/* =============================================================================
+   The one editor's surfaces (Wiki Redesign 1p). Static: nothing here moves, so there is nothing to fold.
+   =============================================================================  */
+
+/* The handle's margin: an editable body leaves a gutter on its left for the grip (BlockHandle.tsx). */
+.wk-editor-frame[data-editable] .wiki-editor-content { padding-left: 1.75rem; }
+.wk-handle { margin-top: 2px; }
+
+/* The handle's menu and the menus' rows. */
+.wk-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--sf-ink);
+}
+.wk-menu-item:hover,
+.wk-menu-item:focus-visible { background: var(--sf-ghost); outline: none; }
+.wk-menu-item.wk-menu-danger { color: var(--sf-risk); }
+
+/* Under the body: Insert, Link to, Undo, Redo. */
+.wk-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: var(--sf-mute);
+  font-weight: 500;
+}
+.wk-foot-btn:hover:not(:disabled) { color: var(--sf-ink); background: var(--sf-ghost); }
+.wk-foot-btn:disabled { opacity: 0.4; }
+.wk-foot-btn:focus-visible { outline: 2px solid var(--sf-accent-line); outline-offset: 1px; }
+
+/* The writing toolbar over a `blog` body (editor/EditorToolbar.tsx): two rows beside a mouse, wrapping by group where the
+   column is narrow. On a phone, held either way, and under a finger where the settings stand beside the body, one row that
+   scrolls sideways, its end faded. A finger gets 44px tools. A group's hairline is cut where it starts a line. */
+.wk-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--sf-accent-line);
+  border-bottom-color: var(--sf-line);
+  border-radius: 8px 8px 0 0;
+  margin-bottom: -1px;
+  background: var(--sf-panel);
+}
+.wk-bar-row { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; margin-left: -11px; clip-path: inset(0 0 0 11px); }
+.wk-bar-group { position: relative; display: flex; flex: none; align-items: center; margin-left: 5px; padding-left: 6px; }
+.wk-bar-group::before { content: ''; position: absolute; left: 0; height: 18px; width: 1px; background: var(--sf-line); }
+.wk-tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--sf-ink-2);
+}
+.wk-tool:hover { background: var(--sf-ghost); color: var(--sf-ink); }
+.wk-tool[aria-pressed='true'] { background: var(--sf-accent-soft); color: var(--sf-accent); }
+.wk-tool[aria-disabled='true'] { background: none; color: var(--sf-ink-2); opacity: 0.4; cursor: default; }
+.wk-tool:focus-visible { outline: 2px solid var(--sf-accent-line); outline-offset: -2px; }
+.wk-tool-style { width: 116px; gap: 6px; padding: 0 10px; font-size: 12.5px; font-weight: 500; }
+.wk-style-item { min-height: 36px; }
+@media (pointer: coarse), (max-width: 767px) {
+  .wk-tool { width: 44px; height: 44px; font-size: 14px; }
+  .wk-tool-style { width: 124px; font-size: 13px; }
+  .wk-style-item { min-height: 44px; }
+}
+/* The narrow column beside the settings: the groups run on as one flow, three lines and not four. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .wk-bar { flex-flow: row wrap; padding-left: 0; }
+  .wk-bar-row { display: contents; }
+  .wk-bar-group::before { content: none; }
+}
+@media (max-width: 767px), (pointer: coarse) and (min-width: 1024px), (pointer: coarse) and (max-height: 500px) {
+  .wk-bar {
+    flex-wrap: nowrap;
+    flex-direction: row;
+    gap: 0;
+    padding-right: 28px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .wk-bar-room::after {
+    content: '';
+    position: absolute;
+    inset: 1px 1px 1px auto;
+    width: 28px;
+    border-top-right-radius: 7px;
+    background: linear-gradient(to right, transparent, var(--sf-panel) 80%);
+    pointer-events: none;
+  }
+  .wk-bar-row { display: flex; flex: none; flex-wrap: nowrap; }
+  .wk-tool-style { width: 100px; }
+  .wk-bar-row + .wk-bar-row { margin-left: 0; clip-path: none; }
+}
+
+/* An editor menu capped to the room it has (EditorPopup): its body shrinks, so the list scrolls inside it. */
+.wk-popup > * { min-height: 0; }
+
+/* The typed door while its menu is open (`[[rescue w`, `/tab`): an outlined accent chip in the words (1d, 11b, 1p). */
+.wiki-editor-content .wk-trigger {
+  padding: 1px 4px;
+  border: 1px solid var(--sf-accent-line);
+  border-radius: 4px;
+  background: var(--sf-accent-soft);
+  color: var(--sf-accent);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+/* A task list: the box, then the words (the official extension's own markup). */
+.wiki-editor-content ul[data-type='taskList'] { list-style: none; padding-left: 0; }
+.wiki-editor-content ul[data-type='taskList'] li { display: flex; align-items: flex-start; gap: 0.6em; margin: 0.25em 0; }
+.wiki-editor-content ul[data-type='taskList'] li > label { flex: none; margin-top: 0.3em; user-select: none; }
+.wiki-editor-content ul[data-type='taskList'] li > label input { accent-color: var(--sf-accent); width: 15px; height: 15px; }
+.wiki-editor-content ul[data-type='taskList'] li > div { flex: 1; min-width: 0; }
+.wiki-editor-content ul[data-type='taskList'] li > div > p { margin: 0; }
+.wiki-editor-content ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--sf-mute); text-decoration: line-through; }
+
+/* A collapsible section: its toggle, its summary, and its words when open. */
+.wiki-editor-content .wk-details {
+  display: flex;
+  gap: 0.5em;
+  margin: 0.75em 0;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--sf-line);
+  border-radius: 9px;
+  background: var(--sf-well);
+}
+.wiki-editor-content .wk-details > button {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.25em;
+  border-radius: 4px;
+  color: var(--sf-accent);
+  background: transparent;
+  cursor: pointer;
+}
+.wiki-editor-content .wk-details > button::before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: 4px auto 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.wiki-editor-content .wk-details.is-open > button::before { transform: rotate(45deg); margin-top: 3px; }
+.wiki-editor-content .wk-details > div { flex: 1; min-width: 0; }
+.wiki-editor-content .wk-details [data-type='detailsSummary'] { font-weight: 600; }
+.wiki-editor-content .wk-details [data-type='detailsContent'] > :first-child { margin-top: 0.4em; }

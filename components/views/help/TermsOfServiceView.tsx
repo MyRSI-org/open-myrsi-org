@@ -1,17 +1,15 @@
-
-import React, { useMemo } from 'react';
+import React, { useId } from 'react';
 import DOMPurify from 'dompurify';
 import parse from 'html-react-parser';
 import { useConfig } from '../../../contexts/ConfigContext';
-import CallsignChip from '../../shared/ui/CallsignChip';
-
-interface TermsOfServiceViewProps {
-    onBack: () => void;
-}
+import HelpFrame from './HelpFrame';
+import PageBody from '../../shared/ui/surface/PageBody';
+import { ReadFailed, SkeletonRows } from '../../shared/ui';
+import { useTermsOfService } from './termsModel';
 
 const DEFAULT_TOS_CONTENT = `
 <h2>1. Introduction to Services</h2>
-<p>These Terms of Service ("Terms") create an agreement between <strong>you (the "Client")</strong> and <strong>the Organization</strong>.</p>
+<p>These Terms of Service ("Terms") create an agreement between <strong>you (the "Client")</strong> and <strong>the Organisation</strong>.</p>
 <p>By submitting a request through the Operations Portal, the Client acknowledges and accepts these Terms.</p>
 <p>We provide the following service categories:</p>
 <ul>
@@ -26,73 +24,56 @@ const DEFAULT_TOS_CONTENT = `
 <p>We <strong>cannot guarantee</strong> immediate response or successful completion of any requested task.</p>
 
 <h2>3. Limitations of Liability</h2>
-<p>To the fullest extent permitted under UEE Civil Code, the Organization is <strong>not liable</strong> for loss of ships, vehicles, equipment, or in-game currency.</p>
+<p>To the fullest extent permitted under UEE Civil Code, the Organisation is <strong>not liable</strong> for loss of ships, vehicles, equipment, or in-game currency.</p>
 `;
 
-const TermsOfServiceView: React.FC<TermsOfServiceViewProps> = ({ onBack }) => {
+/**
+ * The org's terms for its clients: a page of Help (its tab). They are the org's own terms for the clients it serves, so the page says whose they are in its title and one line. The
+ * org's own words (Admin, Terms) or the default ones, on one reading column; the page scrolls at the window's edge.
+ */
+const TermsOfServiceView: React.FC = () => {
     const { brandingConfig } = useConfig();
-    const orgName = brandingConfig.name || "Organisation";
-
-    // Use configured TOS or fallback to default
-    const tosContent = useMemo(() => {
-        const rawContent = brandingConfig.termsOfService || DEFAULT_TOS_CONTENT;
-        return rawContent;
-    }, [brandingConfig.termsOfService]);
+    const named = brandingConfig.name?.trim() || null;
+    const title = named !== null ? `${named} terms for clients` : 'Terms for clients';
+    const titleId = useId();
+    // For a viewer whose settings left the text behind it is read as the page opens (subset=terms_of_service). Until it lands the
+    // column is a skeleton; a failed read says so with Try again, never the default terms in the org's place. A Client's and a
+    // branding editor's settings carry the text (termsRideWithSettings): drawn from there, nothing read.
+    const bundled = typeof brandingConfig.termsOfService === 'string' ? brandingConfig.termsOfService : null;
+    const read = useTermsOfService(bundled === null);
+    const terms = bundled ?? (read.state.status === 'ok' ? read.state.data : null);
+    // An org that wrote no terms shows MyRSI's default ones, and the line says so: never "Published by" the org.
+    const own = terms !== null && terms.trim() !== '';
+    const tosContent = own ? terms : DEFAULT_TOS_CONTENT;
 
     return (
-        <div className="h-full flex flex-col overflow-hidden animate-fade-in">
-            <div className="shrink-0 relative overflow-hidden border-b border-white/5 bg-linear-to-b from-sky-950/30 via-slate-950/80 to-slate-950">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[400px] bg-sky-500/10 rounded-full blur-[120px] pointer-events-none" aria-hidden />
-
-                <div className="relative px-4 sm:px-8 pt-10 pb-8">
-                    <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-                        <div className="min-w-0">
-                            <CallsignChip label="MODULE · TERMS OF SERVICE" icon="fa-file-contract" accent="sky" />
-                            <h1 className="mt-3 text-3xl sm:text-4xl font-black text-white tracking-tight leading-tight">
-                                Terms of Service
-                            </h1>
-                            <p className="mt-2 text-sm text-slate-400 max-w-2xl">
-                                {orgName} · Service agreement between the Client and the Organization.
-                            </p>
-                        </div>
-                        <div className="flex shrink-0">
-                            <button
-                                onClick={onBack}
-                                className="flex items-center gap-2 px-3 py-2 text-xs font-bold uppercase tracking-widest text-slate-300 bg-slate-900/60 border border-slate-700 rounded-lg hover:border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-300 transition-colors"
-                            >
-                                <i className="fa-solid fa-arrow-left"></i> Back to Help
-                            </button>
-                        </div>
-                    </div>
-                </div>
+        <HelpFrame tab="tos">
+            <div className="min-h-0 flex-1 overflow-y-auto" data-page-scroll="">
+                <PageBody width="read" className="py-4 sm:py-6 lg:py-8">
+                    <article aria-labelledby={titleId} className="rounded-xl border border-line bg-panel p-5 sm:p-8 md:p-10">
+                        <header className="mb-6 border-b border-line-2 pb-4">
+                            <h2 id={titleId} className="m-0 text-[20px] font-semibold leading-tight tracking-[-0.01em] text-accent md:text-[24px]">{title}</h2>
+                            {terms !== null && (
+                                <p className="m-0 mt-2 text-[13.5px] leading-relaxed text-mute" data-tos-publisher="">
+                                    {own
+                                        ? `Published by ${named ?? 'this organisation'} for its clients.`
+                                        : `${named ?? 'This organisation'} has not written its own terms, so these are MyRSI's default terms for clients.`}
+                                </p>
+                            )}
+                        </header>
+                        {terms !== null ? (
+                            <div className="wiki-editor-content tos-content max-w-none">
+                                {parse(DOMPurify.sanitize(tosContent))}
+                            </div>
+                        ) : read.state.status === 'unavailable' ? (
+                            <ReadFailed what="the terms for clients" onRetry={read.reload} data-testid="tos-read-failed" />
+                        ) : (
+                            <SkeletonRows rows={6} ragged bar="h-3" label="Reading the terms for clients" data-testid="tos-reading" />
+                        )}
+                    </article>
+                </PageBody>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full">
-                <div className="bg-slate-900/80 backdrop-blur-md border border-slate-700/50 rounded-xl p-6 md:p-10 shadow-lg">
-                    <div className="text-center mb-8 border-b border-white/5 pb-6">
-                        <h2 className="text-2xl md:text-3xl font-black text-white uppercase tracking-wide">{orgName}</h2>
-                        <p className="text-sky-300 font-black uppercase tracking-[0.2em] text-[10px] mt-2">Terms of Service Protocol</p>
-                    </div>
-
-                    <div
-                        className="prose prose-invert prose-base max-w-none
-                        prose-headings:text-sky-300 prose-headings:font-bold prose-headings:uppercase prose-headings:border-b prose-headings:border-white/5 prose-headings:pb-2 prose-headings:mt-8
-                        prose-p:text-slate-300 prose-p:leading-relaxed
-                        prose-li:text-slate-300
-                        prose-strong:text-white prose-strong:font-bold"
-                    >
-                        {/* DOMPurify-sanitized, then rendered to React elements via
-                            html-react-parser — no raw HTML injection. */}
-                        {parse(DOMPurify.sanitize(tosContent))}
-                    </div>
-
-                    <div className="text-center text-slate-600 text-[10px] pt-8 mt-10 border-t border-white/5 font-mono uppercase tracking-widest">
-                        <p>End of File</p>
-                        <p>{orgName} {'//'} Operations Division</p>
-                    </div>
-                </div>
-            </div>
-        </div>
+        </HelpFrame>
     );
 };
 

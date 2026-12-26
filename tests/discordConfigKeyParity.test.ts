@@ -1,234 +1,137 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
-// lib/discordConfigKeys.ts is the ONE registry two disconnected sites derive from:
-// the write allowlist (updateDiscordSettings) and the read-back rebuild
-// (stripSecrets). Before it existed the two had already drifted —
-// defaultOperationAnnounceChannelId saved fine and was then dropped on read-back,
-// which silently disabled the org-wide announce-channel default in
-// CreateOperationWizard.tsx and OpAdministerTab.tsx — and the write path was a raw
-// spread of the client blob, so an admin:config:discord holder could POST
-// botToken/clientSecret/guildId and have them stored as live credentials.
+// =============================================================================
+// discordConfig key parity — the three allowlists must agree
+// =============================================================================
+// A discordConfig key has to be declared in three unrelated places, and missing
+// any one of them fails SILENTLY, in three different ways:
 //
-// Deliberately BEHAVIOURAL, not a source scan: a scan would pass on a file that
-// imports the constants and then ignores them.
+//   1. updateDiscordSettings (lib/db/system.ts)  — save is silently discarded
+//   2. stripSecrets          (api/query.ts)      — saves, reads back blank
+//   3. transformSettingsRow — dropped from an org export
+//
+// They HAD already drifted: the exporter omitted defaultOperationAnnounceChannelId,
+// so an export/import silently lost it. All three now derive from
+// lib/discordConfigKeys.ts, and this test is what keeps them derived.
+//
+// Deliberately BEHAVIOURAL, not a source scan: stripSecrets and
+// transformSettingsRow are both exported, so the actual output can be asserted.
+// A source scan would pass on a file that imports the const and then ignores it.
 
-const h = vi.hoisted(() => ({
-    existing: {} as Record<string, unknown>,
-    upserts: [] as Array<{ key: string; value: Record<string, unknown> }>,
+vi.mock('../lib/supabaseServer.js', () => ({
+    supabase: { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }) },
+    handleSupabaseError: () => undefined,
 }));
-
-vi.mock('../lib/db/common', () => {
-    function builder(_table: string) {
-        const b: any = {};
-        b.select = () => b;
-        b.eq = () => b; b.in = () => b; b.is = () => b; b.order = () => b; b.limit = () => b;
-        b.upsert = (row: { key: string; value: Record<string, unknown> }) => {
-            h.upserts.push(row);
-            return b;
-        };
-        const settle = () => Promise.resolve({ data: { value: h.existing }, error: null });
-        b.maybeSingle = () => settle();
-        b.single = () => settle();
-        b.then = (resolve: any, reject: any) => Promise.resolve({ data: null, error: null }).then(resolve, reject);
-        return b;
-    }
-    return {
-        supabase: { from: (t: string) => builder(t) },
-        handleSupabaseError: ({ error, message }: { error: unknown; message: string }) => { if (error) throw new Error(message); },
-        broadcastToOrg: () => {}, broadcastToChannel: () => {}, getSystemRoles: async () => ({}), safeFetch: async () => [],
-    };
-});
-// Identity crypto so the assertions read the plaintext blob that was merged.
-vi.mock('../lib/crypto', () => ({
-    encryptConfigSecrets: (_k: string, v: unknown) => v,
-    decryptConfigSecrets: (_k: string, v: unknown) => v,
-    encryptSecret: (v: string) => v,
-    decryptSecret: (v: string) => v,
-}));
-vi.mock('../lib/cache', () => ({ cache: { get: () => undefined, set: () => {}, invalidate: () => {}, invalidatePrefix: () => {} }, TTL: {} }));
-vi.mock('../lib/push', () => ({ sendPushToAll: () => {}, sendPushToStaff: () => {}, sendPushToPermission: () => {} }));
-vi.mock('../lib/db/seeder', () => ({ seedNewOrganization: async () => {} }));
 
 import {
-    ADMIN_WRITABLE_DISCORD_KEYS,
+    TENANT_WRITABLE_DISCORD_KEYS,
     CLIENT_SAFE_DISCORD_KEYS,
-    DISCORD_SNOWFLAKE_RE,
     normaliseDiscordSnowflake,
+    DISCORD_SNOWFLAKE_RE,
 } from '../lib/discordConfigKeys';
 import { stripSecrets } from '../api/query';
-import { updateDiscordSettings } from '../lib/db/system';
 
-const SNOWFLAKE = '123456789012345678';
+/** A distinct valid snowflake per key, so a mixed-up mapping is visible. */
+function sampleConfig(): Record<string, string> {
+    const out: Record<string, string> = { clientId: 'oauth-app-id' };
+    CLIENT_SAFE_DISCORD_KEYS.forEach((k, i) => {
+        if (k === 'clientId') return;
+        out[k] = String(10000000000000000 + i);
+    });
+    return out;
+}
 
-beforeEach(() => {
-    h.existing = {};
-    h.upserts = [];
-});
-
-const lastUpsert = () => h.upserts[h.upserts.length - 1]!.value;
-
-describe('the registry itself', () => {
-    it('is non-empty and strictly narrower than the client-readable set', () => {
-        // Guards against a vacuous suite: an empty list would satisfy every
-        // derived assertion below.
-        expect(ADMIN_WRITABLE_DISCORD_KEYS.length).toBeGreaterThan(0);
-        expect(CLIENT_SAFE_DISCORD_KEYS.length).toBeGreaterThan(ADMIN_WRITABLE_DISCORD_KEYS.length);
+describe('the shared key lists are coherent', () => {
+    it('is not empty — an empty list would make every assertion below vacuous', () => {
+        expect(TENANT_WRITABLE_DISCORD_KEYS.length).toBeGreaterThan(0);
+        expect(CLIENT_SAFE_DISCORD_KEYS.length).toBeGreaterThan(TENANT_WRITABLE_DISCORD_KEYS.length);
     });
 
-    it('pins the exact admin-writable key set', () => {
-        // A snapshot ON PURPOSE — every other assertion derives from the constant,
-        // so this is the only one that can catch a REMOVAL, and it forces a later
-        // ping-role item to declare its keys deliberately, in this one place.
-        expect([...ADMIN_WRITABLE_DISCORD_KEYS].sort()).toEqual([
+    it('carries exactly the expected keys — adding or removing one is deliberate', () => {
+        // A SNAPSHOT, on purpose. Every other assertion here derives from the const,
+        // so deleting a key shrinks all three allowlists consistently and no
+        // parity check can see it — while the feature that reads that key silently
+        // stops saving. This is the only assertion that catches a removal.
+        expect([...TENANT_WRITABLE_DISCORD_KEYS].sort()).toEqual([
+            'commsLogChannelId',
             'craftingRequestChannelId',
             'defaultOperationAnnounceChannelId',
             'eamChannelId',
             'eamPingRoleId',
             'intelChannelId',
             'newRequestChannelId',
+            'noticeAboutMeChannelId',
+            'noticeOpsDutyChannelId',
+            'noticeOrgBusinessChannelId',
+            'noticeTradeChannelId',
+            'noticeWorkChannelId',
+            'opChannelCategoryId',
             'operationAnnouncePingRoleId',
         ]);
     });
 
-    it('every writable key is also readable back — a write-only key IS the read-back bug', () => {
-        for (const key of ADMIN_WRITABLE_DISCORD_KEYS) {
-            expect(CLIENT_SAFE_DISCORD_KEYS).toContain(key);
+    it('every tenant-writable key is also client-readable', () => {
+        // A key the tenant can write but never read back is the read-back bug by
+        // construction: the field would save and the console would blank it.
+        for (const k of TENANT_WRITABLE_DISCORD_KEYS) {
+            expect(CLIENT_SAFE_DISCORD_KEYS).toContain(k);
         }
     });
 
-    it('never exposes a credential-shaped key to a client', () => {
-        for (const key of CLIENT_SAFE_DISCORD_KEYS) {
-            expect(key).not.toMatch(/secret|token|password|credential/i);
+    it('never includes a credential', () => {
+        for (const k of CLIENT_SAFE_DISCORD_KEYS) {
+            expect(k).not.toMatch(/secret|token|password|credential/i);
         }
-        expect(CLIENT_SAFE_DISCORD_KEYS).not.toContain('botToken');
-        expect(CLIENT_SAFE_DISCORD_KEYS).not.toContain('clientSecret');
-        expect(CLIENT_SAFE_DISCORD_KEYS).not.toContain('guildId');
+        expect(CLIENT_SAFE_DISCORD_KEYS).not.toContain('botToken' as never);
+        expect(CLIENT_SAFE_DISCORD_KEYS).not.toContain('clientSecret' as never);
+        expect(CLIENT_SAFE_DISCORD_KEYS).not.toContain('guildId' as never);
     });
 
-    it('does not let the admin RPC write the OAuth identity', () => {
-        expect(ADMIN_WRITABLE_DISCORD_KEYS).not.toContain('clientId');
-        expect(ADMIN_WRITABLE_DISCORD_KEYS).not.toContain('guildId');
+    it('does not let the tenant write the OAuth identity', () => {
+        expect(TENANT_WRITABLE_DISCORD_KEYS).not.toContain('clientId' as never);
     });
 });
 
-describe('read path — stripSecrets rebuilds discordConfig from the registry', () => {
-    it('returns defaultOperationAnnounceChannelId (the regression)', () => {
-        // It saved correctly and was then dropped by the hard-coded 4-key literal,
-        // blanking the admin console field and leaving both consumers inert:
-        // CreateOperationWizard.tsx (defaultAnnounceChannelId) and
-        // OpAdministerTab.tsx (existingPickerChannelId fallback).
-        const out = stripSecrets({ discordConfig: { defaultOperationAnnounceChannelId: SNOWFLAKE } });
-        expect(out.discordConfig.defaultOperationAnnounceChannelId).toBe(SNOWFLAKE);
-    });
+describe('stripSecrets returns exactly the client-safe keys', () => {
+    it('preserves every client-safe key', () => {
+        const cfg = sampleConfig();
+        const out = stripSecrets({ discordConfig: { ...cfg, botToken: 'tok', clientSecret: 'sec', guildId: 'g' } });
 
-    it('passes every client-safe key through with its own value', () => {
-        // Distinct value per key so a mixed-up mapping is visible, not masked.
-        const src: Record<string, string> = {};
-        CLIENT_SAFE_DISCORD_KEYS.forEach((key, i) => { src[key] = `10000000000000000${i}`; });
-        const out = stripSecrets({ discordConfig: { ...src } });
-        for (const key of CLIENT_SAFE_DISCORD_KEYS) {
-            expect(out.discordConfig[key]).toBe(src[key]);
+        for (const k of CLIENT_SAFE_DISCORD_KEYS) {
+            expect(out.discordConfig[k], `${k} must survive the read path`).toBe(cfg[k]);
         }
     });
 
-    it('drops everything not on the registry, by default', () => {
-        const out = stripSecrets({
-            discordConfig: {
-                clientId: 'cid',
-                intelChannelId: SNOWFLAKE,
-                botToken: 'secret-bot',
-                clientSecret: 'secret-cs',
-                guildId: 'g',
-                enabled: true,
-                somethingNew: 'future-secret',
-            },
-        });
-        const present = Object.keys(out.discordConfig)
-            .filter(k => out.discordConfig[k] !== undefined)
-            .sort();
-        expect(present).toEqual(['clientId', 'intelChannelId']);
-        expect(out.discordConfig.botToken).toBeUndefined();
-        expect(out.discordConfig.somethingNew).toBeUndefined();
+    it('drops everything else, including credentials', () => {
+        const out = stripSecrets({ discordConfig: { ...sampleConfig(), botToken: 'tok', clientSecret: 'sec', guildId: 'g', somethingNew: 'x' } });
+        const returned = Object.keys(out.discordConfig).filter(k => out.discordConfig[k] !== undefined);
+        expect(returned.sort()).toEqual([...CLIENT_SAFE_DISCORD_KEYS].sort());
     });
 });
 
-describe('write path — updateDiscordSettings bounds the write to the registry', () => {
-    it('ignores credential/identity keys an admin RPC tries to inject', async () => {
-        await updateDiscordSettings({
-            intelChannelId: SNOWFLAKE,
-            botToken: 'attacker-token',
-            clientSecret: 'x',
-            guildId: 'g',
-            clientId: 'hijack',
-        });
-        const stored = lastUpsert();
-        expect(stored.intelChannelId).toBe(SNOWFLAKE);
-        expect(stored.botToken).toBeUndefined();
-        expect(stored.clientSecret).toBeUndefined();
-        expect(stored.guildId).toBeUndefined();
-        expect(stored.clientId).toBeUndefined();
+describe('snowflake normalisation', () => {
+    it('accepts 17-19 digits', () => {
+        expect(normaliseDiscordSnowflake('12345678901234567', 'x')).toBe('12345678901234567');
+        expect(normaliseDiscordSnowflake('1234567890123456789', 'x')).toBe('1234567890123456789');
+        expect(DISCORD_SNOWFLAKE_RE.test('123456789012345678')).toBe(true);
     });
 
-    it('BOUNDS the write without deleting existing keys', async () => {
-        // A self-host that configured its credentials into settings.discordConfig
-        // (a supported path — lib/secrets.ts serves them) must not lose them on the
-        // admin's next channel save.
-        h.existing = { botToken: 'enc-bot', enabled: false };
-        await updateDiscordSettings({ intelChannelId: SNOWFLAKE });
-        const stored = lastUpsert();
-        expect(stored.botToken).toBe('enc-bot');
-        expect(stored.enabled).toBe(false);
-        expect(stored.intelChannelId).toBe(SNOWFLAKE);
+    it('treats empty and null as an explicit clear', () => {
+        expect(normaliseDiscordSnowflake('', 'x')).toBeNull();
+        expect(normaliseDiscordSnowflake('   ', 'x')).toBeNull();
+        expect(normaliseDiscordSnowflake(null, 'x')).toBeNull();
+        expect(normaliseDiscordSnowflake(undefined, 'x')).toBeNull();
     });
 
-    it('refuses a junk id at the boundary, naming the field', async () => {
-        await expect(updateDiscordSettings({ intelChannelId: '#general' })).rejects.toThrow(/intelChannelId/);
-        expect(h.upserts).toHaveLength(0);
-    });
-
-    it('lets an UNCHANGED legacy value through so it cannot block saving a different field', async () => {
-        // The settings tab posts all four fields on every save, so validating
-        // unconditionally would let one pre-validation junk value permanently lock
-        // the deployment out of saving any Discord setting.
-        h.existing = { newRequestChannelId: 'legacy-junk' };
-        await expect(updateDiscordSettings({
-            newRequestChannelId: 'legacy-junk',
-            intelChannelId: SNOWFLAKE,
-        })).resolves.toBeUndefined();
-        const stored = lastUpsert();
-        expect(stored.newRequestChannelId).toBe('legacy-junk');
-        expect(stored.intelChannelId).toBe(SNOWFLAKE);
-    });
-
-    it("treats '' as an explicit clear", async () => {
-        h.existing = { eamChannelId: SNOWFLAKE };
-        await updateDiscordSettings({ eamChannelId: '' });
-        expect(lastUpsert().eamChannelId).toBeFalsy();
-    });
-});
-
-describe('normaliseDiscordSnowflake', () => {
-    it('accepts 17-19 digit ids and trims', () => {
-        expect(normaliseDiscordSnowflake('12345678901234567', 'f')).toBe('12345678901234567');
-        expect(normaliseDiscordSnowflake('1234567890123456789', 'f')).toBe('1234567890123456789');
-        expect(normaliseDiscordSnowflake(`  ${SNOWFLAKE}  `, 'f')).toBe(SNOWFLAKE);
-    });
-
-    it('reads empty/absent as a clear, not an error', () => {
-        expect(normaliseDiscordSnowflake('', 'f')).toBeNull();
-        expect(normaliseDiscordSnowflake('   ', 'f')).toBeNull();
-        expect(normaliseDiscordSnowflake(null, 'f')).toBeNull();
-        expect(normaliseDiscordSnowflake(undefined, 'f')).toBeNull();
-    });
-
-    it('throws on anything that is not a snowflake, naming the field', () => {
+    it('refuses anything that is not a snowflake, naming the field', () => {
+        // These are interpolated into `/channels/${id}/messages` and into mention
+        // markup, so junk must not be storable.
         for (const bad of ['general', '#general', '123', '12345678901234567890', 'abc123def456ghi789', '123456789012345678x']) {
-            expect(() => normaliseDiscordSnowflake(bad, 'eamChannelId')).toThrow(/eamChannelId/);
+            expect(() => normaliseDiscordSnowflake(bad, 'intelChannelId'), bad).toThrow(/intelChannelId/);
         }
     });
 
-    it('exposes the same regex the mention builder validates role ids with', () => {
-        expect(DISCORD_SNOWFLAKE_RE.test(SNOWFLAKE)).toBe(true);
-        expect(DISCORD_SNOWFLAKE_RE.test('nope')).toBe(false);
+    it('trims surrounding whitespace rather than rejecting it', () => {
+        expect(normaliseDiscordSnowflake('  123456789012345678  ', 'x')).toBe('123456789012345678');
     });
 });

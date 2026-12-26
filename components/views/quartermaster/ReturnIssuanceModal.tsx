@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import WindowFrame from '../../layout/WindowFrame';
 import { useData } from '../../../contexts/DataContext';
 import type { QmIssuance } from '../../../types';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { ActionButton, Field, Modal, Segmented, TextArea, TextInput, refusalWords } from '../../shared/ui';
+import { useDiscardQuestion } from '../../shared/useDiscardQuestion';
 
 interface Props {
     issuance: QmIssuance;
@@ -11,6 +12,12 @@ interface Props {
 }
 
 type ReturnOutcome = 'returned_on_time' | 'returned_late' | 'returned_damaged';
+
+const OUTCOMES = [
+    { value: 'returned_on_time', label: 'On time' },
+    { value: 'returned_late', label: 'Late' },
+    { value: 'returned_damaged', label: 'Damaged' },
+] as const;
 
 export default function ReturnIssuanceModal({ issuance, onClose, onSubmitted }: Props) {
     const { rpcAction } = useData();
@@ -21,6 +28,8 @@ export default function ReturnIssuanceModal({ issuance, onClose, onSubmitted }: 
     const [returnedQty, setReturnedQty] = useState(String(issuance.quantity));
     const [notes, setNotes] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const confirmDiscard = useDiscardQuestion();
 
     const qty = Math.trunc(Number(returnedQty));
     const valid = Number.isFinite(qty) && qty >= 0 && qty <= issuance.quantity;
@@ -29,6 +38,7 @@ export default function ReturnIssuanceModal({ issuance, onClose, onSubmitted }: 
     const submit = async () => {
         if (!valid || submitting) return;
         setSubmitting(true);
+        setRefusal(null);
         try {
             await rpcAction('qm:return_issuance', {
                 issuanceId: issuance.id,
@@ -36,91 +46,68 @@ export default function ReturnIssuanceModal({ issuance, onClose, onSubmitted }: 
                 outcome,
                 notes: notes.trim() || undefined,
             });
-            addToast('Issuance closed', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
+            addToast('Issuance closed', <i className="fa-solid fa-check" />, 'bg-ok/10 text-ok border-ok/50');
             onSubmitted();
         } catch (err: any) {
-            addToast('Return failed', <i className="fa-solid fa-xmark" />, 'bg-red-500/10 text-red-400 border-red-500/50', {
-                description: err?.message,
-            });
+            setRefusal(refusalWords(err, 'Could not record the return. Try again.'));
         } finally {
             setSubmitting(false);
         }
     };
 
-    return (
-        <WindowFrame
-            isOpen
-            onClose={onClose}
-            title="Return Issuance"
-            subtitle={`${issuance.quantity}× ${itemName}`}
-            icon="fa-solid fa-rotate-left"
-            color="green"
-            width="max-w-md"
-        >
-            <div className="p-5 space-y-4">
-                <div>
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400">Outcome</span>
-                    <div className="mt-1 grid grid-cols-1 gap-2">
-                        {(['returned_on_time', 'returned_late', 'returned_damaged'] as ReturnOutcome[]).map((o) => (
-                            <button
-                                key={o}
-                                type="button"
-                                onClick={() => setOutcome(o)}
-                                className={`text-left px-3 py-2 rounded-lg border text-[11px] font-bold uppercase tracking-widest ${
-                                    outcome === o
-                                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-100'
-                                        : 'bg-slate-900 border-white/10 text-slate-300 hover:border-white/20'
-                                }`}
-                            >
-                                {o.replace(/_/g, ' ')}
-                            </button>
-                        ))}
-                    </div>
-                </div>
+    // Esc, the backdrop and the X ask before dropping what was typed.
+    const dirty = notes.trim() !== '';
 
-                <label className="block">
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400">Returned quantity</span>
-                    <input
+    return (
+        <Modal
+            open
+            onClose={onClose}
+            busy={submitting}
+            dirty={dirty}
+            confirmDiscard={confirmDiscard}
+            refusal={refusal}
+            eyebrow={`${issuance.quantity}× ${itemName}`}
+            title="Return issuance"
+            onSubmit={() => { void submit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={submitting}>Cancel</ActionButton>
+                    <ActionButton type="submit" loading={submitting} disabled={!valid || submitting}>Close issuance</ActionButton>
+                </>
+            )}
+        >
+            <div className="flex flex-col gap-4">
+                <Field label="Outcome" control={false}>
+                    <Segmented label="Outcome" options={OUTCOMES} value={outcome} onChange={(v) => setOutcome(v as ReturnOutcome)} />
+                </Field>
+                <Field
+                    label="Returned quantity"
+                    hint={valid && qty < issuance.quantity
+                        ? `${issuance.quantity - qty} of ${issuance.quantity} not returned. Say why in the notes.`
+                        : 'Full quantity returned.'}
+                    error={valid ? undefined : `Between 0 and ${issuance.quantity}.`}
+                >
+                    <TextInput
                         type="number"
                         inputMode="numeric"
                         min={0}
                         max={issuance.quantity}
                         value={returnedQty}
                         onChange={(e) => setReturnedQty(e.target.value)}
-                        className="mt-1 w-full bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono"
+                        className="font-mono"
                     />
-                    <span className="text-[10px] text-slate-500 mt-1 block">
-                        {qty < issuance.quantity
-                            ? `${issuance.quantity - qty} of ${issuance.quantity} not returned — track via notes.`
-                            : 'Full quantity returned.'}
-                    </span>
-                </label>
-
-                <label className="block">
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-slate-400">Notes (optional)</span>
-                    <textarea
+                </Field>
+                <Field label="Notes">
+                    <TextArea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         rows={3}
                         maxLength={400}
-                        placeholder="Anything relevant about condition, timing, damage?"
-                        className="mt-1 w-full bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                        placeholder="Condition, timing, damage"
+                        className="resize-none"
                     />
-                </label>
-
-                <div className="flex justify-end gap-2 pt-2">
-                    <button onClick={onClose} className="px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-white">
-                        Cancel
-                    </button>
-                    <button
-                        onClick={submit}
-                        disabled={!valid || submitting}
-                        className="px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-widest bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                        {submitting ? 'Closing…' : 'Close Issuance'}
-                    </button>
-                </div>
+                </Field>
             </div>
-        </WindowFrame>
+        </Modal>
     );
 }

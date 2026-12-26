@@ -12,17 +12,9 @@ export interface FilterPopoverProps {
     selected: Set<number>;
     onToggle: (id: number) => void;
     onClear: () => void;
-    /** Tailwind colour token used for the active state border/text. */
-    accent?: 'emerald' | 'amber' | 'sky';
 }
 
-const ACCENT_CLASSES: Record<NonNullable<FilterPopoverProps['accent']>, string> = {
-    emerald: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
-    amber: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
-    sky: 'bg-sky-500/10 text-sky-300 border-sky-500/30',
-};
-
-const FilterPopover: React.FC<FilterPopoverProps> = ({ label, icon, options, selected, onToggle, onClear, accent = 'emerald' }) => {
+const FilterPopover: React.FC<FilterPopoverProps> = ({ label, icon, options, selected, onToggle, onClear }) => {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
 
@@ -45,10 +37,10 @@ const FilterPopover: React.FC<FilterPopoverProps> = ({ label, icon, options, sel
             <button
                 type="button"
                 onClick={() => setOpen(o => !o)}
-                className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                className={`flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] font-medium transition-colors outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line ${
                     count > 0
-                        ? ACCENT_CLASSES[accent]
-                        : 'bg-slate-900/60 text-slate-400 border-slate-700 hover:text-slate-200'
+                        ? 'border-accent-line bg-accent-soft text-accent'
+                        : 'border-line bg-ghost text-mute hover:border-line-strong hover:text-ink'
                 }`}
             >
                 <i className={`fa-solid ${icon} text-[10px]`}></i>
@@ -56,25 +48,25 @@ const FilterPopover: React.FC<FilterPopoverProps> = ({ label, icon, options, sel
                 <i className={`fa-solid fa-chevron-${open ? 'up' : 'down'} text-[8px] opacity-60`}></i>
             </button>
             {open && (
-                <div className="absolute z-30 top-full left-0 mt-1 w-56 max-h-72 overflow-y-auto custom-scrollbar bg-slate-900 border border-slate-700 rounded-lg shadow-xl shadow-black/50 p-2 animate-fade-in">
+                <div className="absolute z-30 top-full left-0 mt-1 w-56 max-h-72 overflow-y-auto custom-scrollbar rounded-lg border border-line-strong bg-panel p-2 shadow-lift animate-rise">
                     {count > 0 && (
                         <button
                             type="button"
                             onClick={onClear}
-                            className="w-full text-left text-[10px] font-bold text-slate-500 hover:text-amber-300 uppercase tracking-wider px-2 py-1 rounded-sm hover:bg-slate-800/50 transition-colors mb-1"
+                            className="w-full mb-1 rounded-sm px-2 py-1 text-left text-[12px] font-medium text-mute transition-colors hover:bg-panel-2 hover:text-ink"
                         >
                             <i className="fa-solid fa-xmark mr-1"></i>Clear all
                         </button>
                     )}
                     {options.length === 0 ? (
-                        <p className="text-[11px] text-slate-600 italic p-2">No {label.toLowerCase()}s defined.</p>
+                        <p className="m-0 p-2 text-[12px] text-dim">No {label.toLowerCase()}s defined.</p>
                     ) : options.map(opt => (
-                        <label key={opt.id} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-white p-1.5 rounded-sm hover:bg-slate-800/50 transition-colors">
+                        <label key={opt.id} className="flex items-center gap-2 cursor-pointer rounded-sm p-1.5 text-[12.5px] text-ink-2 transition-colors hover:bg-panel-2 hover:text-ink">
                             <input
                                 type="checkbox"
                                 checked={selected.has(opt.id)}
                                 onChange={() => onToggle(opt.id)}
-                                className="rounded-sm bg-slate-800 border-slate-600 text-emerald-500 focus:ring-0"
+                                className="size-4 rounded-sm accent-accent"
                             />
                             <span className="truncate">{opt.name}</span>
                         </label>

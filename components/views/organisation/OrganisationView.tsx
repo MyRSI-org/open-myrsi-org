@@ -3,23 +3,30 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { useMembers } from '../../../contexts/MembersContext';
 import { OrganizationalUnit } from '../../../types';
 import { buildUnitTree, type UnitNode } from '../../../lib/unitTree';
-import HeroShell from '../../shared/ui/HeroShell';
-import HeroStat from '../../shared/ui/HeroStat';
-import EmptyState from '../../shared/ui/EmptyState';
-import { useNotification } from '../../../contexts/NotificationContext';
-import { useNavigation } from '../../../contexts/NavigationContext';
+import { useNavActions } from '../../../contexts/useNavActions';
+import { MetaFacts } from '../../shared/nav/TabModuleNav';
+import ModuleHeader from '../../shared/ui/surface/ModuleHeader';
+import ActionButton from '../../shared/ui/surface/ActionButton';
+import Chip from '../../shared/ui/surface/Chip';
+import FilterBar from '../../shared/ui/surface/FilterBar';
+import MemberChip from '../../shared/ui/surface/MemberChip';
+import { KIT_FOCUS, grouped, nounFor } from '../../shared/ui/surface/filterKit';
+import { cx } from '../../shared/ui/surface/cx';
+import { rosterUnread } from '../../shared/rosterUnread';
+import { FOCUS_TO_HEADING } from '../../shared/focusHome';
+import PageBody from '../../shared/ui/surface/PageBody';
 
-// Org chart view. Renders the unit hierarchy as a connected tree:
-// indentation + L-shaped connector lines (├ / └ style) + per-tier accent +
-// collapsible subtrees. Indent stays at ~20px per depth level so even deeply
-// nested orgs don't trigger horizontal scroll on narrow screens; long names
-// truncate inside their card.
+// Org chart view. Renders the unit hierarchy as a connected tree: indentation and L-shaped connector lines (├ / └), a rail in
+// its tier's hue on each row, collapsible subtrees. The indent stays at ~20px a level so even a deeply nested org never scrolls
+// sideways on a narrow screen; long names truncate inside their row. The kit's module header names the page as the sidebar and
+// the app bar do (Org Chart), its figures the header's facts; the kit filter bar searches, and opens or folds the whole tree.
 
 const OrganisationView: React.FC = () => {
-    const { units, members } = useMembers();
+    const { units, unitsLanded, members, usersMeta, rosterState, refreshRoster } = useMembers();
+    // No roster read: no unit's tally is known, so none is drawn.
+    const tally = !rosterUnread(rosterState, members.length);
     const { currentUser, hasPermission } = useAuth();
-    const { addToast } = useNotification();
-    const { viewUnitDetail } = useNavigation();
+    const { viewUnitDetail } = useNavActions();
     const [search, setSearch] = useState('');
     const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
 
@@ -36,7 +43,7 @@ const OrganisationView: React.FC = () => {
 
     const tree = useMemo(() => buildUnitTree(units), [units]);
 
-    // Subtree member tally — recursive sum of self + descendants. Cached once
+    // Subtree member tally: recursive sum of self + descendants. Cached once
     // per tree build so each render of the chart doesn't re-walk the forest.
     const subtreeCounts = useMemo(() => {
         const map = new Map<number, number>();
@@ -51,37 +58,33 @@ const OrganisationView: React.FC = () => {
         return map;
     }, [tree, memberCounts]);
 
-    const stats = useMemo(() => {
-        const restricted = units.filter(u => u.isRestricted).length;
-        return {
-            units: units.length,
-            members: members.length,
-            restricted,
-        };
-    }, [units, members]);
+    const restrictedUnits = useMemo(() => units.filter((u) => u.isRestricted).length, [units]);
+
+    const term = search.trim().toLowerCase();
+    const matches = useCallback(
+        (u: OrganizationalUnit) => u.name.toLowerCase().includes(term) || (u.motto || '').toLowerCase().includes(term),
+        [term],
+    );
 
     // Search-aware filter: a node passes if it matches OR any descendant does.
     // Ancestors of a match stay visible so the path to the match is legible.
     const filterTree = useMemo(() => {
-        const term = search.trim().toLowerCase();
         if (!term) return tree;
 
         const filterNode = (node: UnitNode): UnitNode | null => {
             const filteredChildren = node.children.map(filterNode).filter(Boolean) as UnitNode[];
-            const selfMatch = node.name.toLowerCase().includes(term)
-                || (node.motto || '').toLowerCase().includes(term);
-            if (selfMatch || filteredChildren.length > 0) {
+            if (matches(node) || filteredChildren.length > 0) {
                 return { ...node, children: filteredChildren };
             }
             return null;
         };
 
         return tree.map(filterNode).filter(Boolean) as UnitNode[];
-    }, [tree, search]);
+    }, [tree, term, matches]);
 
     // Searching auto-expands so the matched path is visible without the user
     // having to manually open every ancestor.
-    const effectiveCollapsed = search.trim() ? EMPTY_SET : collapsed;
+    const effectiveCollapsed = term ? EMPTY_SET : collapsed;
 
     const toggleCollapsed = useCallback((id: number) => {
         setCollapsed(prev => {
@@ -103,95 +106,78 @@ const OrganisationView: React.FC = () => {
         setCollapsed(all);
     }, [tree]);
 
-    const handleNodeClick = (unit: OrganizationalUnit) => {
-        const isMember = unit.id === myUnitId;
-        const restricted = !!unit.isRestricted && !isMember && !canViewAll;
-        if (restricted) {
-            addToast(
-                'Restricted Unit',
-                <i className="fa-solid fa-lock"></i>,
-                'bg-amber-500/10 text-amber-300 border-amber-500/30',
-                { description: `${unit.name} is restricted to its members. Contact the unit leader or an admin for access.` }
-            );
-            return;
-        }
-        viewUnitDetail(unit.id);
-    };
+    // Every unit opens its page, a restricted one included: the page is the gate (the server's resolveUnitAccess admits
+    // a member, the lead wherever they sit, and units:view_all).
+    const handleNodeClick = (unit: OrganizationalUnit) => viewUnitDetail(unit.id);
+
+    const foldable = tree.some((n) => n.children.length > 0);
+    const people = `${grouped(members.length)}${usersMeta?.saturated ? '+' : ''}`;
 
     return (
-        <div className="h-full flex flex-col overflow-hidden animate-fade-in">
-            <HeroShell
-                chipLabel="MODULE · ORGANISATION"
-                chipIcon="fa-sitemap"
-                chipAccent="indigo"
-                title="Organisation"
-                subtitle="Browse the unit hierarchy. Open any unit to view its members, feed, and operations."
-                statsCols={3}
-                stats={<>
-                    <HeroStat icon="fa-people-group" label="Units" value={stats.units} accent="indigo" emphasize={stats.units > 0} />
-                    <HeroStat icon="fa-users" label="Personnel" value={stats.members} accent="cyan" emphasize={stats.members > 0} />
-                    <HeroStat icon="fa-lock" label="Restricted" value={stats.restricted} accent="amber" emphasize={stats.restricted > 0} />
-                </>}
+        <div className="h-full flex flex-col overflow-hidden">
+            <ModuleHeader
+                icon="fa-sitemap"
+                title="Org chart"
+                sections={[]}
+                sectionsLabel="Org chart"
+                meta={units.length > 0 ? (
+                    <MetaFacts parts={[
+                        `${grouped(units.length)} ${nounFor(units.length, 'units', 'unit')}`,
+                        members.length > 0 && `${people} personnel`,
+                        restrictedUnits > 0 && `${grouped(restrictedUnits)} restricted`,
+                    ]} />
+                ) : undefined}
             />
 
-            <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar p-4 sm:p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-                    <div className="relative flex-1 max-w-2xl">
-                        <i className="fa-solid fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                        <input
-                            type="search"
-                            placeholder="Search units by name or motto…"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="w-full bg-slate-900/60 text-white pl-12 pr-4 py-2.5 rounded-lg border border-slate-700 outline-hidden placeholder:text-slate-600 font-mono text-sm focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/40 transition-all"
+            <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" data-page-scroll="">
+                <PageBody className="flex flex-col gap-4 py-5 md:py-6">
+                    {units.length > 0 && (
+                        <FilterBar
+                            label="Search the org chart"
+                            search={{ value: search, onChange: setSearch, placeholder: 'Unit name or motto', label: 'Search units' }}
+                            count={{ shown: term ? units.filter(matches).length : units.length, total: units.length, noun: 'units', nounOne: 'unit', narrowedOnly: true }}
+                            // A search opens every path to a match, so there is nothing to open or fold while one is on.
+                            view={foldable && !term ? (
+                                <div className="flex items-center gap-2">
+                                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-angles-down text-[11px]" aria-hidden="true" />} onClick={expandAll}>Expand</ActionButton>
+                                    <ActionButton variant="ghost" size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-angles-up text-[11px]" aria-hidden="true" />} onClick={collapseAll}>Collapse</ActionButton>
+                                </div>
+                            ) : undefined}
+                            onClearAll={() => setSearch('')}
                         />
-                    </div>
-                    <div className="flex gap-2">
-                        <button
-                            type="button"
-                            onClick={expandAll}
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/60 text-slate-300 border border-slate-700 hover:text-white hover:border-indigo-500/30 text-[10px] font-black uppercase tracking-wider transition-colors"
-                        >
-                            <i className="fa-solid fa-angles-down"></i> Expand
-                        </button>
-                        <button
-                            type="button"
-                            onClick={collapseAll}
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900/60 text-slate-300 border border-slate-700 hover:text-white hover:border-indigo-500/30 text-[10px] font-black uppercase tracking-wider transition-colors"
-                        >
-                            <i className="fa-solid fa-angles-up"></i> Collapse
-                        </button>
-                    </div>
-                </div>
+                    )}
 
-                {filterTree.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/30">
-                        <EmptyState
-                            icon="fa-sitemap"
-                            accent="indigo"
-                            heading={search ? 'No units match your search' : 'No units defined'}
-                            description={search ? 'Try a different keyword or clear the search.' : 'An admin can create units in the Org Management settings.'}
-                        />
-                    </div>
-                ) : (
-                    <div className="rounded-xl border border-slate-800/70 bg-slate-950/40 backdrop-blur-xs p-2 sm:p-3 overflow-x-hidden space-y-3">
-                        {filterTree.map((node) => (
-                            <UnitTreeBranch
-                                key={node.id}
-                                node={node}
-                                depth={0}
-                                isRoot
-                                memberCounts={memberCounts}
-                                subtreeCounts={subtreeCounts}
-                                myUnitId={myUnitId}
-                                canViewAll={canViewAll}
-                                collapsed={effectiveCollapsed}
-                                onToggle={toggleCollapsed}
-                                onClick={handleNodeClick}
-                            />
-                        ))}
-                    </div>
-                )}
+                    {!unitsLanded ? (
+                        // Units no read has carried are not "none" (a failed list is left off the answer).
+                        <div ref={FOCUS_TO_HEADING} role="status" className="flex flex-col items-center gap-2 rounded-[12px] border border-line bg-panel px-6 py-12 text-center" data-testid="org-chart-unread">
+                            <p className="text-[13px] text-ink-2">Units couldn&apos;t be read.</p>
+                            <ActionButton variant="link" size="sm" className="max-md:min-h-11" onClick={() => { void refreshRoster(); }}>Try again</ActionButton>
+                        </div>
+                    ) : filterTree.length === 0 ? (
+                        <div ref={FOCUS_TO_HEADING} className="flex flex-col items-center gap-2 rounded-[12px] border border-line bg-panel px-6 py-12 text-center" data-testid="org-chart-empty">
+                            <p className="text-[13px] text-ink-2">{term ? 'No unit matches that search.' : 'No units yet.'}</p>
+                            {term && <ActionButton variant="link" size="sm" onClick={() => setSearch('')}>Clear the search</ActionButton>}
+                        </div>
+                    ) : (
+                        <ul aria-label="Units" className="m-0 flex list-none flex-col gap-3 p-0">
+                            {filterTree.map((node) => (
+                                <UnitTreeBranch
+                                    key={node.id}
+                                    node={node}
+                                    depth={0}
+                                    memberCounts={memberCounts}
+                                    subtreeCounts={subtreeCounts}
+                                    tally={tally}
+                                    myUnitId={myUnitId}
+                                    canViewAll={canViewAll}
+                                    collapsed={effectiveCollapsed}
+                                    onToggle={toggleCollapsed}
+                                    onClick={handleNodeClick}
+                                />
+                            ))}
+                        </ul>
+                    )}
+                </PageBody>
             </div>
         </div>
     );
@@ -202,9 +188,12 @@ const EMPTY_SET: ReadonlySet<number> = new Set();
 interface UnitTreeBranchProps {
     node: UnitNode;
     depth: number;
-    isRoot?: boolean;
+    /** The last of its parent's children (its trunk stops at its own row). */
+    isLast?: boolean;
     memberCounts: Map<number, number>;
     subtreeCounts: Map<number, number>;
+    /** The roster was read: without it a unit's figures are not drawn. */
+    tally: boolean;
     myUnitId: number | null;
     canViewAll: boolean;
     collapsed: ReadonlySet<number>;
@@ -212,175 +201,131 @@ interface UnitTreeBranchProps {
     onClick: (unit: OrganizationalUnit) => void;
 }
 
-// Per-tier accent colours. Index by depth (capped at last entry). The accent
-// rides the left border of the card AND the chevron tint so the user can
-// follow vertical bands at a glance even on a deep tree.
-const TIER = [
-    { border: 'border-l-indigo-500/70',  glow: 'shadow-indigo-500/10',  text: 'text-indigo-300',  bg: 'bg-indigo-500/10',  ring: 'ring-indigo-500/30' },
-    { border: 'border-l-cyan-500/70',    glow: 'shadow-cyan-500/10',    text: 'text-cyan-300',    bg: 'bg-cyan-500/10',    ring: 'ring-cyan-500/30' },
-    { border: 'border-l-emerald-500/70', glow: 'shadow-emerald-500/10', text: 'text-emerald-300', bg: 'bg-emerald-500/10', ring: 'ring-emerald-500/30' },
-    { border: 'border-l-amber-500/70',   glow: 'shadow-amber-500/10',   text: 'text-amber-300',   bg: 'bg-amber-500/10',   ring: 'ring-amber-500/30' },
-    { border: 'border-l-fuchsia-500/70', glow: 'shadow-fuchsia-500/10', text: 'text-fuchsia-300', bg: 'bg-fuchsia-500/10', ring: 'ring-fuchsia-500/30' },
-] as const;
+// The tier's hue, by depth (capped at the last): the rail down a row's left edge and nothing else, so the eye can follow the
+// vertical bands on a deep tree.
+const RAIL = ['border-l-accent', 'border-l-info', 'border-l-ok', 'border-l-warn', 'border-l-alert'] as const;
 
 const UnitTreeBranch: React.FC<UnitTreeBranchProps> = ({
-    node, depth, isRoot, memberCounts, subtreeCounts, myUnitId, canViewAll, collapsed, onToggle, onClick,
+    node, depth, isLast = false, memberCounts, subtreeCounts, tally, myUnitId, canViewAll, collapsed, onToggle, onClick,
 }) => {
+    const { memberById } = useMembers();
     const isMember = node.id === myUnitId;
     const restricted = !!node.isRestricted && !isMember && !canViewAll;
     const ownCount = memberCounts.get(node.id) || 0;
     const subtreeTotal = subtreeCounts.get(node.id) || 0;
     const hasChildren = node.children.length > 0;
     const isCollapsed = collapsed.has(node.id);
-    const tier = TIER[Math.min(depth, TIER.length - 1)];
+    const below = hasChildren && subtreeTotal !== ownCount;
 
     return (
-        <div className="relative">
-            {/* Row: chevron column + card. Row height drives the connector
-                anchor for children below — keep py compact and consistent. */}
-            <div className="flex items-stretch gap-1.5 sm:gap-2 group/row">
-                {/* Chevron rail. Always 22px so connector geometry stays stable
+        <li className={cx('relative', depth > 0 && 'pl-[20px] pt-3 sm:pl-[24px]')}>
+            {/* A child draws its own L: the trunk down from its parent's chevron column and the stub into its own, at the middle
+                of its 60px row under the 12px gap (42px). The last child's trunk stops there, so it never dangles past the leaf. */}
+            {depth > 0 && (
+                <>
+                    <span aria-hidden="true" className="absolute left-[10px] top-0 w-px bg-line-strong sm:left-[12px]" style={{ height: isLast ? '42px' : '100%' }} />
+                    <span aria-hidden="true" className="absolute left-[10px] top-[42px] h-px w-[10px] bg-line-strong sm:left-[12px] sm:w-[12px]" />
+                </>
+            )}
+            {/* Row: chevron column + card. The card's height is the connector's anchor. */}
+            <div className="flex items-stretch gap-1.5 sm:gap-2">
+                {/* Chevron rail. Always the same width so connector geometry stays stable
                     whether or not this node has children. */}
-                <button
-                    type="button"
-                    onClick={hasChildren ? () => onToggle(node.id) : undefined}
-                    aria-label={hasChildren ? (isCollapsed ? `Expand ${node.name}` : `Collapse ${node.name}`) : undefined}
-                    aria-expanded={hasChildren ? !isCollapsed : undefined}
-                    tabIndex={hasChildren ? 0 : -1}
-                    className={`shrink-0 w-5 sm:w-6 self-stretch flex items-start justify-center pt-[18px] ${
-                        hasChildren ? `cursor-pointer ${tier.text} hover:brightness-125` : 'cursor-default text-transparent pointer-events-none'
-                    }`}
-                >
-                    <i className={`fa-solid ${isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down'} text-[10px] transition-transform`}></i>
-                </button>
+                {hasChildren ? (
+                    <button
+                        type="button"
+                        onClick={() => onToggle(node.id)}
+                        aria-label={isCollapsed ? `Expand ${node.name}` : `Collapse ${node.name}`}
+                        aria-expanded={!isCollapsed}
+                        className={cx('flex w-5 shrink-0 items-center justify-center self-stretch rounded-md text-mute transition-colors duration-150 hover:text-ink sm:w-6', KIT_FOCUS)}
+                    >
+                        <i aria-hidden="true" className={cx('fa-solid text-[10px]', isCollapsed ? 'fa-chevron-right' : 'fa-chevron-down')} />
+                    </button>
+                ) : <span aria-hidden="true" className="w-5 shrink-0 sm:w-6" />}
 
+                {/* Card */}
                 <button
                     type="button"
                     onClick={() => onClick(node)}
-                    className={`flex-1 min-w-0 flex items-center gap-2.5 sm:gap-3 pl-2.5 sm:pl-3 pr-3 py-4 sm:py-5 rounded-lg border-l-[3px] ${tier.border} border-y border-r transition-all text-left shadow-xs ${tier.glow} ${
-                        restricted
-                            ? 'bg-slate-900/40 border-y-amber-500/15 border-r-amber-500/15 hover:border-y-amber-500/30 hover:border-r-amber-500/30'
-                            : 'bg-slate-900/70 border-y-slate-700/40 border-r-slate-700/40 hover:bg-slate-800/60 hover:border-y-indigo-500/40 hover:border-r-indigo-500/40 hover:shadow-md'
-                    } ${isMember ? `ring-1 ${tier.ring}` : ''}`}
+                    data-unit-row={node.id}
+                    className={cx(
+                        'group/row flex min-h-[60px] min-w-0 flex-1 items-center gap-3 rounded-[11px] border border-l-[3px] border-line bg-panel py-2.5 pl-3 pr-3.5 text-left transition-colors duration-150 hover:border-y-line-strong hover:border-r-line-strong hover:bg-panel-2',
+                        RAIL[Math.min(depth, RAIL.length - 1)],
+                        KIT_FOCUS,
+                    )}
                 >
-                    <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center shrink-0 border ${
-                        isMember ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-slate-700 bg-slate-950/60'
-                    }`}>
-                        {node.logoUrl ? (
-                            <img src={node.logoUrl} className="w-full h-full object-cover rounded-lg" alt="" />
-                        ) : (
-                            <i className={`fa-solid fa-shield-halved ${isMember ? 'text-emerald-300' : 'text-slate-500'}`}></i>
-                        )}
-                    </div>
+                    {/* Logo */}
+                    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-line bg-well sm:size-10">
+                        {node.logoUrl
+                            ? <img src={node.logoUrl} className="size-full object-cover" alt="" />
+                            : <i aria-hidden="true" className={cx('fa-solid fa-shield-halved', isMember ? 'text-accent' : 'text-dim')} />}
+                    </span>
 
-                    <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                            <span className={`text-sm font-bold ${restricted ? 'text-slate-400' : 'text-white'} truncate`}>
-                                {node.name}
-                            </span>
-                            {isRoot ? (
-                                <span className={`text-[9px] font-black ${tier.text} ${tier.bg} border border-current/30 px-1.5 py-0.5 rounded-sm uppercase tracking-wider`}>
-                                    Root
-                                </span>
-                            ) : (
-                                <span className={`hidden sm:inline-block text-[9px] font-mono ${tier.text} opacity-60`}>
-                                    T{depth}
-                                </span>
-                            )}
-                            {isMember && (
-                                <span className="text-[9px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 rounded-sm uppercase tracking-wider">
-                                    Your Unit
-                                </span>
-                            )}
+                    {/* Identity */}
+                    <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className={cx('truncate text-[14px] font-semibold', restricted ? 'text-mute' : 'text-ink')}>{node.name}</span>
+                            {isMember && <Chip tone="accent" size="sm">Your unit</Chip>}
                             {restricted && (
-                                <span className="text-[9px] font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded-sm uppercase tracking-wider flex items-center gap-1">
-                                    <i className="fa-solid fa-lock text-[8px]"></i> Restricted
-                                </span>
+                                <Chip tone="warn" size="sm"><i aria-hidden="true" className="fa-solid fa-lock mr-1 text-[8px]" />Restricted</Chip>
                             )}
-                        </div>
-                        {node.motto && (
-                            <p className="text-[11px] text-slate-500 italic truncate mt-0.5">"{node.motto}"</p>
-                        )}
-                    </div>
+                        </span>
+                        {node.motto && <span className="mt-0.5 block truncate text-[12px] text-mute">{node.motto}</span>}
+                    </span>
 
                     {/* Right metadata. Hides on the narrowest layouts so the
                         card title can claim the row. */}
-                    <div className="hidden sm:flex items-center gap-2.5 shrink-0 text-[10px] font-mono">
-                        {node.leader && (
-                            <span className="hidden md:flex items-center gap-1.5 text-slate-500 max-w-[140px]">
-                                {node.leader.avatarUrl && <img src={node.leader.avatarUrl} className="w-4 h-4 rounded-full object-cover shrink-0" alt="" />}
-                                <span className="text-slate-400 truncate">{node.leader.name}</span>
+                    <span className="hidden shrink-0 items-center gap-3 font-mono text-[11px] tabular-nums text-mute sm:flex">
+                        {/* The lead from the roster (memberById): the units read carries no leader
+                            embed, so `node.leader` was never set and this line never drew. Inside
+                            the row's button the chip is text, not a second control. */}
+                        {typeof node.leaderId === 'number' && memberById.has(node.leaderId) && (
+                            <span className="hidden min-w-0 max-w-[180px] items-center md:flex">
+                                <MemberChip userId={node.leaderId} density="inline" link="none" peek={false} />
                             </span>
                         )}
-                        <span
-                            className="text-slate-500 flex items-center gap-1"
-                            title={hasChildren ? `${ownCount} direct, ${subtreeTotal} including sub-units` : `${ownCount} members`}
+                        {tally && <span
+                            className="flex items-center gap-1.5"
+                            title={below ? `${ownCount} direct, ${subtreeTotal} including sub-units` : `${ownCount} ${nounFor(ownCount, 'members', 'member')}`}
                         >
-                            <i className="fa-solid fa-users text-[9px]"></i>
-                            <span className="text-slate-300">{ownCount}</span>
-                            {hasChildren && subtreeTotal !== ownCount && (
-                                <span className="text-slate-600">/ {subtreeTotal}</span>
-                            )}
-                        </span>
+                            <i aria-hidden="true" className="fa-solid fa-users text-[9px] text-dim" />
+                            <span className="text-ink-2">{ownCount}</span>
+                            {below && <span className="text-dim">/ {subtreeTotal}</span>}
+                            <span className="sr-only">{below ? 'members direct and in all' : nounFor(ownCount, 'members', 'member')}</span>
+                        </span>}
                         {hasChildren && (
-                            <span className={`flex items-center gap-1 ${tier.text} opacity-70`} title={`${node.children.length} sub-unit${node.children.length === 1 ? '' : 's'}`}>
-                                <i className="fa-solid fa-code-fork text-[9px]"></i>
+                            <span className="flex items-center gap-1.5" title={`${node.children.length} ${nounFor(node.children.length, 'sub-units', 'sub-unit')}`}>
+                                <i aria-hidden="true" className="fa-solid fa-code-fork text-[9px] text-dim" />
                                 {node.children.length}
+                                <span className="sr-only">{nounFor(node.children.length, 'sub-units', 'sub-unit')}</span>
                             </span>
                         )}
-                        {!restricted && (
-                            <i className="fa-solid fa-chevron-right text-slate-600 group-hover/row:text-indigo-300 text-[10px] transition-colors"></i>
-                        )}
-                    </div>
+                        {!restricted && <i aria-hidden="true" className="fa-solid fa-chevron-right text-[10px] text-faint transition-colors duration-150 group-hover/row:text-accent" />}
+                    </span>
                 </button>
             </div>
 
-            {/* Children. Each child wraps in a div that draws its own L-shape
-                connector via inline-styled spans so the geometry tracks the row
-                middle exactly (~44px down from the wrapper top — pt-3 (12px)
-                gap above the card + ~32px to the row midpoint).
-                Last child trims the vertical line to the row middle so the
-                trunk doesn't dangle past the leaf. */}
             {hasChildren && !isCollapsed && (
-                <div className="mt-2">
-                    {node.children.map((child, i) => {
-                        const isLast = i === node.children.length - 1;
-                        return (
-                            <div key={child.id} className="relative pt-3">
-                                {/* Vertical trunk. For non-last children, runs the
-                                    full wrapper height so the next sibling's
-                                    horizontal stub continues from it. For the
-                                    last child, stops at the row middle. */}
-                                <span
-                                    aria-hidden
-                                    className="absolute left-[10px] sm:left-[12px] top-0 w-px bg-slate-700/50"
-                                    style={{ height: isLast ? '44px' : '100%' }}
-                                />
-                                {/* Horizontal stub from trunk into the child's
-                                    chevron column. */}
-                                <span
-                                    aria-hidden
-                                    className="absolute left-[10px] sm:left-[12px] top-[44px] h-px w-[10px] sm:w-[12px] bg-slate-700/50"
-                                />
-                                <div className="pl-[20px] sm:pl-[24px]">
-                                    <UnitTreeBranch
-                                        node={child}
-                                        depth={depth + 1}
-                                        memberCounts={memberCounts}
-                                        subtreeCounts={subtreeCounts}
-                                        myUnitId={myUnitId}
-                                        canViewAll={canViewAll}
-                                        collapsed={collapsed}
-                                        onToggle={onToggle}
-                                        onClick={onClick}
-                                    />
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                <ul className="m-0 list-none p-0">
+                    {node.children.map((child, i) => (
+                        <UnitTreeBranch
+                            key={child.id}
+                            node={child}
+                            depth={depth + 1}
+                            isLast={i === node.children.length - 1}
+                            memberCounts={memberCounts}
+                            subtreeCounts={subtreeCounts}
+                            tally={tally}
+                            myUnitId={myUnitId}
+                            canViewAll={canViewAll}
+                            collapsed={collapsed}
+                            onToggle={onToggle}
+                            onClick={onClick}
+                        />
+                    ))}
+                </ul>
             )}
-        </div>
+        </li>
     );
 };
 

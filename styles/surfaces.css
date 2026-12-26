@@ -1,0 +1,2150 @@
+/*
+   Surface tokens for the three redesigned surfaces.
+
+   HOW IT WORKS
+   ------------
+   Every semantic utility below (bg-ground, text-ink, border-line, bg-accent, …) is
+   declared `@theme inline`, so Tailwind emits the raw `var(--sf-*)` reference into the
+   utility instead of a :root-level alias. That matters: the `--sf-*` variables are set
+   on a `[data-surface="…"]` ROOT, not on :root, so the same primitive renders sky in the
+   portal and the lighter slate sky in the operator purely from the attribute on its ancestor. A
+   :root-level alias would have been computed at :root, where `--sf-*` is undefined,
+   and every descendant would inherit "invalid".
+
+   THE TENANT DASHBOARD IS ON THIS LAYER TOO. components/layout/TenantSurface.tsx sets
+   data-surface="console" on <body> itself — not a wrapper div, because the modal layer portals to
+   body — so every dashboard screen AND every portal resolves these tokens and renders in the house
+   typeface. The per-org accent is applied ON that same element as `--sf-accent*` (inline by
+   TenantSurface, and as a [data-surface='console'] rule by the SSR injector in api/index.ts) — NOT on
+   :root, because the declarations below live on the surface element and an ancestor override would
+   lose the cascade. Values come from lib/orgTheme.ts (accentSurfaceVars / orgThemeCss): the org's hex
+   EXACT as the brand family and FITTED per ground as the accent family; the legacy --color-sky-*
+   overrides stay on their own L-pinned ramp.
+
+   Dark by default. lib/ground.ts, TenantSurface; live, lib/themeGround.ts
+   DASHBOARD_LIGHT_LIVE); see the light block under [data-surface='console'] below; and a
+   public root drafted DARK beneath a light one carries `data-ground="dark"`, which re-scopes
+   the dark set under it (the block after the light one). Operator and landing are platform
+   surfaces and stay dark.
+
+   NAMING
+   ------
+       ground / ground-2   page background, and the alternating section band
+       chrome              top bar and other fixed chrome
+       panel / panel-2     card surface, and nested/hover surface inside a card
+       well                chip and input wells, and the skeleton's bar: the inset, set off from the page AND the panel
+                           (on dark lighter than both, on light darker than the page, between it and the band) scrim the dim
+                           behind a dialog or a drawer, written with the caller's strength (`bg-scrim/75`): the ground itself
+                           on dark (so `bg-scrim/75` is `bg-ground/75`, value for value), a translucent navy on light, whose
+                           own alpha multiplies the caller's (a dim, never a frost) hush / second-wash a step a word or a wash
+                           takes inside its own hue, where the dark ground has the headroom and the light one has none: hush
+                           is the opacity of a word one step back from its neighbour (`opacity-(--sf-hush)`, a set filter's
+                           key word), second-wash the alpha of a wash laid on that hue's own wash (`bg-ok/(--sf-second-wash)`,
+                           a pressed status chip's count). .75 and 15% on dark (what the callers drew, value for value); 1 and
+                           0% on light, where either step takes the word under 4.5:1. A word stepped back at a lighter opacity
+                           than the hush keeps it on dark through max(): `opacity-[max(0.8,var(--sf-hush))]`, a tab pill's
+                           count (.8 on dark, none on light) fade the opacity of a record that is done and stays in view (a
+                           resolved notice, the figure a change replaces beside its new one, `opacity-(--sf-fade)`): .7 on
+                           dark (what the row drew, value for value), none (1) on light, where the ink ladder has no headroom
+                           for it (a resolved row's ink-2, mute and ok words fall under 4.5:1 at .7, and so does a status word
+                           in a figure going away) step-track the alpha of a hued step still to come on a path whose steps sit
+                           side by side and must read apart before they run (a decay path's track,
+                           `bg-caution/(--sf-step-track)`): 35% on dark (what the rail drew, value for value), 50% on light,
+                           where three warm hues at 35% over the near-white well sit closer than the dark ground holds them
+                           (Caution against Watch and Hostile, 0.045 OKLab) sheen / shade the light a small drawn object
+                           catches at its top, and the shade at its foot, each written with the caller's strength (an award
+                           ribbon's weave: `from-sheen/30 via-shade/10 to-shade/55`): the ink and the ground themselves on
+                           dark (so they draw what `from-ink/30` and `to-ground/55` drew, value for value), white and a
+                           translucent navy on light, where the ink and the ground would light the object from below and wash
+                           its foot into the page plate-foot the alpha a hued plate keeps at its foot as it fades into what is
+                           behind it, under a word in the plate's own ink (an award ribbon's preview: `from-ok
+                           to-ok/(--sf-plate-foot)`): 55% on dark (what the plate drew, value for value), 90% on light, where
+                           the deep light hues fading into the white page take the white ink under 4.5:1 at the name's foot
+                           recede the opacity of a row that steps back from the rows around it, shown but not open to the act
+                           at hand (an off-duty member in a picker, `opacity-(--sf-recede)`): .6 on dark (what the row drew,
+                           value for value), none (1) on light, where the ink ladder has no headroom for it (the rank under
+                           the name falls under 3:1 at .6); its hover lifts it through max():
+                           `hover:opacity-[max(0.9,var(--sf-recede))]` wash-scale the scale of a hue's wash that other washes
+                           and other inks stand on, written into the wash's own alpha
+                           (`bg-alert/[calc(8%*var(--sf-wash-scale))]`): an emergency message's band under its chips and
+                           pills, the takeover's glow under its words, the closed page's late update box under its stamp. 1 on
+                           dark (the alpha the caller drew, value for value), .5 on light, where at the dark strength a chip's
+                           word on its own wash over the band, a pill's word on the band and a quiet word on the box fall
+                           under 4.5:1. Only for a wash that fails so; a wash that reads keeps its plain alpha banner-veil the
+                           strength of the ground laid over an org's own banner where words are drawn on it, at the veil's
+                           open end (Home's band; `to-ground/(--sf-banner-veil)`, the stop before it held by max();
+                           `via-ground/[max(85%,var(--sf-banner-veil))]`); 20% on dark (what the band drew, value for value; a
+                           banner drawn for the dark site under the dark ground's light ink), 90% on light, where a dark
+                           banner under the light ground's dark ink takes the accent and warn words under 4.5:1 below 90%
+                           bar-fill the alpha of a hued bar whose length is the reading, in its well (the week's "You said
+                           free" day bars, `bg-ok/(--sf-bar-fill)`); 60% on dark (what the bar drew, value for value), 70% on
+                           light, where at 60% the bar stands 2.6:1 from the light well, under the 3:1 a mark needs brand-edge
+                           the ring round a brand fill (the rail's current dot, `bg-brand border-brand-edge`); the brand
+                           itself on dark (what `border-brand` drew, value for value), the fitted accent on light, where the
+                           exact console cyan stands 1.8:1 off the page and the ring is what sets the dot off pick-ink the ink
+                           of a picked mark on an accent fill (a chosen line's tick, a chosen score; `bg-accent
+                           text-pick-ink`); the ground on dark (what `text-ground` drew, value for value), on-accent on light,
+                           where the light ground's near-white on the fitted accent is the page's pair, not the fill's
+                           drop-scale the strength of a drop shadow drawn black (a dropdown, a docked bar, a drawer;
+                           `shadow-[0_-8px_24px_-12px_rgb(0_0_0/calc(0.5*var(--sf-drop-scale)))]`); the filled shapes (plate,
+                           band, hero, primary action) and the ink on them accent / accent-2 / accent-deep / on-accent the
+                           same colour FITTED for thin marks on this ground (text, borders, outlines, rings), its gradient
+                           partner, its pressed/deep end, and text on it accent-soft / accent-line translucent fills and
+                           borders in the accent hue Status hues are per surface; ok / warn / risk / alert / info (+ warn-soft
+                           / risk-soft), and caution (+ caution-soft), the orange between warn and risk that only
+                           Intelligence's Caution wears.
+*/
+
+@theme inline {
+  --color-ground: var(--sf-ground);
+  --color-ground-2: var(--sf-ground-2);
+  --color-scrim: var(--sf-scrim);
+  --color-sheen: var(--sf-sheen);
+  --color-shade: var(--sf-shade);
+  --color-chrome: var(--sf-chrome);
+  --color-panel: var(--sf-panel);
+  --color-panel-2: var(--sf-panel-2);
+  --color-well: var(--sf-well);
+  --color-ghost: var(--sf-ghost);
+  --color-line: var(--sf-line);
+  --color-line-2: var(--sf-line-2);
+  --color-line-strong: var(--sf-line-strong);
+  --color-ink: var(--sf-ink);
+  --color-ink-2: var(--sf-ink-2);
+  --color-mute: var(--sf-mute);
+  --color-dim: var(--sf-dim);
+  --color-faint: var(--sf-faint);
+  --color-trace: var(--sf-trace);
+  --color-accent: var(--sf-accent);
+  --color-accent-2: var(--sf-accent-2);
+  --color-accent-deep: var(--sf-accent-deep);
+  --color-accent-hover: var(--sf-accent-hover);
+  --color-on-accent: var(--sf-on-accent);
+  --color-accent-soft: var(--sf-accent-soft);
+  --color-accent-line: var(--sf-accent-line);
+  /* The BRAND family: the org's colour EXACT, for the filled shapes that carry computed ink —
+     the door's plate, band and hero, the wizard header plate, the rail's current dot, the
+     primary action. `bg-brand text-on-brand` is the fill pairing; `text-accent` /
+     `border-accent` are the mark pairing (the accent is the brand FITTED for thin marks on
+     this ground — lib/orgTheme.ts). On dark, for the curated seven, they are the same colour. */
+  --color-brand: var(--sf-brand);
+  --color-brand-2: var(--sf-brand-2);
+  --color-brand-deep: var(--sf-brand-deep);
+  --color-brand-hover: var(--sf-brand-hover);
+  --color-on-brand: var(--sf-on-brand);
+  /* A brand fill's edge and a picked mark's ink (the NAMING note above): what `border-brand` and `text-ground` drew on dark,
+     value for value, and the fitted accent and its ink on light. */
+  --color-brand-edge: var(--sf-brand-edge);
+  --color-pick-ink: var(--sf-pick-ink);
+
+  /* The defaults below on every [data-surface] are the pack's values (Tailwind's own 400s,
+     named for role) value for value, and a light ground re-tunes them under its own selector so
+     `text-ok` still clears 4.5:1 on a near-white panel. Nothing on dark changes. */
+  --color-ok: var(--sf-ok);
+  --color-warn: var(--sf-warn);
+  --color-warn-soft: var(--sf-warn-soft);
+  --color-risk: var(--sf-risk);
+  --color-risk-soft: var(--sf-risk-soft);
+  --color-alert: var(--sf-alert);
+  /* info is a STATUS hue and must never equal the accent. */
+  --color-info: var(--sf-info);
+  /* caution is a STATUS hue with one wearer: Intelligence's threat word Caution, between Hostile (risk) and Watch
+     (warn), so the six words are six hues. Never a module's colour and never another module's state: no other
+     component reads it. */
+  --color-caution: var(--sf-caution);
+  --color-caution-soft: var(--sf-caution-soft);
+  /* The org-as-actor mark (Marketplace 1o: "cyan for the org-as-actor marker that also appears in Alliances"): a FIXED
+     hue, never the accent and never a status, on every ground; only the kit OrgActorMark wears it
+     (tests/kitMarketplace.test.tsx holds its contrast and that inventory). */
+  --color-actor: var(--sf-actor);
+  --color-discord: #5865f2;
+  --color-discord-hover: #4752c4;
+  /* The ink ON a Discord fill. Blurple is a fixed brand literal while `text-ink` follows the
+     GROUND — 3.95:1 on dark, 3.79:1 on light, under the 4.5:1 floor both ways. Every canvas
+     draws #fff on the Discord fill (4.61:1). `bg-discord text-on-discord` is the pairing; never
+     `text-ink` on `bg-discord`. */
+  --color-on-discord: var(--sf-on-discord);
+
+  /* Every consumer reads bg-stage-* / text-stage-*; no component spells a hex
+     (tests/offPaletteHueRatchet.test.ts holds the token layer). Each names the --sf-* value
+     itself: in `@theme inline` a value is written into the utility as it stands, so a
+     var(--color-*) here would be read on :root, where no surface value is declared, and draw
+     nothing (tests/themeInlineResolves.test.ts). */
+  --color-stage-investigating: var(--sf-warn);
+  --color-stage-planned: var(--sf-info);
+  --color-stage-progress: var(--sf-accent);
+  --color-stage-hold: var(--sf-mute);
+  --color-stage-shipped: var(--sf-ok);
+  --color-stage-dropped: var(--sf-alert);
+
+  /* The PLATFORM voice: MyRSI speaking — the MYRSI mark, the platform notice band's violet edge and words. LITERALS on purpose: in
+     `@theme inline` a literal is written into the utility itself (`bg-platform-2` is `background-color: #c4b5fd`), so no custom
+     property, org rule or subtree style can re-point it. lib/orgTheme.ts never writes these names and no [data-surface] /
+     [data-ground] block declares them (tests/platformVoiceToken.test.ts). An org may still pick a violet accent (a colour is never
+     refused): the guarantee is the mark, the word and a slot no org content occupies. MyRSI's own violet, on every surface (the
+     operator's accent is sky); `-soft` and `-line` carry their alpha, so never `/NN` them. Ink on the plate: #140a26 on #c4b5fd. */
+  --color-platform: #a78bfa;
+  --color-platform-2: #c4b5fd;
+  --color-on-platform: #140a26;
+  --color-platform-soft: rgb(167 139 250 / 0.1);
+  --color-platform-line: rgb(167 139 250 / 0.34);
+  /* The same voice on the LIGHT ground: the two violets above are drawn for dark (2.4 to 2.7:1 on white), so a word or a mark
+     of MyRSI's on a light page takes this deeper violet, a literal too, through the `ground-light:` variant below:
+     `text-platform-2 ground-light:text-platform-deep`, `border-l-platform ground-light:border-l-platform-deep`,
+     `focus-visible:outline-platform ground-light:focus-visible:outline-platform-deep`. 7.1:1 on the panel, 6.3:1 on the page;
+     its own -soft wash and the plate (`bg-platform-2 text-on-platform`) read on either ground as they are. */
+  --color-platform-deep: #6d28d9;
+
+  /* An award's ribbon: four are the existing hues; violet is the fifth swatch. Literals, so an org rule cannot re-point
+     them. Ink on a ribbon plate other than the accent's (the accent's is on-accent). */
+  --color-ribbon-violet: #c084fc;
+  --color-on-ribbon: #12161e;
+  /* The same ribbons on the LIGHT ground, literals too, through `ground-light:`: there every ribbon wears its hue's light
+     value, as the status three do by their own tokens, so a plate is a deep fill under a light ink. The violet is #c084fc
+     fitted for a word on light (fitColourForGround, TEXT_FLOOR: 4.5:1 on the band, hue kept), for its swatch, plate and medal
+     alike (#c084fc is 2.6:1 on the panel); the ink is white (4.5:1 and up from a plate's top to its foot on every light
+     surface, the foot at --sf-plate-foot, the violet's over the white panel the least; the dark ink on the light green, blue
+     and red is 2.7 to 2.8:1). `bg-ribbon-violet ground-light:bg-ribbon-violet-deep`, `text-on-ribbon
+     ground-light:text-on-ribbon-deep`. */
+  --color-ribbon-violet-deep: #884bbe;
+  --color-on-ribbon-deep: #ffffff;
+
+  /* Per surface too (a black smear on a light ground is not a lift). */
+  --shadow-lift: var(--sf-shadow-lift);
+  --shadow-accent: 0 8px 20px -10px var(--sf-accent-glow);
+}
+
+/* `ground-light:` — a utility for the LIGHT console ground only, for the one thing a token cannot flip: a LITERAL that must
+   stay a literal (the platform voice above, which no custom property may carry, and an award ribbon's violet and its ink,
+   which no org rule may re-point). Everything else flips by itself through
+   the tokens; never reach for this to re-colour a screen. It matches inside the nearest light root: an element at or inside
+   a [data-ground='light'] root, and not at or inside a [data-ground='dark'] root nested in one (a dark door drafted inside a
+   light page). Two levels, which is all the app nests; zero specificity, so the variant wins over its base utility by
+   Tailwind's order alone. */
+@custom-variant ground-light {
+  &:where([data-ground='light'], [data-ground='light'] *):not(:where([data-ground='light'] [data-ground='dark'], [data-ground='light'] [data-ground='dark'] *)) {
+    @slot;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   Type ramp and radius ladder. One utility per type role: `text-body` is the size, its line height and its
+   weight together. A leading-* or font-* utility beside it still wins (Tailwind reads them through --tw-leading
+   / --tw-font-weight). The role names are not colour names: `text-chrome` would be the chrome COLOUR (Tailwind
+   resolves a colour first), so the module page title is `text-chrome-title`. Two titles change size at a
+   breakpoint inside the token (the two media rules after this block), so a call site writes one class. A mono
+   label's tracking is MonoLabel's (`tracking` prop), never the ramp's. Values reconcile the sizes the code
+   already uses most; record title 26/700 (24 below sm), display 34 only for the public door, the landing hero
+   and the boot error. Not `static`: a token nobody uses yet emits nothing.
+   ------------------------------------------------------------------------------------------  */
+@theme {
+  /* chrome-title: ModuleHeader's h1, 19px and 21px from md. */
+  --text-chrome-title: 19px;
+  --text-chrome-title--line-height: 1.2;
+  --text-chrome-title--font-weight: 600;
+  /* record-title: a record page's own title block, 26px and 24px below sm. */
+  --text-record-title: 26px;
+  --text-record-title--line-height: 1.15;
+  --text-record-title--font-weight: 700;
+  /* display: the public door, the landing hero and the boot error headline only; never inside the dashboard. */
+  --text-display: 34px;
+  --text-display--line-height: 1.08;
+  --text-display--font-weight: 700;
+  /* section: an h2 section or card title. */
+  --text-section: 17px;
+  --text-section--line-height: 1.25;
+  --text-section--font-weight: 600;
+  /* dialog: a dialog's h2, a small card title, a list group title, PageBar's last crumb. */
+  --text-dialog: 15px;
+  --text-dialog--line-height: 1.3;
+  --text-dialog--font-weight: 600;
+  /* row: a row's or a banner's title, RowTable's first cell. */
+  --text-row: 13.5px;
+  --text-row--line-height: 1.3;
+  --text-row--font-weight: 600;
+  /* body: UI prose and controls (16px on a coarse pointer by the field rule in index.css). */
+  --text-body: 13px;
+  --text-body--line-height: 1.6;
+  --text-body--font-weight: 400;
+  /* meta: a secondary line, a row's sub-line, a consequence under a dialog's title. */
+  --text-meta: 12.5px;
+  --text-meta--line-height: 1.5;
+  --text-meta--font-weight: 400;
+  /* note: hints, captions, an empty line; the smallest prose there is. */
+  --text-note: 12px;
+  --text-note--line-height: 1.5;
+  --text-note--font-weight: 400;
+  /* control-sm: a small button's label only, never prose. */
+  --text-control-sm: 11.5px;
+  --text-control-sm--line-height: 1;
+  --text-control-sm--font-weight: 600;
+  /* reading: long-form text (the wiki reader, the door's About, Terms, Help articles, statements). */
+  --text-reading: 15px;
+  --text-reading--line-height: 1.7;
+  --text-reading--font-weight: 400;
+  /* figure and figure-sm: a focal figure and a fact's figure, with font-mono tabular-nums at the call site. */
+  --text-figure: 26px;
+  --text-figure--line-height: 1;
+  --text-figure--font-weight: 700;
+  --text-figure-sm: 15px;
+  --text-figure-sm--line-height: 1.1;
+  --text-figure-sm--font-weight: 600;
+  /* label-*: MonoLabel's four sizes (lg 11, md 10.5, sm 10, xs 9.5); 9.5px is the floor for any text. */
+  --text-label-lg: 11px;
+  --text-label-lg--line-height: 1;
+  --text-label-lg--font-weight: 500;
+  --text-label-md: 10.5px;
+  --text-label-md--line-height: 1;
+  --text-label-md--font-weight: 500;
+  --text-label-sm: 10px;
+  --text-label-sm--line-height: 1;
+  --text-label-sm--font-weight: 500;
+  --text-label-xs: 9.5px;
+  --text-label-xs--line-height: 1;
+  --text-label-xs--font-weight: 500;
+
+  /* The radius ladder, each step named for what the kit draws with it: xs 2px a meter or a tick; sm 4px a square
+     chip or a small mark; md 6px a menu, a popover or a small tag; lg 8px the kit's small button and its field as
+     drawn today (ActionButton sm, Field's INPUT_CLASS), and older cards; control 9px a control (ActionButton md);
+     inset 10px a card inside a card (MemberChip's card); xl 12px older cards and dialogs, not for new kit work;
+     card 13px the kit's card (Panel, FigureCard); dialog 14px the kit's dialog and its sheet's top corners
+     (Modal); full a pill (a facet, a count, an avatar). xs, sm, md, lg and xl are Tailwind's own values. */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-control: 9px;
+  --radius-inset: 10px;
+  --radius-xl: 0.75rem;
+  --radius-card: 13px;
+  --radius-dialog: 14px;
+  --radius-full: 9999px;
+}
+@media (width >= 48rem) {
+  :root { --text-chrome-title: 21px; }
+}
+@media (width < 40rem) {
+  :root { --text-record-title: 24px; }
+}
+
+/* ------------------------------------------------------------------------------------------
+   If a movement is not one of these it does not ship. Budget: STATE 150ms; RISE 180–240ms
+   (entrances and overlays only, never a route change or a list of rows); DIAL up to 1.6s,
+   once; AGE is a gradient, not a duration; SEAL / SWEEP / PULSE loop only while the thing is
+   true (sealed, loading, live-now). Every one of these collapses under
+   prefers-reduced-motion (the global rule in index.css) and nothing may be the only carrier
+   of meaning.
+
+   The PUBLIC marketing surface may carry two ambient loops that the console may not — the masthead
+   hairline's travelling sweep (`animate-sweep-line`) and the lifecycle spread's shimmer
+   (`animate-shimmer`) — because they sell the look and feel of the front door. They are decoration
+   by declaration (nothing reads them), they fold under reduced-motion like everything else, and
+   they are not to be used on the console or the portal. The spread's one-time grow-in is DIAL by
+   another name (`animate-grow`, once, ≤ 0.7s).
+
+   v16 is meant to use modern HTML and CSS, animation included, "to really make the experience pop". The seven
+   patterns are the starting vocabulary, not a ceiling: purposeful motion beyond them is welcome on the console too
+   (entrances, state changes, live elements, view transitions), as long as it folds under reduced-motion and never
+   carries meaning alone. First use: the platform notices' hazard tape crawls (SEAL).
+
+   Durations/easings are exposed as tokens for transitions; the keyframed ones are also
+   `--animate-*` entries so Tailwind emits `animate-rise` … utilities. `static` because these
+   are design tokens referenced by var() from CSS and by name from the Baseline — Tailwind must
+   emit them whether or not a scanned source file happens to mention them.
+   ------------------------------------------------------------------------------------------  */
+@theme static {
+  /* v16 dashboard shell: the motion scale. Three durations (fast: a state or an exit; base: an entrance, a menu, a
+     page arriving; slow: a layout moving) and three easings (standard: a state change; enter: decelerate into
+     place; exit: accelerate away). New motion reads these; `--ease-*` also emits Tailwind's ease-standard … */
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* The shell's bar height: the dashboard header (kit TopBar size "shell") and the sidebar's brand row share it, so
+     their bottom edges meet in one line. */
+  --spacing-shell-bar: 4rem;
+
+  /* The layer scale (`z-base` ... `z-outage`): every layer that stacks over the page takes one of these names, never a
+     number of its own (tests/zIndexScale.test.ts). BASE lifts a cell over its neighbours inside one card or grid;
+     STICKY a header or bar pinned inside its scroller; DROPDOWN a menu, popover or floating toolbar; SHEET a full-screen
+     sheet over the page and its header (the tactical board on a phone), under the radio; OVERLAY a layer over the page
+     that is not a dialog (the radio dock, its line and the speaking tell); LIVE the open-mic latch, which shows wherever
+     the member is: over a sheet, the dock and the phone drawer; MODAL a dialog that is not a native <dialog> (the
+     portal's; the kit Modal is in the top layer, over all of these), and the push prompt, which must cover the dock line
+     it shares the foot with; TOAST the notices that show over a dialog's scrim; OUTAGE the crash, outage, lock (org cap,
+     client services) and boot screens, over everything. */
+  --z-index-base: 1;
+  --z-index-sticky: 20;
+  --z-index-dropdown: 50;
+  --z-index-sheet: 80;
+  --z-index-overlay: 90;
+  --z-index-live: 110;
+  --z-index-modal: 200;
+  --z-index-toast: 300;
+  --z-index-outage: 1000;
+
+  --motion-state: 150ms ease;
+  --motion-rise: 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-dial: 1.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-seal: 1.6s linear;
+  --motion-sweep: 1.4s ease-in-out;
+  --motion-pulse: 2s ease-in-out;
+
+  --animate-rise: sf-rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-dial: sf-dial 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-seal: sf-seal 1.6s linear infinite;
+  --animate-sweep: sf-sweep 1.4s ease-in-out infinite;
+  --animate-pulse-live: sf-pulse 2s ease-in-out infinite;
+  /* Help 26q: a report's live state-rail segment, every 1.8s, never on a closed report (StateRail). */
+  --animate-pulse-rail: sf-pulse 1.8s ease-in-out infinite;
+  /* Public surface only — see the amendment above. */
+  --animate-sweep-line: sf-sweep-line 3.6s linear infinite;
+  --animate-shimmer: sf-shimmer 2.8s linear infinite;
+  --animate-grow: sf-grow 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) 0.2s both;
+  /* The changelog: a line a notice landed on, its ring settling once from a wider glow onto the still ring. */
+  --animate-land: sf-land 700ms var(--ease-standard);
+
+  /* RISE — fade + translateY(10px); overlays and first paint only. */
+  @keyframes sf-rise {
+    from { opacity: 0; transform: translateY(10px); }
+    /* Ends at none, not translateY(0): with fill both a kept transform makes every risen block a stacking context, so a
+       popover fallback (absolute z-50) inside one card could paint under the next. */
+    to { opacity: 1; transform: none; }
+  }
+  /* DIAL — a bounded quantity arriving; drives a conic-gradient via the registered --sf-arc. */
+  @keyframes sf-dial {
+    from { --sf-arc: 0deg; }
+  }
+  /* SEAL — the moving hazard band: sealed cases, blocking caveats, and the platform notices' hazard tape. Its loop
+     is 56px: a striped background moving under it must tile in a divisor of 56. */
+  @keyframes sf-seal {
+    to { background-position: 56px 0; }
+  }
+  /* SWEEP — the skeleton shimmer; skeletons ONLY. */
+  @keyframes sf-sweep {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(260%); }
+  }
+  /* The public masthead hairline's travelling segment (a 28%-wide span crossing its track). */
+  @keyframes sf-sweep-line {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(360%); }
+  }
+  /* The public spread's segment shimmer (a 34%-wide span crossing each segment). */
+  @keyframes sf-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+  }
+  /* The public spread arriving: scaleX from the left, once. */
+  @keyframes sf-grow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  /* LAND — a wider accent glow closing onto the element's own ring; no fill, so it ends on the ring. */
+  @keyframes sf-land {
+    from { box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-accent) 20%, transparent); }
+  }
+  /* PULSE — live right now (an op in progress, an active subscription); never a static state. */
+  @keyframes sf-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+}
+
+/* The DIAL's animatable angle. Without support the dial renders at its final value. */
+@property --sf-arc {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* AGE — time as colour, interpolated in oklab so the midpoint is a real amber, not sRGB mud.
+   Usage: background-image: var(--sf-age); with background-size/position set by the caller. */
+[data-surface] {
+  --sf-age: linear-gradient(90deg in oklab, var(--color-ok), var(--color-warn), var(--color-risk));
+}
+
+/* The status five (+ the two soft partners), caution and the lift shadow, per surface. These are the dark defaults every surface
+   inherits — the pack's values, value for value; the light ground below re-tunes them. Read through the @theme inline aliases
+   (`text-ok`, `shadow-lift`), never directly. */
+[data-surface] {
+  --sf-ok: #34d399;
+  --sf-warn: #fbbf24;
+  --sf-warn-soft: #fbd876;
+  --sf-risk: #f87171;
+  --sf-risk-soft: #fca5a5;
+  --sf-alert: #fb7185;
+  --sf-info: #60a5fa;
+  --sf-caution: #fb923c;
+  --sf-caution-soft: #fdba74;
+  --sf-actor: #38bdf8;
+  --sf-shadow-lift: 0 30px 70px -24px rgb(0 0 0 / 0.9);
+  /* The dialog's dim: the surface's own ground (the ground every surface declares on this same root), so `bg-scrim/75`
+     draws what `bg-ground/75` drew. The light ground declares its own. */
+  --sf-scrim: var(--sf-ground);
+  /* The step inside a hue (the NAMING note above): what `opacity-75` and `bg-ok/15` drew, value for value. The light ground
+     declares its own (none), and the dark root nested in it these again. */
+  --sf-hush: 0.75;
+  --sf-second-wash: 15%;
+  /* A record done and kept in view (the NAMING note above): what `opacity-70` drew on a resolved notice, value for value.
+     The light ground declares its own (none), and the dark root nested in it this again. */
+  --sf-fade: 0.7;
+  /* A hued step still to come beside its neighbours (the NAMING note above): what `bg-caution/35` drew on a decay path's
+     track, value for value. The light ground declares its own (50%), and the dark root nested in it this again. */
+  --sf-step-track: 35%;
+  /* A small drawn object's light and shade (the NAMING note above): the surface's own ink and ground on this same root, so
+     `from-sheen/30` and `to-shade/55` draw what `from-ink/30` and `to-ground/55` drew, value for value. The light ground
+     declares its own, and the dark root nested in it these again. */
+  --sf-sheen: var(--sf-ink);
+  --sf-shade: var(--sf-ground);
+  /* A hued plate's foot and a row stepped back (the NAMING note above): what `to-ok/55` drew on a ribbon's plate and
+     `opacity-60` on an off-duty row, value for value. The light ground declares its own, and the dark root nested in it these
+     again. */
+  --sf-plate-foot: 55%;
+  --sf-recede: 0.6;
+  /* A wash that others stand on (the NAMING note above): the alpha the caller drew, times one, value for value. The light
+     ground declares its own, and the dark root nested in it this again. */
+  --sf-wash-scale: 1;
+  /* An org's banner under words and a bar whose length is the reading (the NAMING note above): what `to-ground/20` drew at
+     the open end of Home's band and `bg-ok/60` on the week's free bars, value for value. The light ground declares its own,
+     and the dark root nested in it these again. */
+  --sf-banner-veil: 20%;
+  --sf-bar-fill: 60%;
+  /* A brand fill's edge and a picked mark's ink (the NAMING note above): the brand and the ground on this same root, so
+     `border-brand-edge` and `text-pick-ink` draw what `border-brand` and `text-ground` drew, value for value. The light ground
+     declares its own, and the dark root nested in it these again. */
+  --sf-brand-edge: var(--sf-brand);
+  --sf-pick-ink: var(--sf-ground);
+  /* A drop shadow's strength (the NAMING note above): the alpha the caller drew, times one, value for value. The light
+     ground declares its own, and the dark root nested in it this again. */
+  --sf-drop-scale: 1;
+  /* GROUND-INDEPENDENT: the Discord fill it sits on is a fixed literal, so no ground re-tunes
+     this one (the light block deliberately leaves it alone). Read as `text-on-discord`. */
+  --sf-on-discord: #ffffff;
+}
+
+/* The ground where no surface root is yet: <body> and what paints before one is marked (the boot splash, the crash page,
+   a page still loading). The console's dark ground, value for value; every surface root declares its own over it. */
+:root {
+  --sf-ground: #060a12;
+}
+
+/* The phone frame. index.html's viewport is `viewport-fit=cover`, so on a notched phone (and an installed app under a
+   translucent status bar) the page runs under the status bar, the home indicator and, in landscape, the notch. The
+   insets are those edges; every layer that touches one carries it: the shell root and the sidebar drawer at the top, every
+   fixed layer at the bottom as `max(its own offset, var(--shell-inset-bottom))`, and every sticky bar as
+   `max(its own padding, var(--bar-inset-bottom))` (tests/safeAreaStickyBars.test.ts). Zero on a desktop and in a phone
+   browser's own frame. */
+:root {
+  --shell-inset-top: env(safe-area-inset-top, 0px);
+  --shell-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --shell-inset-left: env(safe-area-inset-left, 0px);
+  --shell-inset-right: env(safe-area-inset-right, 0px);
+  /* A sticky bar's foot: the home indicator's, except inside a full-screen view's <main>, which already pads its foot
+     clear of it (DashboardApp.tsx sets 0 there); a dialog meets the screen's foot again and sets it back (Modal.tsx). */
+  --bar-inset-bottom: var(--shell-inset-bottom);
+  /* The room the phone's radio dock line takes at the foot of the screen (components/ui/RadioWidget.tsx): <main>, the
+     console, the tactical board's sheet (portalled to <body>) and a bottom sheet's content add it to their bottom padding
+     while the line is on screen, so their last row clears it. The line measures itself and writes its own height plus its
+     offset here, on the document's root; until it has, the room is the line's height with two nets and its 0.75rem offset. */
+  --dock-line-h: 0px;
+}
+:root:has([data-dock-line]) {
+  --dock-line-h: 7.5rem;
+}
+/* The phone's bottom bar (components/layout/PhoneNavBar.tsx, below md): its 4rem row and the home indicator it pads under
+   it. <main>, the toast stack and the radio's dock line and dock add it to their foot, so nothing fixed sits under the bar.
+   On the document's root, as --dock-line-h is, so a layer portalled out of the shell reads it too. Zero off a phone and
+   wherever the shell draws no bar (the console, the setup wizard). */
+:root {
+  --shell-bottom-nav: 0px;
+}
+@media (width < 48rem) {
+  :root:has([data-shell-bottom-nav]) {
+    --shell-bottom-nav: calc(4rem + var(--shell-inset-bottom));
+  }
+}
+/* The new the operator frame scrolls the window: a control brought into view (Tab, a jump) stops above its bottom bar. */
+@media (width < 48rem) {
+  :root:has([data-mc-new]) {
+    scroll-padding-bottom: calc(var(--shell-bottom-nav) + 0.5rem);
+  }
+}
+/* The dock line's lift: it rides over the bar, so a layer that covers the bar and stays under the line (the tactical board's
+   sheet, a bottom sheet) pads its foot by the line's room plus this, not the home indicator's inset alone. The bar's height
+   while both are on a phone; zero otherwise, so a sheet with no line over it keeps no room for the bar it covers. */
+:root {
+  --dock-line-lift: 0px;
+}
+@media (width < 48rem) {
+  :root:has([data-dock-line]):has([data-shell-bottom-nav]) {
+    --dock-line-lift: var(--shell-bottom-nav);
+  }
+}
+/* The installed iOS app's clock. iOS reads `apple-mobile-web-app-status-bar-style` once, at launch, from the org's document
+   (api/index.ts): a dark org's says black-translucent, the white clock drawn over the page; a light org's says default, dark
+   words on the bar's own strip, and marks the body `data-org-ground`. A member's own Light over a dark org cannot reach that
+   tag, so in the installed iOS app alone the clock keeps a strip of the dark console's chrome under it (lib/themeGround.ts
+   THEME_CHROME), as on the org's own ground; the page runs under it as under a bar. A phone's browser and every other
+   installed app draw their own bar (no top inset, or the theme colour). */
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    body[data-tenant-surface][data-ground='light']:not([data-org-ground='light'])::before {
+      content: '';
+      position: fixed;
+      inset: 0 0 auto;
+      height: var(--shell-inset-top);
+      background-color: #080d18;
+      z-index: calc(var(--z-index-outage) + 1);
+      pointer-events: none;
+    }
+  }
+}
+/* Landscape: the notch sides, for every page at once (the frame used to letterbox them before cover). */
+body {
+  padding-left: var(--shell-inset-left);
+  padding-right: var(--shell-inset-right);
+}
+
+/* Zoom stays unlocked (no maximum-scale), so a phone must not zoom into a control on focus: iOS does that to any field
+   whose text is under 16px. On a touch screen every text control is 16px. Unlayered on purpose, so it outranks the
+   size utilities on the control; a control drawn larger than 16px (a claim code) opts out with [data-display-control].
+   A rich-text editor is a contenteditable that inherits its size (13px in a dialog's body), so it is a field here too;
+   a read-only one (contenteditable="false") keeps the page's size. */
+@media (pointer: coarse) {
+  input:not([data-display-control]),
+  select,
+  textarea,
+  [contenteditable]:not([contenteditable='false']) {
+    font-size: 16px;
+  }
+}
+
+/* The server settings: navy ground, sky accent. */
+[data-surface='console'] {
+  --sf-ground: #060a12;
+  --sf-ground-2: #04070d;
+  --sf-chrome: #080d18;
+  --sf-panel: #0a1120;
+  --sf-panel-2: #0d1424;
+  --sf-well: #101a2c;
+  --sf-ghost: #0b1220;
+  --sf-line: #1a2740;
+  --sf-line-2: #141f33;
+  --sf-line-strong: #2a3d5c;
+  --sf-ink: #e8eef9;
+  --sf-ink-2: #c3cede;
+  --sf-mute: #93a3bd;
+  --sf-dim: #7086a8;
+  --sf-faint: #5f7192;
+  --sf-trace: #2c3d5c;
+  --sf-brand: #4cc3f5;
+  --sf-brand-2: #31b6ee;
+  --sf-brand-deep: #1180c2;
+  --sf-brand-hover: #7ad4f8;
+  --sf-on-brand: #04121c;
+  --sf-accent: #4cc3f5;
+  --sf-accent-2: #31b6ee;
+  --sf-accent-deep: #1180c2;
+  --sf-accent-hover: #7ad4f8;
+  --sf-on-accent: #04121c;
+  --sf-accent-soft: rgb(41 168 224 / 0.12);
+  --sf-accent-line: rgb(41 168 224 / 0.4);
+  --sf-accent-glow: rgb(41 168 224 / 0.9);
+}
+
+/* The console on a LIGHT ground. Set by `data-ground="light"` on the ROOT of a public surface — the door, the wizard, the
+   setup, the identity step's preview frame — and on the member dashboard's one body root itself when its ground is light
+   (the member's own choice, else the org's; lib/ground.ts, TenantSurface, never a second body root:
+   tests/tenantSurfaceRoot). Both selector shapes so the attribute works on the console root itself and on a descendant
+   root: custom properties inherit, so a descendant root re-scopes every var(--sf-*) beneath it. Since the member dashboard
+   moved onto it every text token here — the ink ladder, the status ten, the fitted accent — clears 4.5:1 where the
+   dashboard puts words: on the page, the band, the panel, panel-2 and the well, and every hue on its own 10% and 15% wash
+   over the page and the panel and its 12% wash over the band (a chip, a count, a rail). The hues were moved in OKLCH
+   lightness only, hue kept (caution and warn also apart, below), the least that clears; the lower ink ladder (mute, dim,
+   faint) moved down together by one step (0.0125 OKLCH L) so faint clears the band and the three tiers keep their spacing;
+   tests/lightGroundPairs.test.ts proves every pair on the BUILT css, and tests/lightGround.test.ts holds the dark defaults
+   above value for value. The well sits darker than the page, between it and the band, so a skeleton on the page reads (the
+   light well used to be lighter than the page and vanished there). The default brand is the console cyan, exact; the
+   default accent is that cyan FITTED for light by lib/orgTheme.ts (fitAccentForGround: the same surfaces and its own
+   washes), and an org's own set arrives inline on the same root (groundRootProps, TenantSurface) or as the SSR's third rule
+   (orgThemeCss). Caution and warn on light: caution deepened past the lightness-only fit and warn turned 2° toward yellow,
+   so caution keeps 0.06 OKLab from risk and both warn partners 0.1 from caution. The step inside a hue folds to none here
+   (hush 1, second-wash 0%): a fitted hue clears its own wash with no headroom for a hushed word or a second wash
+   (tests/lightKitControls.test.ts), and so does the fade of a record done (fade 1): the ink ladder has no headroom for it
+   either (tests/lightKitFrame.test.ts). A hued step still to come on a decay path is drawn stronger here (step-track 50%):
+   at the dark 35% over the near-white well, Caution's track sits 0.034 OKLab from Watch's and Hostile's, under the 0.045
+   the dark grounds hold (tests/lightKitMeasures.test.ts). A small drawn object's light and shade turn the right way up here
+   (sheen white, shade the scrim's navy): the dark pair, the ink and the ground, would light an award ribbon from below and
+   wash its foot into the page (tests/lightKitModuleParts.test.ts). A hued plate keeps more of its hue at its foot here
+   (plate-foot 90%): the deep light hues under a white word, faded to 55% into the white page, take the word under 4.5:1 at
+   the name's foot; and a row stepped back does not dim (recede 1): at .6 the rank under an off-duty member's name falls
+   under 3:1 (tests/lightShell.test.ts). A wash that other washes and inks stand on is half as strong here (wash-scale .5):
+   an emergency message's band at 8% takes the Acknowledged chip's word on its own wash to 4.4:1, a pill's word on the band
+   to 4.4:1 (4.0:1 hovered), the takeover's 20% glow its own kicker to 4.2:1, and the closed page's late box the faint stamp
+   to 4.4:1 (tests/lightBanners.test.ts). An org's banner under words keeps 90% of the ground over it here (banner-veil
+   90%): Home's band lets 80% of the banner through at its open end on dark, and the common banner, dark space art drawn for
+   the dark site, takes the dark ink's accent and warn words under 4.5:1 below 90% (the accent 4.6:1 and warn 4.6:1 over a
+   black banner at 90%); and a bar whose length is the reading is drawn at 70% in its well (bar-fill 70%): the week's free
+   bar stands 2.6:1 from the light well at the dark 60%, 3.1:1 at 70% (tests/lightHome.test.ts). A brand fill's edge is the
+   fitted accent here and a picked mark's ink is on-accent (brand-edge, pick-ink): the exact cyan ring stands 1.8:1 off the
+   page, and the ground's near-white is the page's pair, not the fill's (tests/lightGroundPairs.test.ts). A drop shadow
+   drawn black eases to a fifth here (drop-scale .2), as the lift shadow does (.9 to .18): at the dark strength a
+   dropdown's, a docked bar's and a drawer's shadow lay a grey smear on the page (tests/lightDropShadow.test.ts). Only the
+   console gets a light ground — operator and landing are platform surfaces. */
+[data-surface='console'][data-ground='light'],
+[data-surface='console'] [data-ground='light'] {
+  --sf-ground: #eef1f6;
+  --sf-ground-2: #e4e9f0;
+  --sf-scrim: rgb(15 23 42 / 0.6);
+  --sf-hush: 1;
+  --sf-second-wash: 0%;
+  --sf-fade: 1;
+  --sf-step-track: 50%;
+  --sf-sheen: #ffffff;
+  --sf-shade: rgb(15 23 42 / 0.6);
+  --sf-plate-foot: 90%;
+  --sf-recede: 1;
+  --sf-wash-scale: 0.5;
+  --sf-banner-veil: 90%;
+  --sf-bar-fill: 70%;
+  --sf-brand-edge: var(--sf-accent);
+  --sf-pick-ink: var(--sf-on-accent);
+  --sf-drop-scale: 0.2;
+  --sf-chrome: rgb(255 255 255 / 0.92);
+  --sf-panel: #ffffff;
+  --sf-panel-2: #f6f8fb;
+  --sf-well: #e8ecf2;
+  --sf-ghost: #f3f6fa;
+  --sf-line: #d3dbe6;
+  --sf-line-2: #e1e7ef;
+  --sf-line-strong: #b7c3d4;
+  --sf-ink: #131a26;
+  --sf-ink-2: #2c3a4e;
+  --sf-mute: #475362;
+  --sf-dim: #536076;
+  --sf-faint: #5b697f;
+  --sf-trace: #c9d2de;
+  --sf-brand: #4cc3f5;
+  --sf-brand-2: #79d5ff;
+  --sf-brand-deep: #0096c6;
+  --sf-brand-hover: #38b3e4;
+  --sf-on-brand: #04070d;
+  --sf-accent: #006587;
+  --sf-accent-2: #217799;
+  --sf-accent-deep: #003c52;
+  --sf-accent-hover: #005674;
+  --sf-on-accent: #ffffff;
+  --sf-accent-soft: rgb(76 195 245 / 0.12);
+  --sf-accent-line: rgb(0 101 135 / 0.4);
+  --sf-accent-glow: rgb(76 195 245 / 0.9);
+  --sf-ok: #006b4d;
+  --sf-warn: #7b5800;
+  --sf-warn-soft: #78591b;
+  --sf-risk: #b51718;
+  --sf-risk-soft: #b12227;
+  --sf-alert: #b70037;
+  --sf-info: #1d4ed8;
+  --sf-caution: #993100;
+  --sf-caution-soft: #894026;
+  --sf-actor: #006298;
+  --sf-shadow-lift: 0 30px 70px -24px rgb(15 23 42 / 0.18);
+  color-scheme: light;
+}
+
+/* A DARK root BENEATH a light one. lib/orgTheme.ts groundRootProps emits `data-ground="dark"`
+   for a dark theme too, because custom properties inherit: a door drafted Dark inside a wizard
+   whose saved theme is Light (identity → Light → save → back → Dark) carried the dark-fitted
+   accents inline but inherited the ancestor's LIGHT ground, panel and ink — a door no visitor
+   gets. This rule re-scopes the console's dark set under that root, VALUE FOR VALUE with
+   [data-surface='console'] above and the [data-surface] status/shadow defaults
+   (tests/lightGround.test.ts holds the parity), and flips color-scheme back. The default
+   brand/accent (console cyan, dark fit) is included for the same reason the light block carries
+   its own: a root whose accent fails re-validation spreads no inline vars and must wear the
+   console's dark defaults, not the light-fitted cyan of the root above it. Descendant shape
+   ONLY: on the console root itself dark is already the default. */
+[data-surface='console'] [data-ground='dark'] {
+  --sf-ground: #060a12;
+  --sf-ground-2: #04070d;
+  --sf-scrim: var(--sf-ground);
+  --sf-hush: 0.75;
+  --sf-second-wash: 15%;
+  --sf-fade: 0.7;
+  --sf-step-track: 35%;
+  --sf-sheen: var(--sf-ink);
+  --sf-shade: var(--sf-ground);
+  --sf-plate-foot: 55%;
+  --sf-recede: 0.6;
+  --sf-wash-scale: 1;
+  --sf-banner-veil: 20%;
+  --sf-bar-fill: 60%;
+  --sf-brand-edge: var(--sf-brand);
+  --sf-pick-ink: var(--sf-ground);
+  --sf-drop-scale: 1;
+  --sf-chrome: #080d18;
+  --sf-panel: #0a1120;
+  --sf-panel-2: #0d1424;
+  --sf-well: #101a2c;
+  --sf-ghost: #0b1220;
+  --sf-line: #1a2740;
+  --sf-line-2: #141f33;
+  --sf-line-strong: #2a3d5c;
+  --sf-ink: #e8eef9;
+  --sf-ink-2: #c3cede;
+  --sf-mute: #93a3bd;
+  --sf-dim: #7086a8;
+  --sf-faint: #5f7192;
+  --sf-trace: #2c3d5c;
+  --sf-brand: #4cc3f5;
+  --sf-brand-2: #31b6ee;
+  --sf-brand-deep: #1180c2;
+  --sf-brand-hover: #7ad4f8;
+  --sf-on-brand: #04121c;
+  --sf-accent: #4cc3f5;
+  --sf-accent-2: #31b6ee;
+  --sf-accent-deep: #1180c2;
+  --sf-accent-hover: #7ad4f8;
+  --sf-on-accent: #04121c;
+  --sf-accent-soft: rgb(41 168 224 / 0.12);
+  --sf-accent-line: rgb(41 168 224 / 0.4);
+  --sf-accent-glow: rgb(41 168 224 / 0.9);
+  --sf-ok: #34d399;
+  --sf-warn: #fbbf24;
+  --sf-warn-soft: #fbd876;
+  --sf-risk: #f87171;
+  --sf-risk-soft: #fca5a5;
+  --sf-alert: #fb7185;
+  --sf-info: #60a5fa;
+  --sf-caution: #fb923c;
+  --sf-caution-soft: #fdba74;
+  --sf-actor: #38bdf8;
+  --sf-shadow-lift: 0 30px 70px -24px rgb(0 0 0 / 0.9);
+  color-scheme: dark;
+}
+
+/* the operator: a blue slate a step lighter than the console, sky accent; never mistaken for a customer screen. The brand
+   family and the rest of the accent family are the console's; trace sits at line-strong, as it does on the console. */
+[data-surface='operator'] {
+  --sf-ground: #15243a;
+  --sf-ground-2: #0a1423;
+  --sf-chrome: #101d30;
+  --sf-panel: #1c2f49;
+  --sf-panel-2: #192a43;
+  --sf-well: #263e5e;
+  --sf-ghost: #1f3450;
+  --sf-line: #2d4767;
+  --sf-line-2: #243b58;
+  --sf-line-strong: #44638b;
+  --sf-ink: #f1f6fd;
+  --sf-ink-2: #d0dcec;
+  --sf-mute: #a9bbd4;
+  --sf-dim: #93a8c6;
+  --sf-faint: #93a8c6;
+  --sf-trace: #44638b;
+  --sf-brand: #4cc3f5;
+  --sf-brand-2: #31b6ee;
+  --sf-brand-deep: #1180c2;
+  --sf-brand-hover: #7ad4f8;
+  --sf-on-brand: #04121c;
+  --sf-accent: #63ccf7;
+  --sf-accent-2: #31b6ee;
+  --sf-accent-deep: #1180c2;
+  --sf-accent-hover: #7ad4f8;
+  --sf-on-accent: #04121c;
+  --sf-accent-soft: rgb(76 195 245 / 0.16);
+  --sf-accent-line: rgb(41 168 224 / 0.4);
+  --sf-accent-glow: rgb(41 168 224 / 0.9);
+}
+
+/* An empty tick box on the slate: the browser's own is a warm grey there. A ticked or part-ticked one stays the browser's,
+   in the accent. In the base layer, so a size utility wins. */
+@layer base {
+  [data-surface='operator'] input[type='checkbox']:not(:checked, :indeterminate) {
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border: 1px solid var(--sf-dim);
+    border-radius: 3px;
+    background: var(--sf-well);
+  }
+}
+
+/* The public landing page: the console palette on a deeper ground. */
+[data-surface='landing'] {
+  --sf-ground: #04070d;
+  --sf-ground-2: #060a12;
+  --sf-chrome: rgb(4 7 13 / 0.88);
+  --sf-panel: #0a1120;
+  --sf-panel-2: #0d1424;
+  --sf-well: #101a2c;
+  --sf-ghost: #0a1120;
+  --sf-line: #1a2740;
+  --sf-line-2: #141f33;
+  --sf-line-strong: #2a3c5c;
+  --sf-ink: #e8eef9;
+  --sf-ink-2: #c3cede;
+  --sf-mute: #93a3bd;
+  --sf-dim: #7086a8;
+  --sf-faint: #5f7192;
+  --sf-trace: #2c3d5c;
+  --sf-brand: #4cc3f5;
+  --sf-brand-2: #31b6ee;
+  --sf-brand-deep: #1173ad;
+  --sf-brand-hover: #7ad4f8;
+  --sf-on-brand: #04121c;
+  --sf-accent: #4cc3f5;
+  --sf-accent-2: #31b6ee;
+  --sf-accent-deep: #1173ad;
+  --sf-accent-hover: #7ad4f8;
+  --sf-on-accent: #04121c;
+  --sf-accent-soft: rgb(76 195 245 / 0.1);
+  --sf-accent-line: rgb(76 195 245 / 0.35);
+  --sf-accent-glow: rgb(41 168 224 / 0.9);
+}
+
+/* Type, scoped the same way: inside a surface (every app, the tenant dashboard included: <body data-surface="console">)
+   font-sans, font-mono and font-serif are the pack's faces, self-hosted by index.css; outside one (the boot splash, the
+   crash page) Tailwind's system stacks stand. font-serif is Newsreader: signed lines, quoted terms, lore and records. */
+[data-surface] {
+  --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-serif: 'Newsreader', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  font-family: var(--font-sans);
+  background-color: var(--sf-ground);
+  color: var(--sf-ink);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+
+/* AdminTable's horizontal-scroll floor. The component measures its own columns and publishes
+   one floor per band as inline custom properties — "--row-floor-base" counts only the columns
+   rendered at every width, and each wider band adds the columns that appear there. These
+   rules pick which one is live, because the switch is a media query and the VALUES are
+   per-table: a Tailwind class cannot carry a value the JIT scanner has never seen. The
+   plane's "min-width: max(100%, var(--row-floor))" then keeps the table filling its
+   scrollport when it fits and scrolling as one piece when it does not. Breakpoints are
+   Tailwind v4's defaults and must stay in step with HIDE_CLASS. Deliberately unscoped by
+   [data-surface]: the attribute is the scope. */
+[data-row-floor] {
+  --row-floor: var(--row-floor-base);
+}
+@media (min-width: 48rem) {
+  [data-row-floor] { --row-floor: var(--row-floor-md); }
+}
+@media (min-width: 64rem) {
+  [data-row-floor] { --row-floor: var(--row-floor-lg); }
+}
+@media (min-width: 80rem) {
+  [data-row-floor] { --row-floor: var(--row-floor-xl); }
+}
+@media (min-width: 96rem) {
+  [data-row-floor] { --row-floor: var(--row-floor-2xl); }
+}
+
+/* ---------------------------------------------------------------------------
+   Long-form prose on the public surface.
+
+   One place, because there were four hand-maintained copies of an arbitrary
+   `[&>p]:mb-4 [&>ul]:ml-5 …` variant chain; and they had already drifted (all
+   three legal copies carry `[&>ol]` rules for a tag that appears nowhere in the
+   file, and both carry `not-prose` / `max-w-none`, which do nothing; this
+   project ships Tailwind v4 WITHOUT @tailwindcss/typography, so `prose` never
+   existed).
+
+   Written as real CSS rather than a fifth class string so a consumer can
+   override a single rule, and so the rules are legible as a type scale.
+
+   NOTE on scope: every rule below except the `> p` ones is a DESCENDANT selector, so it
+   reaches inside .landing-callout too. That is intentional now — a callout wants the same
+   type and list treatment as the prose around it — and the few places where it is wrong are
+   corrected in the callout block at the end of this file.
+
+   Sized for a legal document rather than a news post: 16px/1.75 body against
+   the design pack's 15px, and paragraph spacing of a full line rather than the
+   pack's 14px (~0.53 of a line), which reads as a wall over 2,000 words. The
+   measure is capped on the element, not here: News and the legal pages both sit
+   at 820px, and the legal pages set a larger body (`is-legal`, below).
+   ---------------------------------------------------------------------------  */
+.landing-prose {
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--sf-ink-2);
+  text-wrap: pretty;
+}
+
+.landing-prose > p { margin: 0 0 1.5em; }
+.landing-prose > p:last-child { margin-bottom: 0; }
+
+/* Clause headings. The numbers are literal text inside the heading, never a CSS
+   counter: they are cited by number between the documents and by support, so
+   they must stay selectable, copy-pasteable and stable when a section moves. */
+.landing-prose h2 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--sf-ink);
+  margin: 2.2em 0 0.7em;
+  padding-bottom: 0.45em;
+  border-bottom: 1px solid var(--sf-line-2);
+  scroll-margin-top: 6rem; /* clears the fixed header if a fragment link ever lands here */
+}
+
+.landing-prose h3 {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--sf-ink);
+  margin: 1.8em 0 0.5em;
+  scroll-margin-top: 6rem;
+}
+
+.landing-prose ul {
+  margin: 0 0 1.05em;
+  padding-left: 1.35em;
+  list-style: disc;
+}
+/* Real list semantics, deliberately: the design pack draws bullets as flex rows
+   with an arrow glyph, which gives a screen reader no list at all. That is a
+   reasonable trade on a news post and not on a defined-terms glossary or a
+   statutory-rights list, so the marker is styled instead of replaced. */
+.landing-prose li { margin-bottom: 0.5em; line-height: 1.65; }
+.landing-prose li:last-child { margin-bottom: 0; }
+.landing-prose li::marker { color: var(--sf-accent); }
+/* The design pack draws a chevron before each point: a text marker on the real <li>, so the
+   list stays a list. Opt-in per consumer (`is-chevron`: the news article and the roadmap
+   detail) — the legal documents keep their discs. U+203A + two no-break spaces. */
+.landing-prose.is-chevron ul > li::marker { content: "\203A\00a0\00a0"; color: var(--sf-accent); font-weight: 600; }
+
+/* `<strong>Label:</strong> text` leads most of the Privacy Policy's list items. */
+.landing-prose strong { color: var(--sf-ink); font-weight: 600; }
+
+.landing-prose a {
+  color: var(--sf-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.landing-prose a:hover { color: var(--sf-accent-hover); }
+
+/* Conspicuous disclosure: the warranty and liability clauses are drafted in caps
+   because several US jurisdictions require them to be prominent. They may be
+   boxed; they may not be shrunk, quietened, or case-transformed. Slightly looser
+   tracking and leading, because all-caps is harder to read, not easier. */
+.landing-prose .legal-caps {
+  color: var(--sf-ink);
+  letter-spacing: 0.012em;
+  line-height: 1.8;
+}
+
+/* Ordered lists. Numbers, not bullets — the marker IS the content in a numbered
+   list, and preflight removes it. Same indent and rhythm as the ul above so a
+   document that mixes the two does not step sideways. */
+.landing-prose ol {
+  list-style: decimal;
+  margin: 0 0 1.5em;
+  padding-left: 1.35em;
+}
+.landing-prose ol li { margin: 0 0 0.5em; padding-left: 0.2em; }
+.landing-prose ol li::marker { color: var(--sf-dim); font-variant-numeric: tabular-nums; }
+
+/* The PAGE already owns its h1, so a body-level one is a major section break
+   rather than a title — sized above h2 and given more air, but not competing
+   with the headline above it. A title in a <header> inside the prose (the legal
+   documents' DocHeader) is the page's own h1, not a body-level one: this file is
+   unlayered, so matching it here beat its size utilities and held every legal
+   title at 22px with 2.4em of air inside its header. */
+.landing-prose h1:not(header h1) {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--sf-ink);
+  margin: 2.4em 0 0.7em;
+  scroll-margin-top: 6rem;
+}
+.landing-prose > :first-child { margin-top: 0; }
+
+/* Pull quotes. The paragraph rule is child-scoped, so without this a multi-
+   paragraph quote ran together with no spacing at all. */
+.landing-prose blockquote {
+  margin: 1.6em 0;
+  padding: 0.1em 0 0.1em 1.1em;
+  border-left: 2px solid var(--sf-accent-line);
+  color: var(--sf-ink-2);
+  font-style: italic;
+}
+.landing-prose blockquote p { margin: 0 0 0.9em; }
+.landing-prose blockquote p:last-child { margin-bottom: 0; }
+
+/* Code. A block keeps its line breaks and scrolls inside its own box, so a long command never widens the page. */
+.landing-prose code { font-family: var(--font-mono); font-size: 0.875em; color: var(--sf-ink); }
+.landing-prose :not(pre) > code { padding: 0.15em 0.4em; border-radius: 5px; background: var(--sf-well); overflow-wrap: anywhere; }
+.landing-prose pre {
+  margin: 0 0 1.5em;
+  padding: 1em 1.15em;
+  overflow-x: auto;
+  border: 1px solid var(--sf-line);
+  border-radius: 10px;
+  background: var(--sf-well);
+  line-height: 1.6;
+}
+
+/* A table is ruled, so a merged cell reads as one, and its heading sits left, both as the editor draws them (the browser
+   centres a heading); a paragraph in it aligned otherwise keeps its own. The page clips what is wider than it, so at every
+   width the table is a box that scrolls and its rows are the table that fills it, or runs past it. */
+.landing-prose table { display: block; overflow-x: auto; margin: 0 0 1.5em; border-collapse: collapse; }
+.landing-prose tbody { display: table; width: 100%; }
+.landing-prose th, .landing-prose td { padding: 0.5em 0.75em; border: 1px solid var(--sf-line); text-align: left; }
+.landing-prose th { background: var(--sf-well); color: var(--sf-ink); }
+
+/* Inline images. Preflight makes them display:block with no margin, so they butt
+   straight into the paragraphs either side. */
+.landing-prose img {
+  margin: 1.8em 0;
+  border-radius: 12px;
+  border: 1px solid var(--sf-line);
+  max-width: 100%;
+  height: auto;
+}
+
+/* A compact setting for prose inside a dialog. The base size is deliberate at
+   document length; a card-sized modal wants less. Declared here because this
+   file is unlayered, so it beats any `text-[14px]` utility on the same element —
+   the modal carried one of those and it had never once applied. */
+.landing-prose.is-compact { font-size: 14px; line-height: 1.7; }
+.landing-prose.is-compact h1 { font-size: 18px; }
+.landing-prose.is-compact h2 { font-size: 16px; }
+.landing-prose.is-compact h3 { font-size: 15px; }
+
+/* The legal documents' body. They share News's 820px column, and at 16px Space Grotesk that line
+   runs to about 93 characters; at 17px it is about 87, measured from the font's own advance
+   widths over the documents' paragraphs. The headings step up with it, on the ramp: a clause (h2)
+   at 21px, a sub-clause (h3) at the body's 17px, set apart by its weight. */
+.landing-prose.is-legal { font-size: 17px; }
+.landing-prose.is-legal h2 { font-size: 21px; }
+
+/* Callouts: three in the legal text, in two hues (a green "our commitment" and
+   an amber "important"). Kept as a named variant rather than the ad-hoc class
+   soup they were, so the prose rules above cannot bleed into them by specificity
+   accident — which they did, `[&_strong]` and `[&_li]` being descendant
+   selectors that reached inside the old `not-prose` boxes and fought them. */
+[data-surface='landing'] .landing-callout {
+  border: 1px solid;
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin: 1.4em 0;
+}
+[data-surface='landing'] .landing-callout > :first-child { margin-top: 0; }
+[data-surface='landing'] .landing-callout > :last-child { margin-bottom: 0; }
+[data-surface='landing'] .landing-callout-ok {
+  border-color: color-mix(in srgb, var(--color-ok) 25%, transparent);
+  background: color-mix(in srgb, var(--color-ok) 7%, transparent);
+}
+[data-surface='landing'] .landing-callout-warn {
+  border-color: color-mix(in srgb, var(--color-warn) 25%, transparent);
+  background: color-mix(in srgb, var(--color-warn) 7%, transparent);
+}
+[data-surface='landing'] .landing-callout-title {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 0.6em;
+}
+
+/* 1. The prose rules above ARE descendant selectors and DO reach inside a callout — the
+         earlier comment claiming otherwise was wrong about its own mechanism. Only the `> p`
+         rules are child-scoped. That is mostly harmless, but the list marker is not: a callout
+         in the ok hue was drawing accent-blue discs. These rules are deliberately placed AFTER
+         the prose block so an equal-specificity tie resolves here.
+   2. A callout's paragraphs had no spacing rule at all. Latent today, because every callout
+         in the legal text happens to hold exactly one — it would have shown up the first time
+         someone wrote two.
+   3. `> :first-child` / `> :last-child` above trim the outer margins; these fill the inside.  */
+[data-surface='landing'] .landing-callout p { margin: 0 0 0.9em; }
+[data-surface='landing'] .landing-callout li::marker { color: inherit; }
+[data-surface='landing'] .landing-callout-ok { color: var(--sf-ink-2); }
+[data-surface='landing'] .landing-callout-warn { color: var(--sf-ink-2); }
+
+/* The kit's Modal opens a native <dialog> with showModal(). The platform puts it in the
+   top layer and makes the page inert, but it does NOT stop the page scrolling under the
+   backdrop; a wheel over the dim still moves the list behind. One rule locks the document
+   while any modal dialog is open — `:modal` matches only showModal() dialogs, so a
+   non-modal <dialog> or the Popover API never trips it. Unlayered on purpose: it must beat
+   any `overflow-*` utility on <html>. */
+html:has(dialog:modal) { overflow: hidden; }
+
+/* Hatching, never a blur: a blur ships the content to the browser and a screenshot recovers it;
+   a hatched placeholder has nothing behind it because the server never sent the field. Drawn
+   from the line token so it re-tints with the surface. Lives here because the surface kit is
+   under the colour-literal lint and gradients in TSX are refused there. */
+.sf-hatch {
+  background-image: repeating-linear-gradient(135deg, var(--sf-line) 0 1px, transparent 1px 7px);
+}
+/* The quiet withheld row (WithheldRow variant="quiet"): the same hatch at half strength and wider, for a list where a
+   private line is ordinary (Fleet's "2 medical hulls kept private"), so it never outshouts the rows. */
+.sf-hatch-quiet {
+  background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sf-line) 55%, transparent) 0 1px, transparent 1px 10px);
+}
+/* A berth's place past its capacity (Comb capacity mode): a hatched warn tooth, so "over" reads by shape as well as
+   hue, even where the org's accent is amber like warn. */
+/* A row's own action that waits for the row (Fleet's "Place in…"): shown on the row's hover or keyboard focus, and
+   always on a screen that cannot hover. Faded, never removed: it stays in the tab order and in the tree. */
+@media (hover: hover) {
+  .sf-reveal-row .sf-reveal { opacity: 0; transition: opacity 150ms ease-out; }
+  .sf-reveal-row:hover .sf-reveal,
+  .sf-reveal-row:focus-within .sf-reveal { opacity: 1; }
+}
+.sf-hatch-warn {
+  background-image: repeating-linear-gradient(135deg, var(--sf-warn) 0 1.5px, transparent 1.5px 4.5px);
+}
+/* The report's picture. lib/capture/frameClone.ts draws its copy of the page with these, so a block, a hatch and a brush
+   stroke are painted by the same renderer as the page and baked into its pixels. A block has nothing behind it (the copy never
+   held the words); its soft edge is a blur of an empty bar, never a filter over text. */
+.sf-capture-block {
+  background-color: var(--sf-line-strong) !important;
+  background-image: none !important;
+  color: transparent !important;
+  border-color: transparent !important;
+  border-radius: 4px;
+  box-shadow: none !important;
+  filter: blur(1.2px);
+  -webkit-text-fill-color: transparent;
+}
+.sf-capture-text {
+  border-radius: 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.sf-capture-hatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: var(--sf-well) !important;
+  background-image: repeating-linear-gradient(135deg, var(--sf-well) 0 8px, var(--sf-line) 8px 16px) !important;
+}
+.sf-capture-hatch-label {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sf-mute);
+  background: var(--sf-well);
+  border-radius: 3px;
+  padding: 2px 6px;
+}
+.sf-capture-brush {
+  background-color: var(--sf-line-strong);
+  border-radius: 4px;
+}
+/* The frame drawn: one flash at 85%, 120 ms. The reveal: the redrawn frame fades in. index.css stills both under Reduce
+   motion and prefers-reduced-motion. */
+@keyframes sf-frame-flash {
+  from { opacity: 0.85; }
+  to { opacity: 0; }
+}
+.sf-frame-flash {
+  animation: sf-frame-flash 120ms ease-out 1 both;
+}
+@keyframes sf-frame-reveal {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+.sf-frame-reveal {
+  animation: sf-frame-reveal 240ms ease-out 1 both;
+}
+
+/* The platform notice band's hazard tape (the owner's standing ask: across the top of the page, red / amber / blue by
+   severity; incident, degraded and maintenance only). It CRAWLS with SEAL's motion. The stripes are a 14px tile, so SEAL's
+   56px loop is seamless (four tiles). Reduced motion folds it still (the global rule in index.css). Decoration: the band's
+   kind word carries the meaning, so the strip is aria-hidden. The hue is the surface's own status token, read as `--sf-*`
+   (a :root alias of a scoped var resolves to invalid). Here, not in TSX, for the same reason as .sf-hatch. */
+.sf-tape {
+  background-image: linear-gradient(135deg, var(--sf-tape) 25%, transparent 25%, transparent 50%, var(--sf-tape) 50%, var(--sf-tape) 75%, transparent 75%, transparent);
+  background-size: 14px 14px;
+  animation: var(--animate-seal);
+}
+.sf-tape-risk { --sf-tape: var(--sf-risk); }
+.sf-tape-warn { --sf-tape: var(--sf-warn); }
+.sf-tape-info { --sf-tape: var(--sf-info); }
+/* The SEAL BAND: a sealed case wears the tape, in the risk hue at half strength, on a 28px tile (two to SEAL's 56px loop,
+   so the crawl is seamless). With the ban wall's tape, the only moving thing in People Ops; both reduce rules stop it (the
+   global collapse in index.css). Decoration: "Sealed case" carries the meaning, so the strip is aria-hidden. */
+.sf-seal {
+  --sf-seal: color-mix(in oklab, var(--sf-risk) 55%, transparent);
+  background-image: linear-gradient(135deg, var(--sf-seal) 25%, transparent 25%, transparent 50%, var(--sf-seal) 50%, var(--sf-seal) 75%, transparent 75%, transparent);
+  background-size: 28px 28px;
+  animation: var(--animate-seal);
+}
+
+/* The dock's motion (modern CSS that makes the experience pop). Every one folds under prefers-reduced-motion through
+   the global rule in index.css, and none carries meaning alone: the words do — "Talking on …", "Mic open on …",
+   "Lowered", "Listening". Hues are the surface's own tokens, read as `--sf-*`.
+   - a card or a net arriving in the dock rises in (@starting-style: no JavaScript, no mount flicker);
+   - the net the mic is open on, and the bar saying so, breathe in the risk hue while that is true (PULSE's rule:
+        live right now, never a static state);
+   - the TX bars follow the mic level between frames; a reorder slides through a View Transition (radio/motion.ts).  */
+.radio-card,
+.radio-row {
+  /* One list: this rule is unlayered, so it REPLACES the rows' and the bar's Tailwind transitions — the entrance
+     (opacity, translate) and the state changes they draw (a net turning hot, the bar turning to "Talking on …")
+     both have to be named here, or the state changes jump. */
+  transition:
+    opacity var(--motion-rise), translate var(--motion-rise),
+    border-color var(--motion-state), background-color var(--motion-state), box-shadow var(--motion-state), color var(--motion-state);
+}
+@starting-style {
+  .radio-card { opacity: 0; translate: 0 6px; }
+  .radio-row { opacity: 0; translate: 0 4px; }
+}
+.radio-row-live,
+.radio-bar-live {
+  animation: radio-live 1.4s ease-in-out infinite;
+}
+/* Latch's open mic: "a persistent red bar, because the failure mode is an open mic" — tinted red over the panel, so
+   it reads red wherever the member is. It rises in like every overlay, then breathes while the mic is open. */
+.radio-latch {
+  background-color: color-mix(in oklab, var(--sf-risk) 20%, var(--sf-panel));
+  animation: var(--animate-rise), radio-live 1.4s ease-in-out 200ms infinite;
+}
+@keyframes radio-live {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--sf-risk) 0%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--sf-risk) 24%, transparent); }
+}
+.radio-tx-bar {
+  transition: transform 90ms linear, background-color 150ms ease;
+}
+
+/* One page change for the whole app. A dashboard view change runs inside document.startViewTransition
+   (lib/motion.ts withViewTransition, called by NavigationContext): <main> names <main> `main-view` while the change
+   runs (DashboardApp's `data-main-view`, lib/motion.ts TRANSITION_ATTR: a standing name would make <main> a
+   stacking context and trap a view's fixed overlays under the header), and the console's page area is
+   `console-page` (ConsoleFrame). The old page fades out fast, the new one fades in with an 8px rise; the header and
+   the sidebar sit outside the named areas and stay put. Reduced motion (the device, or Settings › Motion) never
+   starts one (the helper checks), and the pseudo-elements are folded here too, because the global rule in index.css
+   does not reach them. */
+@keyframes sf-view-out {
+  to { opacity: 0; }
+}
+@keyframes sf-view-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+:root[data-transition='page'] [data-main-view] {
+  view-transition-name: main-view;
+}
+::view-transition-old(main-view),
+::view-transition-old(console-page) {
+  animation: sf-view-out var(--dur-fast) var(--ease-exit) both;
+}
+::view-transition-new(main-view),
+::view-transition-new(console-page) {
+  animation: sf-view-in var(--dur-base) var(--ease-enter) both;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+:root[data-motion='reduce']::view-transition-group(*),
+:root[data-motion='reduce']::view-transition-old(*),
+:root[data-motion='reduce']::view-transition-new(*) {
+  animation: none !important;
+}
+
+/* The shell's menus and popovers leave as they arrive (the kit Popover, native path): a fade and a 4px rise in at
+   base, out at fast, display and the top layer held until the exit ends (allow-discrete). The fallback path keeps
+   the RISE entrance (animate-rise). */
+.sf-popover {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--dur-base) var(--ease-enter),
+    translate var(--dur-base) var(--ease-enter),
+    overlay var(--dur-base) allow-discrete,
+    display var(--dur-base) allow-discrete;
+}
+.sf-popover:not(:popover-open) {
+  opacity: 0;
+  translate: 0 -4px;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-exit);
+}
+@starting-style {
+  .sf-popover:popover-open {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+/* The inline-end placement (the collapsed rail's group menu) comes out of the rail: a fade and a 4px slide from the
+   left over 120ms, both ways. The reduce rules (index.css) fold it still. */
+.sf-popover[data-side='inline-end'] {
+  transition-duration: 120ms;
+}
+.sf-popover[data-side='inline-end']:not(:popover-open) {
+  translate: -4px 0;
+  transition-duration: 120ms;
+}
+@starting-style {
+  .sf-popover[data-side='inline-end']:popover-open {
+    translate: -4px 0;
+  }
+}
+
+/* v16 dashboard shell: the header's ONE control, a pill (components/layout/shellPill.ts). Duty, Issue EAM, the radio,
+   Alerts, the client's crew count, the menu button: one height, one icon size, one label voice (mono caps). Tone is
+   a data attribute: ok / warn / risk tint it, and `solid-risk` is the only filled one (Issue EAM). The bar is a size
+   container, so the labels fold to icon-only pills by the bar's OWN width (a 1024 laptop with the sidebar open
+   reads like a phone), and a folded label stays in the accessibility tree. */
+.shell-bar {
+  container: shell-bar / inline-size;
+}
+.shell-pill {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2rem;
+  min-width: 2rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 9999px;
+  background-color: transparent;
+  color: var(--sf-mute);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  user-select: none;
+  outline: none;
+  transition:
+    color var(--dur-fast) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    filter var(--dur-fast) var(--ease-standard);
+}
+button.shell-pill { cursor: pointer; }
+button.shell-pill:hover,
+.shell-pill[aria-expanded='true'],
+.shell-pill[aria-pressed='true'] {
+  color: var(--sf-ink);
+  background-color: var(--sf-ghost);
+  border-color: var(--sf-line-strong);
+}
+.shell-pill:focus-visible {
+  outline: 2px solid var(--sf-accent-line);
+  outline-offset: 2px;
+}
+.shell-pill[data-tone='ok'] { color: var(--sf-ok); border-color: color-mix(in oklab, var(--sf-ok) 40%, transparent); background-color: color-mix(in oklab, var(--sf-ok) 10%, transparent); }
+.shell-pill[data-tone='warn'] { color: var(--sf-warn); border-color: color-mix(in oklab, var(--sf-warn) 45%, transparent); background-color: color-mix(in oklab, var(--sf-warn) 10%, transparent); }
+.shell-pill[data-tone='risk'] { color: var(--sf-risk); border-color: color-mix(in oklab, var(--sf-risk) 45%, transparent); background-color: color-mix(in oklab, var(--sf-risk) 10%, transparent); }
+/* A tinted pill that is open or pressed (the radio with its dock open, a shift's popover) keeps a ring, since the
+   tint would otherwise hide the open state. */
+.shell-pill[data-tone='ok'][aria-pressed='true'],
+.shell-pill[data-tone='ok'][aria-expanded='true'],
+.shell-pill[data-tone='warn'][aria-expanded='true'],
+.shell-pill[data-tone='risk'][aria-pressed='true'],
+.shell-pill[data-tone='risk'][aria-expanded='true'] { box-shadow: inset 0 0 0 1px currentColor; }
+button.shell-pill[data-tone='ok']:hover { background-color: color-mix(in oklab, var(--sf-ok) 18%, transparent); }
+button.shell-pill[data-tone='warn']:hover { background-color: color-mix(in oklab, var(--sf-warn) 18%, transparent); }
+button.shell-pill[data-tone='risk']:hover { background-color: color-mix(in oklab, var(--sf-risk) 18%, transparent); }
+.shell-pill[data-tone='solid-risk'] {
+  color: var(--sf-ground);
+  background-color: var(--sf-risk);
+  border-color: var(--sf-risk);
+  font-weight: 700;
+}
+button.shell-pill[data-tone='solid-risk']:hover { color: var(--sf-ground); background-color: var(--sf-risk); border-color: var(--sf-risk); filter: brightness(1.1); }
+.shell-pill-icon {
+  flex: none;
+  width: 0.875rem;
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+}
+.shell-pill-label {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shell-pill-sub { opacity: 0.72; font-variant-numeric: tabular-nums; }
+/* A count on a pill (Alerts): a small filled badge at the top-right edge. */
+.shell-pill-badge {
+  position: absolute;
+  top: -0.375rem;
+  right: -0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding-inline: 0.25rem;
+  border-radius: 9999px;
+  background-color: var(--sf-accent);
+  color: var(--sf-on-accent);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* A dot on a pill's icon: live on the radio, on duty. The word beside it carries the state. */
+.shell-pill-dot {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+/* The avatar: the same height, round, the picture alone (name and rank are in its menu). */
+.shell-avatar {
+  display: inline-flex;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: 9999px;
+  background-color: var(--sf-well);
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+}
+.shell-avatar:hover,
+.shell-avatar[aria-expanded='true'] {
+  border-color: var(--sf-line-strong);
+  box-shadow: 0 0 0 3px var(--sf-ghost);
+}
+.shell-avatar:focus-visible {
+  outline: 2px solid var(--sf-accent-line);
+  outline-offset: 2px;
+}
+/* The touch floor: on a touch screen a pill that is itself a control, and the avatar, keep their 2rem look and take a
+   44px tap. A transparent :before reaches 6px past each edge (2rem + 12px = 2.75rem), and the header's row opens to
+   0.75rem between its controls so two neighbours' taps meet and never overlap. Only a <button> pill reaches: a pill that
+   holds a control (duty's Try again) would paint its reach over that control and take its taps. The avatar clips nothing
+   here: the face inside is round itself, and a clipping box would cut the reach off. */
+@media (pointer: coarse) {
+  .shell-bar > div:last-child {
+    column-gap: 0.75rem;
+  }
+  .shell-avatar {
+    position: relative;
+    overflow: visible;
+  }
+  button.shell-pill::before,
+  .shell-avatar::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}
+/* A state word (Lapsed, Expiring) never folds: the pill's colour never says it alone. */
+.shell-pill-state { flex: none; font-weight: 700; }
+/* Two folds. Under 48rem every pill but duty (`.shell-pill-keep`) is an icon, so a laptop bar with the sidebar
+   open still reads the shift and its time; under 30rem (a phone) duty folds too, to its dot and state word. */
+@container shell-bar (width < 48rem) {
+  .shell-pill:has(.shell-pill-icon):not(.shell-pill-keep) {
+    width: 2rem;
+    padding-inline: 0;
+  }
+  .shell-pill:has(.shell-pill-icon):not(.shell-pill-keep) .shell-pill-label,
+  .shell-pill:has(.shell-pill-icon):not(.shell-pill-keep) .shell-pill-sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .shell-pill-keep .shell-pill-label { max-width: 8rem; }
+}
+@container shell-bar (width < 30rem) {
+  .shell-pill-keep:not(:has(.shell-pill-state)) {
+    width: 2rem;
+    padding-inline: 0;
+  }
+  .shell-pill-keep .shell-pill-label,
+  .shell-pill-keep .shell-pill-sub {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The Logistics kit parts and the roof (Comb, LevelBar, Dial, PlaceLabel, QueueRow, EraConfirm; the hub, the short
+   list, Places, the ledger, the era). Every motion here folds under reduced motion: the device setting and the in-app
+   data-motion="reduce" (the global rule in index.css zeroes durations and delays; the transition delays these staggers
+   use are zeroed below too). None carries meaning alone: the words beside each part say the figure.
+   - COMB: one tooth per unit, rising in tooth by tooth on first paint (--i is the tooth's index);
+   - LEVEL: the bar grows from the left once (GROW);
+   - DIAL: the --sf-arc ring sweeps to its value once (DIAL), the centre slot holds the figure;
+   - QUEUE: a row lifts on hover and presses in;
+   - the hub's panels RISE staggered on first paint, a row arriving live washes the accent once, the LIVE dot pulses.  */
+.sf-comb-tooth {
+  animation: sf-comb-rise var(--dur-base) var(--ease-enter) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+@keyframes sf-comb-rise {
+  from { opacity: 0; transform: scaleY(0.2); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+.sf-level-fill {
+  transform-origin: left center;
+  animation: sf-grow 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  transition: width var(--motion-state), background-color var(--motion-state);
+}
+.sf-dial {
+  --sf-dial-tone: var(--sf-ok);
+  --sf-dial-w: 6px;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 9999px;
+  isolation: isolate;
+}
+.sf-dial::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(var(--sf-dial-tone) var(--sf-arc), var(--sf-line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--sf-dial-w)), black calc(100% - var(--sf-dial-w) + 0.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--sf-dial-w)), black calc(100% - var(--sf-dial-w) + 0.5px));
+}
+.sf-dial[data-fill='once']::before { animation: var(--animate-dial); }
+.sf-dial[data-tone='ok'] { --sf-dial-tone: var(--sf-ok); }
+.sf-dial[data-tone='warn'] { --sf-dial-tone: var(--sf-warn); }
+.sf-dial[data-tone='risk'] { --sf-dial-tone: var(--sf-risk); }
+.sf-dial[data-tone='info'] { --sf-dial-tone: var(--sf-info); }
+.sf-dial[data-tone='caution'] { --sf-dial-tone: var(--sf-caution); }
+.sf-dial[data-tone='accent'] { --sf-dial-tone: var(--sf-accent); }
+.sf-dial[data-tone='neutral'] { --sf-dial-tone: var(--sf-mute); }
+/* --Sf-arc is registered with inherits; false, so the host carries the final angle as --sf-dial-arc and the ring
+   reads it here. */
+.sf-dial::before { --sf-arc: var(--sf-dial-arc, 0deg); }
+.sf-queue-row {
+  transition: background-color var(--motion-state), transform var(--dur-fast) var(--ease-standard), box-shadow var(--motion-state);
+}
+.sf-queue-row:hover { background-color: color-mix(in oklab, var(--sf-ink) 4%, transparent); }
+.sf-queue-row:active { transform: scale(0.995); }
+.sf-queue-row:hover .sf-queue-chevron { transform: translateX(2px); color: var(--sf-ink); }
+.sf-queue-chevron { transition: transform var(--dur-fast) var(--ease-standard), color var(--motion-state); }
+/* The era confirm's tape is still: one texture, one meaning, and nothing moves while someone is deciding. */
+.sf-tape[data-still] { animation: none; }
+.lg-panel {
+  animation: sf-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.lg-row-new { animation: lg-wash 900ms var(--ease-standard) both; }
+@keyframes lg-wash {
+  from { background-color: color-mix(in oklab, var(--sf-accent) 22%, transparent); }
+  to { background-color: transparent; }
+}
+/* The hero carousel's tall card (the treasury) stops at the ring's height and fades out under its first lines: a mask, so
+   nothing is painted (the landing's one painted gradient stays the brand mark). */
+.lg-crop-fade { mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
+.lg-lift { transition: transform var(--dur-fast) var(--ease-standard), border-color var(--motion-state), background-color var(--motion-state); }
+.lg-lift:hover { transform: translateY(-1px); border-color: var(--sf-line-strong); }
+.lg-lift:active { transform: translateY(0); }
+.lg-pick { view-transition-name: lg-pick; }
+::view-transition-old(lg-pick),
+::view-transition-new(lg-pick) { animation-duration: var(--dur-slow); animation-timing-function: var(--ease-standard); }
+@media (prefers-reduced-motion: reduce) {
+  .sf-comb-tooth, .lg-panel, .sf-queue-row, .lg-lift { transition-delay: 0s !important; }
+}
+:root[data-motion='reduce'] .sf-comb-tooth,
+:root[data-motion='reduce'] .lg-panel,
+:root[data-motion='reduce'] .sf-queue-row,
+:root[data-motion='reduce'] .lg-lift { transition-delay: 0s !important; }
+/* The hub's two columns (1b / 1c). Under 56rem of the view (a container query: the sidebar may be open or folded)
+   the columns dissolve into one list and `order` puts what needs the viewer first (signed out, asked, record, can
+   do). */
+.lg-hub { container-type: inline-size; }
+.lg-hub-cols { display: flex; flex-direction: column; gap: 1rem; }
+.lg-hub-col { display: contents; }
+@container (min-width: 56rem) {
+  .lg-hub-cols { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: start; }
+  .lg-hub-cols[data-single] { grid-template-columns: minmax(0, 1fr); }
+  .lg-hub-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+  .lg-hub-col > * { order: 0 !important; }
+  /* A panel under both columns, the full width (Who's doing the work). */
+  .lg-hub-wide { grid-column: 1 / -1; }
+}
+/* A page with a rail (Places, the era): the rail drops under the work below 56rem. */
+.lg-split { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (min-width: 56rem) {
+  .lg-split { grid-template-columns: minmax(0, 1.6fr) minmax(17rem, 1fr); }
+}
+/* Search results and picked rows rise in as they arrive (@starting-style: no JavaScript, no mount flicker). */
+.lg-rise { transition: opacity var(--motion-rise), translate var(--motion-rise); }
+@starting-style {
+  .lg-rise { opacity: 0; translate: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-rise { transition-delay: 0s !important; }
+}
+:root[data-motion='reduce'] .lg-rise { transition-delay: 0s !important; }
+/* AGEING STAIN (1o): a wait as a stain over an oklab ramp, ok through warn to risk, the worst hue at the right. The
+   ramp spans the whole track and the stain uncovers it to the wait's reach, so a long wait shows the red end. It
+   spreads in once; reduced motion zeroes the duration (index.css), so it lands still. */
+.sf-stain {
+  position: relative;
+  height: 3px;
+  border-radius: 9999px;
+  background-color: var(--sf-well);
+  overflow: hidden;
+}
+.sf-stain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to right in oklab, var(--sf-ok), var(--sf-warn) 55%, var(--sf-risk));
+  clip-path: inset(0 calc(100% - var(--sf-stain, 0%)) 0 0 round 9999px);
+  transition: clip-path var(--dur-slow) var(--ease-enter);
+}
+@starting-style {
+  .sf-stain::before { clip-path: inset(0 100% 0 0 round 9999px); }
+}
+/* The CONTACT STAIN (Alliances 1b, 1q): the ageing bar applied to silence. Its hue moves from ok to warn over a month
+   (`--sf-contact-warmth`, 0% to 100%) and the stain fades to nothing over a quarter (`--sf-contact-strength`, 1 to 0), both
+   set by the kit ContactStain from allianceKitMeasure.ts. Status hues only: never the accent. It never moves. */
+.sf-contact {
+  position: relative;
+  height: 5px;
+  width: 52px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background-color: var(--sf-well);
+  overflow: hidden;
+}
+.sf-contact::before {
+  --sf-contact-hue: color-mix(in oklab, var(--sf-warn) var(--sf-contact-warmth, 0%), var(--sf-ok));
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--sf-contact-hue), color-mix(in oklab, var(--sf-contact-hue) 22%, var(--sf-well)));
+  opacity: var(--sf-contact-strength, 0);
+}
+/* A module's section tabs (ModuleHeader) and a section's page tabs (TabStrip `tabs`). The section you are on carries a
+   3px accent bar on the header's bottom edge, the screen's one accent mark; the page tab you are on, a 2px ink underline
+   on the strip's rule. Each draws in from the left when it becomes current, and both fold under reduced motion (the
+   global rule in index.css: the device setting and data-motion="reduce"). */
+.sf-sec[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background-color: var(--sf-accent);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-enter);
+}
+.sf-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--sf-ink-2);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-enter);
+}
+.sf-tab:first-child[aria-selected='true']::after { left: 0; }
+@media (width < 48rem) {
+  .sf-tab[aria-selected='true']::after { left: 0; right: 14px; }
+  /* A phone-grid tab after a hairline (TabStrip GRID_DIVIDER): the underline starts past the hairline. */
+  .sf-tab[data-tab-divided][aria-selected='true']::after { left: 10px; }
+}
+@starting-style {
+  .sf-sec[aria-current='page']::after,
+  .sf-tab[aria-selected='true']::after { transform: scaleX(0); }
+}
+/* A filter row on a phone: one row that scrolls sideways under a fade and snaps to each pill, never a stack of wrapped
+   rows above the content. */
+@media (width < 48rem) {
+  .sf-pill-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding-right: 1.5rem;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  }
+  .sf-pill-scroll::-webkit-scrollbar { display: none; }
+  .sf-pill-scroll > * { scroll-snap-align: start; }
+}
+.lg-rail { view-transition-name: lg-rail; }
+/* Here, not in TSX, for the same reason as .sf-hatch: the kit is under the colour-literal lint and gradients in TSX are
+   refused there. Every motion folds under the global reduce rule in index.css (the device setting and
+   data-motion="reduce"); none carries meaning alone (the words do).
+   - .sf-hatch-commit: the committed hatch (1q "solid = available · hatched = promised"), drawn in the accent so the bar
+        reads as one quantity in two states;
+   - .sf-wait: the ONE loop the module has (1q BUDGET): a pending figure's waiting bar breathes, 2.4 s, ending full;
+   - .sf-dial-x / .sf-dial-y: DIAL, a bounded quantity arriving once (the commit bar, a category segment, a comb tooth);
+   - .sf-enter: a row or a card joining rises in through @starting-style (no JavaScript, no mount flicker).  */
+.sf-hatch-commit {
+  background-color: color-mix(in oklab, var(--sf-accent) 14%, transparent);
+  background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--sf-accent) 55%, transparent) 0 2px, transparent 2px 7px);
+}
+.sf-wait {
+  animation: sf-wait 2.4s ease-in-out infinite;
+}
+@keyframes sf-wait {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.sf-dial-x {
+  transform-origin: left center;
+  animation: sf-dial-x 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes sf-dial-x {
+  from { transform: scaleX(0); }
+}
+.sf-dial-y {
+  transform-origin: center bottom;
+  animation: sf-dial-y 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.sf-dial-y[data-below] {
+  transform-origin: center top;
+}
+@keyframes sf-dial-y {
+  from { transform: scaleY(0); }
+}
+.sf-enter {
+  transition: opacity var(--dur-base) var(--ease-enter), translate var(--dur-base) var(--ease-enter), background-color var(--dur-fast) ease;
+  /* A list's entrance stagger (--sf-stagger, set per row) delays the entrance only: hover and selection never wait. */
+  transition-delay: var(--sf-stagger, 0ms), var(--sf-stagger, 0ms), 0ms;
+}
+@starting-style {
+  .sf-enter {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+/* The changelog's folded lines and closed bodies (hidden="until-found", components/views/help/changelog); the browser hides
+   them with content-visibility, not display, so their box would still draw its padding, margin and border. Find in page still
+   reaches them; the beforematch event opens them. */
+.cl-until-found[hidden] {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+/* The record's staggered entrance (RISE in 55 ms steps, recordFormat enterDelay) for blocks that are not record sections;
+   a tab's cards rise in turn as it opens (My record's Profile, Learning and Settings). .sf-stagger staggers its children;
+   .sf-stagger-2 its grandchildren (cards one wrapper down). Folds under both reduce rules (the global rule zeroes every
+   duration and delay). */
+.sf-stagger > *,
+.sf-stagger-2 > * > * {
+  animation: var(--animate-rise);
+}
+.sf-stagger > :nth-child(2), .sf-stagger-2 > * > :nth-child(2) { animation-delay: 55ms; }
+.sf-stagger > :nth-child(3), .sf-stagger-2 > * > :nth-child(3) { animation-delay: 110ms; }
+.sf-stagger > :nth-child(4), .sf-stagger-2 > * > :nth-child(4) { animation-delay: 165ms; }
+.sf-stagger > :nth-child(5), .sf-stagger-2 > * > :nth-child(5) { animation-delay: 220ms; }
+.sf-stagger > :nth-child(n + 6), .sf-stagger-2 > * > :nth-child(n + 6) { animation-delay: 275ms; }
+/* .sf-leave: a row its reader resolved (approved, declined, back) leaves at the exit speed before the read that
+   drops it lands. Folds under the global reduce rule; the toast carries the meaning. */
+.sf-leave {
+  opacity: 0;
+  translate: 12px 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-exit), translate var(--dur-fast) var(--ease-exit);
+}
+
+/* TALLY (Logistics 1e): a count ticks up to its value once on first paint. --sf-tally is a registered integer, so
+   CSS interpolates it and counter() draws it; the base value is the figure, so a still page (reduced motion, or a
+   browser without @property) shows the value at once. The real figure is the text beside it. */
+@property --sf-tally {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+.sf-tally-n {
+  --sf-tally: var(--sf-tally-to, 0);
+  counter-reset: sf-tally var(--sf-tally);
+  animation: sf-tally 0.9s var(--ease-enter) both;
+}
+.sf-tally-n::after { content: counter(sf-tally); }
+@keyframes sf-tally {
+  from { --sf-tally: 0; }
+  to { --sf-tally: var(--sf-tally-to, 0); }
+}
+/* Quartermaster: a decided queue row leaves through a View Transition where one runs (its name is set per row);
+   the armoury's groups open and close on <details> with the content sliding in. */
+.qm-group > summary { list-style: none; }
+.qm-group > summary::-webkit-details-marker { display: none; }
+.qm-group > summary .qm-chev { transition: transform var(--dur-fast) var(--ease-standard); }
+.qm-group[open] > summary .qm-chev { transform: rotate(90deg); }
+.qm-group::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  transition: block-size var(--dur-base) var(--ease-standard), content-visibility var(--dur-base) allow-discrete;
+}
+.qm-group[open]::details-content { block-size: auto; block-size: calc-size(auto, size); }
+/* The slide folds under either reduce setting: the global rule in index.css matches *, ::before and ::after, never
+   ::details-content. */
+@media (prefers-reduced-motion: reduce) {
+  .qm-group::details-content { transition: none; }
+  .qm-group > summary .qm-chev { transition: none; }
+}
+:root[data-motion='reduce'] .qm-group::details-content,
+:root[data-motion='reduce'] .qm-group > summary .qm-chev { transition: none; }
+/* One filter bar and one pager. The filter bar never scrolls sideways at any width: its quick row wraps, its facets
+   are menus, and a phone gets the Filters sheet. .sf-pill-scroll above (CountedFilter scrollNarrow) is DEPRECATED: it
+   stays only for the screens that still use it until their lanes move them onto FilterBar.
+   - .sf-count-tick: a count that changed (the bar's "6 of 120", the pager's "Page 2 of 3", the Filters badge) arrives
+           in the accent and settles to its own colour, so the eye catches what the last pick did;
+   - .sf-facet-x: a facet's clear button grows in when the facet is set.
+   Both fold under the global reduce rule in index.css (the device setting and data-motion="reduce"); the words carry
+   the meaning.   */
+.sf-count-tick {
+  transition: color var(--dur-slow) var(--ease-standard);
+}
+@starting-style {
+  .sf-count-tick { color: var(--sf-accent); }
+}
+.sf-facet-x {
+  transition: opacity var(--dur-fast) var(--ease-enter), scale var(--dur-fast) var(--ease-enter), background-color var(--dur-fast) ease;
+}
+@starting-style {
+  .sf-facet-x { opacity: 0; scale: 0.6; }
+}
+/* The bar's view control (a Segmented, a Group by menu) stands 44px under md like every other bar control, whatever
+   size the caller drew it at. */
+@media (width < 48rem) {
+  [data-filter-view] button { min-height: 2.75rem; }
+}
+/* Here, not in TSX, for the same reason as .sf-hatch (the kit is under the colour-literal lint and gradients in TSX are
+   refused there). Every loop folds under the global reduce rule in index.css (the device setting and
+   data-motion="reduce"); none carries meaning alone (the words do).
+   - .sf-dial-needle: a threshold on the DIAL's ring (Dial `needle`), a short bar across the ring at the threshold's angle
+        (`--sf-needle`, 0deg at twelve o'clock, as the ring's conic gradient). Still: it marks a line, it never moves;
+   - .sf-window-scan: the one scan line on a running bulletin's window (WindowRail `live`). It is invisible at rest, so
+        the reduce rule's single, instant run leaves nothing drawn.  */
+.sf-dial-needle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: rotate(var(--sf-needle, 0deg));
+}
+.sf-dial-needle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 2px;
+  height: calc(var(--sf-dial-w) + 6px);
+  translate: -50% 0;
+  border-radius: 1px;
+  background: var(--sf-ink);
+  box-shadow: 0 0 0 1px var(--sf-panel);
+}
+.sf-window-scan {
+  opacity: 0;
+  background: linear-gradient(to right, transparent calc(100% - 2px), currentColor calc(100% - 2px));
+  animation: sf-window-scan 4.8s linear infinite;
+}
+@keyframes sf-window-scan {
+  from { transform: translateX(-100%); opacity: 0.85; }
+  to { transform: translateX(0); opacity: 0.85; }
+}
+
+/* The AWARD SEAL (Academy 1n): the award glyph lands once, scaled and turned into place, where a certification has just
+   arrived (AwardSeal `fresh`). Once, never a loop; both reduce rules fold it still (the global collapse in index.css).
+   Decoration: the certificate's name and its issuer carry the meaning. */
+.sf-award-seal {
+  animation: sf-award-seal 550ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+@keyframes sf-award-seal {
+  from { opacity: 0; transform: scale(1.35) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+/* Signature touch 07 — a certificate lands (AwardSeal `moment`): twelve ticks spread 12px from the seal and fade, once, as
+   it lands. Reduce motion leaves them out entirely (the part does not draw them; the collapse would end them invisible). */
+.sf-award-tick {
+  animation: sf-award-tick 600ms ease-out 120ms both;
+}
+@keyframes sf-award-tick {
+  from { opacity: 0.9; transform: rotate(var(--tick)) translateY(-52px); }
+  to { opacity: 0; transform: rotate(var(--tick)) translateY(-64px); }
+}
+
+/* Signature touch 01 — Tonight on the Bridge: each block of the ribbon draws in left to right on arrival (240ms, the
+   caller staggers them 40ms apart). Once; both reduce rules fold it to the blocks in place. */
+.sf-tonight-block {
+  transform-origin: left center;
+  animation: sf-tonight-block 240ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes sf-tonight-block {
+  from { opacity: 0; transform: scaleX(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Signature touch 05 — seats you can count (kit SeatStrip): each held cell fills once, left to right (the part staggers
+   them 30ms apart, never past 300ms); past 24 seats the bar grows once from the left. Both reduce rules draw them at
+   their value. */
+.sf-seat-cell {
+  transform-origin: center bottom;
+  animation: sf-seat-cell 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes sf-seat-cell {
+  from { opacity: 0; transform: scaleY(0.3); }
+  to { opacity: 1; transform: none; }
+}
+.sf-seat-bar {
+  transform-origin: left center;
+  animation: sf-seat-bar 300ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes sf-seat-bar {
+  from { transform: scaleX(0); }
+  to { transform: none; }
+}
+
+/* Signature touch 06 — an answered empty's line drawing (kit EmptyNote `drawing`): its one light mark eases into place
+   once (600ms). Both reduce rules leave it still, in place. */
+.sf-empty-mark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sf-empty-mark 600ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@keyframes sf-empty-mark {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Signature touch 03 — the arrival (lib/motion.ts, VT_PHASE_ATTR): one name on a part of the old state and one on a part of
+   the new, never both at once (<html> carries data-vt-phase="new" only while the new state is drawn). The cold boot: the
+   splash's plate travels to the sidebar brand row's mark (240ms, from 120ms), the splash fading round it (BootSplash's
+   leaveBootSplash). No brand row on screen (the door, a phone): the splash fades as before. A module change carries no
+   glyph across: the new page's header icon is simply there, and only the page under it fades and rises. Reduce motion
+   (either rule) never starts one, and the rules above fold every view transition's animation. */
+:root[data-transition='arrival']:not([data-vt-phase='new']) #__boot_splash__ .bs-plate {
+  view-transition-name: org-mark;
+}
+:root[data-transition='arrival'][data-vt-phase='new'] [data-arrival-mark] {
+  view-transition-name: org-mark;
+}
+::view-transition-group(org-mark) {
+  animation-duration: 240ms;
+  animation-delay: 120ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* The DIAGRAM GRID (Fleet 1m; kit DiagramGrid). One diagram, three renderings by the room it is given (`@container`): a
+   WALL (the canvas: cells of --dg-cw by --dg-rh, each row's top band holding a group's head, so a head never sits on a
+   tile), a CARD (an operation's ORBAT card: the same layout at a smaller cell, the tile's detail line folded), and a
+   STACKED LIST on a phone (each group a block, its tiles rows, in their sort order; the DOM order is that order, so Tab
+   reads the same in all three). Positions are cells (--c, --r, --w, --h on each part, a tile's relative to its group);
+   colour and type are the components' own classes. */
+.sf-dgrid { container-type: inline-size; overflow-x: auto; }
+.sf-dgrid-wall {
+  --dg-cw: 120px;
+  --dg-rh: 90px;
+  --dg-band: 22px;
+  position: relative;
+  width: calc(var(--dg-cols) * var(--dg-cw));
+  height: calc(var(--dg-rows) * var(--dg-rh));
+  min-width: 100%;
+  background-image: linear-gradient(to right, var(--sf-line-2) 1px, transparent 1px), linear-gradient(to bottom, var(--sf-line-2) 1px, transparent 1px);
+  background-size: var(--dg-cw) var(--dg-rh);
+}
+.sf-dframe {
+  position: absolute;
+  left: calc(var(--c) * var(--dg-cw));
+  top: calc(var(--r) * var(--dg-rh));
+  width: calc(var(--w) * var(--dg-cw));
+  height: calc(var(--h) * var(--dg-rh));
+}
+.sf-dframe-head { position: absolute; left: 0; top: 0; max-width: 100%; height: var(--dg-band); }
+.sf-dtile {
+  position: absolute;
+  left: calc(var(--c) * var(--dg-cw) + 3px);
+  top: calc(var(--r) * var(--dg-rh) + var(--dg-band));
+  width: calc(var(--w) * var(--dg-cw) - 6px);
+  height: calc(var(--h) * var(--dg-rh) - var(--dg-band) - 3px);
+}
+.sf-dloose { display: contents; }
+.sf-dloose-head { display: none; }
+/* A ship's tile: name and model with the crew ring beside them, the rung and the state at its foot; one cell wide on the wall, the
+   name over the state and the ring (its model and rung are the inspector's and the stacked list's). */
+.sf-dtile-face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  grid-template-areas: 'name ring' 'model ring' 'foot foot';
+  column-gap: 8px;
+  height: 100%;
+  min-width: 0;
+}
+.sf-dtile-face > [data-part='name'] { grid-area: name; }
+.sf-dtile-face > [data-part='model'] { grid-area: model; }
+.sf-dtile-face > [data-part='ring'] { grid-area: ring; }
+.sf-dtile-face > [data-part='foot'] { grid-area: foot; align-self: end; }
+/* One cell wide: the name (two lines at most) beside the ring, the state on a row of its own so it is said in full. */
+.sf-dtile[data-span='1'] .sf-dtile-face { grid-template-rows: auto 1fr; grid-template-areas: 'name ring' 'foot foot'; column-gap: 4px; }
+.sf-dtile[data-span='1'] .sf-dtile-face > [data-part='name'] { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.sf-dtile[data-span='1'] [data-part='model'], .sf-dtile[data-span='1'] [data-tile-rung] { display: none; }
+@container (width < 56rem) {
+  .sf-dgrid-wall { --dg-cw: 76px; --dg-rh: 64px; --dg-band: 16px; }
+  .sf-dtile { padding: 4px 6px; }
+  .sf-dtile [data-tile-detail] { display: none; }
+  .sf-dtile[data-span='1'] .sf-dtile-face > [data-part='name'] { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+@container (width < 30rem) {
+  .sf-dgrid-wall { width: auto; height: auto; display: flex; flex-direction: column; gap: 12px; background-image: none; }
+  .sf-dframe, .sf-dloose { position: static; display: flex; flex-direction: column; gap: 6px; width: auto; height: auto; }
+  .sf-dframe-head { position: static; height: auto; }
+  .sf-dloose-head { display: block; }
+  .sf-dtile { position: static; width: auto; height: auto; min-height: 44px; }
+  .sf-dtile [data-tile-detail] { display: block; }
+  .sf-dtile[data-span='1'] .sf-dtile-face { grid-template-rows: auto auto 1fr; grid-template-areas: 'name ring' 'model ring' 'foot foot'; }
+  .sf-dtile[data-span='1'] [data-part='model'], .sf-dtile[data-span='1'] [data-tile-rung] { display: block; }
+}
+
+/* A diagram READ AS its chain of command or by berth (DiagramReading.tsx); each place a block, its tiles in a
+   wrapping row at their size (--w cells wide), the same DiagramTile; a stacked list on a phone. While a reading's
+   View Transition runs (lib/motion.ts kind 'reading') every tile takes its slot's name (--fly), so the same tile
+   flies from its place in one reading to its place in the next; the names are on only for the transition's length (a
+   standing view-transition-name makes a stacking context). Both reduce rules fold it (the rules above). */
+.sf-dtree { container-type: inline-size; }
+.sf-dtree-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-dtree-tiles .sf-dtile { position: relative; left: auto; top: auto; width: calc(var(--w) * 120px - 6px); max-width: 100%; height: 64px; }
+@container (width < 30rem) {
+  .sf-dtree-tiles .sf-dtile { width: 100%; height: auto; min-height: 44px; }
+}
+:root[data-transition='reading'] [data-fly] { view-transition-name: var(--fly); }
+

@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 import apiService from '../../services/apiService';
 import BulkActionShell from '../shared/BulkActionShell';
+import { Field, Segmented } from '../shared/ui';
 import BulkProgressDisplay from '../shared/BulkProgressDisplay';
 import { useBulkProgress } from '../../hooks/useBulkProgress';
 import { useBulkActionFlow } from '../../hooks/useBulkActionFlow';
 import { User } from '../../types';
 
+const FLAG_OPTIONS = [
+    { value: 'on', label: 'Enable' },
+    { value: 'off', label: 'Disable' },
+] as const;
+
 interface Props {
+    /** VIP is a hand-set flag beside the reputation band. */
     flag: 'is_affiliate' | 'is_vip';
     selectedUsers: User[];
     onClose: () => void;
@@ -58,7 +65,7 @@ const BulkSetClientFlagModal: React.FC<Props> = ({ flag, selectedUsers, onClose 
 
     return (
         <BulkActionShell
-            title={`Set ${label} Flag`}
+            title={`Set the ${label} flag`}
             subtitle={`Apply to ${selectedUsers.length} ${selectedUsers.length === 1 ? 'client' : 'clients'} (non-Client users will be skipped).`}
             selectedUsers={selectedUsers}
             onClose={onClose}
@@ -68,33 +75,14 @@ const BulkSetClientFlagModal: React.FC<Props> = ({ flag, selectedUsers, onClose 
             hideFooter={isRunning || isFinished}
         >
             {!isRunning && !isFinished && (
-                <div className="space-y-2">
-                    <div className="text-sm font-bold text-white">Set {label} flag to:</div>
-                    <div className="grid grid-cols-2 gap-2">
-                        <button
-                            onClick={() => setValue(true)}
-                            className={`px-4 py-3 rounded-md border text-sm font-bold transition-colors ${
-                                value
-                                    ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
-                                    : 'bg-slate-800 border-white/5 text-slate-400 hover:text-white hover:border-white/10'
-                            }`}
-                        >
-                            <i className="fa-solid fa-check mr-2" />
-                            Enable
-                        </button>
-                        <button
-                            onClick={() => setValue(false)}
-                            className={`px-4 py-3 rounded-md border text-sm font-bold transition-colors ${
-                                !value
-                                    ? 'bg-rose-500/10 border-rose-500/40 text-rose-300'
-                                    : 'bg-slate-800 border-white/5 text-slate-400 hover:text-white hover:border-white/10'
-                            }`}
-                        >
-                            <i className="fa-solid fa-xmark mr-2" />
-                            Disable
-                        </button>
-                    </div>
-                </div>
+                <Field label={`Set ${label} to`} control={false}>
+                    <Segmented
+                        label={`Set ${label} to`}
+                        options={FLAG_OPTIONS}
+                        value={value ? 'on' : 'off'}
+                        onChange={(v) => setValue(v === 'on')}
+                    />
+                </Field>
             )}
             {(isRunning || isFinished) && (
                 <BulkProgressDisplay

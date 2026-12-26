@@ -9,6 +9,11 @@ interface Params {
     scrollContainerRef: React.RefObject<HTMLElement | null>;
     /** Fixed row height matching VirtualizedList contract. */
     rowHeight: number;
+    /**
+     * The list row the i-th navigable item sits on, when the list also holds rows the keys skip
+     * (the loading row, a result the viewer cannot open). Default: the same index.
+     */
+    rowOf?: (i: number) => number;
 }
 
 export interface KeyboardNavApi {
@@ -23,24 +28,27 @@ export const useSearchKeyboardNav = ({
     listenerRef,
     scrollContainerRef,
     rowHeight,
+    rowOf,
 }: Params): KeyboardNavApi => {
-    const [rawSelectedIndex, setSelectedIndexState] = useState(-1);
+    const [selectedIndex, setSelectedIndexState] = useState(-1);
+
+    // Reset out-of-range selection when results shrink. Adjusting state during
+    // render (not in an effect) is the React-sanctioned pattern and converges
+    // immediately: -1 is never >= itemCount.
+    if (selectedIndex >= itemCount) setSelectedIndexState(-1);
+
     const itemCountRef = useRef(itemCount);
-
     // Keep the latest itemCount available to the keydown handler without
-    // re-subscribing the listener. Updated in an effect (not during render).
-    useEffect(() => {
-        itemCountRef.current = itemCount;
-    }, [itemCount]);
-
-    // Treat an out-of-range selection (e.g. after results shrink) as "none"
-    // by deriving the exposed index during render instead of in an effect.
-    const selectedIndex = rawSelectedIndex >= itemCount ? -1 : rawSelectedIndex;
+    // re-subscribing it. Written in an effect — refs must not be set during render.
+    useEffect(() => { itemCountRef.current = itemCount; });
+    const rowOfRef = useRef(rowOf);
+    useEffect(() => { rowOfRef.current = rowOf; });
 
     const scrollIntoView = useCallback((idx: number) => {
         const sc = scrollContainerRef.current;
         if (!sc) return;
-        const rowTop = idx * rowHeight;
+        const row = rowOfRef.current ? rowOfRef.current(idx) : idx;
+        const rowTop = row * rowHeight;
         const rowBottom = rowTop + rowHeight;
         const viewTop = sc.scrollTop;
         const viewBottom = viewTop + sc.clientHeight;
@@ -68,30 +76,25 @@ export const useSearchKeyboardNav = ({
             const target = e.target as HTMLElement | null;
             const tag = target?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+                // Only react to Enter/Esc inside inputs if user explicitly used arrows here? Skip entirely.
                 return;
             }
-            // Out-of-range selections are exposed as "none" during render, so
-            // normalize the stored value the same way here before navigating.
-            const normalize = (prev: number) => (prev >= total ? -1 : prev);
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                setSelectedIndexState(raw => {
-                    const prev = normalize(raw);
+                setSelectedIndexState(prev => {
                     const next = prev < 0 ? 0 : Math.min(total - 1, prev + 1);
                     scrollIntoView(next);
                     return next;
                 });
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                setSelectedIndexState(raw => {
-                    const prev = normalize(raw);
+                setSelectedIndexState(prev => {
                     const next = prev <= 0 ? 0 : prev - 1;
                     scrollIntoView(next);
                     return next;
                 });
             } else if (e.key === 'Enter') {
-                setSelectedIndexState(raw => {
-                    const prev = normalize(raw);
+                setSelectedIndexState(prev => {
                     if (prev >= 0 && prev < itemCountRef.current) {
                         e.preventDefault();
                         onActivate(prev);
@@ -99,8 +102,7 @@ export const useSearchKeyboardNav = ({
                     return prev;
                 });
             } else if (e.key === 'Escape') {
-                setSelectedIndexState(raw => {
-                    const prev = normalize(raw);
+                setSelectedIndexState(prev => {
                     if (prev >= 0) {
                         e.preventDefault();
                         return -1;

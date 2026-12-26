@@ -1,333 +1,348 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useData } from '../../../contexts/DataContext';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../../contexts/AuthContext';
-
-import { mergeRowSlice, byCreatedAtDesc } from '../../../lib/sliceMerge';
-import HeroShell from '../../shared/ui/HeroShell';
-import HeroActionButton from '../../shared/ui/HeroActionButton';
-import EmptyState from '../../shared/ui/EmptyState';
-import type { TreasuryAccount, LedgerEntry, FinancesOverview } from '../../../types';
-import FinancesOverviewTab from './FinancesOverviewTab';
-import FinancesLedgerTab from './FinancesLedgerTab';
-import FinancesRequestsTab from './FinancesRequestsTab';
-import FinancesAccountsTab from './FinancesAccountsTab';
-import SubmitDepositModal from './SubmitDepositModal';
-import SubmitWithdrawalModal from './SubmitWithdrawalModal';
-import RecordAdjustmentModal from './RecordAdjustmentModal';
-import CreateAccountModal from './CreateAccountModal';
+import { useData } from '../../../contexts/DataContext';
+import { useFinances } from '../../../contexts/FinancesContext';
+import { useWatchSubset } from '../../../contexts/useWatchSubset';
+import { useMembers } from '../../../contexts/MembersContext';
+import { useNavigation } from '../../../contexts/NavigationContext';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { useOperations } from '../../../contexts/OperationsContext';
+import { buildDeskView } from '../../../lib/ledgerSourceLine';
+import type { FinancePage } from '../../../lib/addressable';
+import { ActionButton, ModuleHeader, PageBar, Popover, type ModuleSection, type PageCrumb } from '../../shared/ui';
+import { FINANCES_NAV } from '../../../lib/moduleNav';
+import { FINANCE_BODY, FINANCE_PAGE_META, canOpenFinancePage, financeLanding, financeSections, resolveFinancePage } from './shell/financePages';
+import { useOwnMoneyOpen } from './money/ownMoney';
+import { takePageReads } from '../../../hooks/pagePrime';
+import { BlockSkeleton } from './shell/states';
+import { TreasuryClosed, TreasuryUnavailable } from './firstRun/TreasuryStates';
+import { landPosition } from './shell/land';
+import { useFinanceRead } from './useFinanceRead';
+import { useBundleRevision } from './bundleRevision';
+import { FINANCE_PAGE_REGISTRY, FirstRunEntry } from './registry';
+import { buildDeskModel } from './desk/deskModel';
+import type { FinanceShell } from './registry/types';
+import type { LedgerSeed } from './ledger/ledgerQuery';
+import { LEDGER_EXPORT_LIMIT, downloadLedgerCsv, exportedWords, isLedgerExportResult } from './ledger/exportLedger';
+import RecordDepositDialog from './claim/RecordDepositDialog';
+import RequestWithdrawalDialog from './claim/RequestWithdrawalDialog';
 
-type Tab = 'overview' | 'ledger' | 'requests' | 'accounts';
-
-const TABS: readonly { key: Tab; label: string; icon: string; permission?: string }[] = [
-    { key: 'overview', label: 'Overview', icon: 'fa-gauge-high' },
-    { key: 'ledger',   label: 'Ledger',   icon: 'fa-scroll' },
-    { key: 'requests', label: 'Requests', icon: 'fa-inbox', permission: 'finance:approve' },
-    { key: 'accounts', label: 'Accounts', icon: 'fa-vault', permission: 'finance:manage' },
-];
-
+/**
+ * Finances, one view with pages (1a; four destinations, re-aimed); the module's header and the page from the registry
+ * (registry/index.ts) at `?view=finances&page=…` (+ `entry=` on the Ledger). A page the viewer cannot open lands on
+ * the Treasury, correcting the address. Moving between pages is the app's one page transition (lib/motion.ts, through
+ * NavigationContext.openFinances).
+ *
+ * A member's money is Finances' (it left the personnel record). My money is every non-Client member's own page, so a
+ * member who cannot read the treasury lands there; one member's money is an approver's record page (`who=<id>`, crumbs
+ * and no links). Both read on their own paths, so neither waits on the treasury bundle or its first run, and neither
+ * needs finance:view (one member's money is finance:approve's, which does not imply view). The member page's crumbs
+ * name the Finances page the officer came from, which takes them back.
+ *
+ * A Finances page opens with the kit ModuleHeader; the vault glyph, "Finances" as the page's h1, the page's own actions,
+ * and the sections from lib/moduleNav.ts FINANCES_NAV (Treasury, Ledger, My money, The desk with what waits there,
+ * Accounts & rules), each on its existing gate (`financeSections`), hidden never greyed; on a phone or a narrow tablet one
+ * button opens the section sheet. Committed and one member's money are record pages: the crumbs-only PageBar with the way
+ * back. A setup screen (the first run, a treasury this viewer cannot open) draws the header with no sections.
+ *
+ * Data: the finances bundle (FinancesContext, kept live by realtime) for the accounts, the recent entries, the desk and
+ * the badges; the treasury reads (useFinanceRead) for the figures, the position read beside the bundle and every one of
+ * them re-read once a burst of realtime patches to the bundle settles (useBundleRevision).
+ */
 export default function FinancesView() {
+    const { currentUser, hasPermission } = useAuth();
+    const { members } = useMembers();
+    const own = useOwnMoneyOpen();
     const { rpcAction } = useData();
-    const { hasPermission, currentUser } = useAuth();
     const { addToast } = useNotification();
+    const {
+        treasuryAccounts: accounts, treasuryLedger, treasuryPending, treasuryReceivables, treasuryReadyOps, refreshFinances,
+    } = useFinances();
+    const { operations } = useOperations();
+    const { financePage, financeEntry, financeWho, financeSearch, financeStatement, setFinanceSearch, openFinances, replaceFinances } = useNavigation();
 
-    const [tab, setTab] = useState<Tab>('overview');
-    const [overview, setOverview] = useState<FinancesOverview | null>(null);
-    const [accounts, setAccounts] = useState<TreasuryAccount[]>([]);
-    const [entries, setEntries] = useState<LedgerEntry[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [selectedAccountId, setSelectedAccountId] = useState<number | null>(null);
+    const can = useMemo(() => ({
+        view: hasPermission('finance:view'),
+        deposit: hasPermission('finance:deposit'),
+        withdraw: hasPermission('finance:withdraw_request'),
+        approve: hasPermission('finance:approve'),
+        manage: hasPermission('finance:manage'),
+    }), [hasPermission]);
 
-    const [depositOpen, setDepositOpen] = useState(false);
-    const [withdrawOpen, setWithdrawOpen] = useState(false);
-    const [adjustmentOpen, setAdjustmentOpen] = useState(false);
-    const [createAccountOpen, setCreateAccountOpen] = useState(false);
+    // The bundle's and the position's reads the navigation into this page started (hooks/pagePrime.ts), taken once as it mounts,
+    // for this viewer; each is landed by the page's own first read of it. Nothing taken: the page reads as before.
+    const [primed] = useState(() => takePageReads('finances', currentUser?.id));
+    const bundlePrimeRef = useRef(primed?.get('finances') ?? null);
 
-    const canView     = hasPermission('finance:view');
-    const canDeposit  = hasPermission('finance:deposit');
-    const canWithdraw = hasPermission('finance:withdraw_request');
-    const canApprove  = hasPermission('finance:approve');
-    const canManage   = hasPermission('finance:manage');
-
-    const visibleTabs = useMemo(() => TABS.filter((t) => !t.permission || hasPermission(t.permission)), [hasPermission]);
-
-    // Pure fetch: guards on canView, then every setState runs after the awaited
-    // RPCs (or in finally). No synchronous setIsLoading(true) here, so this is
-    // safe to run directly from the mount effect. isLoading already initialises
-    // to true, so the spinner shows on mount with no extra render pass.
-    const fetchFinances = useCallback(async () => {
-        if (!canView) return;
-        try {
-            const [ov, accs, led] = await Promise.all([
-                rpcAction('finance:get_overview', {}),
-                rpcAction('finance:list_accounts', {}),
-                rpcAction('finance:list_ledger', { limit: 200 }),
-            ]);
-            setOverview(ov);
-            setAccounts(accs || []);
-            setEntries(led || []);
-        } catch (err: any) {
-            addToast('Failed to load finances', <i className="fa-solid fa-xmark" />, 'bg-red-500/10 text-red-400 border-red-500/50', {
-                description: err?.message || 'Check your permissions or reload the page.',
-            });
-        } finally {
-            setIsLoading(false);
-        }
-    }, [rpcAction, canView, addToast]);
-
-    // Imperative refresh for handlers (modal submits, tab refresh, realtime
-    // fallback): flips the spinner back on before refetching. Called from event
-    // handlers / other effects callbacks only, so the synchronous setIsLoading(true)
-    // here is not a set-in-effect. Guard order matches the original: when the
-    // viewer can't read finances we bail before touching the loading flag.
-    const refresh = useCallback(async () => {
-        if (!canView) return;
-        setIsLoading(true);
-        await fetchFinances();
-    }, [canView, fetchFinances]);
-
-    // Mount-time data fetch. Awaiting fetchFinances inside an async IIFE keeps
-    // every state update on the post-await path the rule recognises (no
-    // synchronous set-in-effect) — same timing as a bare call.
-    useEffect(() => { void (async () => { await fetchFinances(); })(); }, [fetchFinances]);
-
-    // The overview tab is an aggregate (balances + pending counts + 30-day
-    // net) — recompute-only; refreshed alongside every row splice below.
-    const refreshOverview = useCallback(async () => {
-        if (!canView) return;
-        try {
-            setOverview(await rpcAction('finance:get_overview', {}));
-        } catch {
-            // Non-fatal: the next full refresh self-heals the aggregate.
-        }
-    }, [rpcAction, canView]);
-
-    // Listen for `finances:*` broadcasts fired by the db layer on every mutation;
-    // keeps the UI live without postgres_changes (which would need RLS open to all
-    // authenticated users). When an emit carries entryId(s)/accountId we fetch and
-    // splice ONLY the changed row(s) plus the overview aggregate (null = row gone →
-    // removed); id-less payloads and slice-fetch errors fall back to a full refresh.
-    // Accepted race (no generation guard here): a local mutation's own refresh() can
-    // resolve after the splice and briefly re-apply the old list; self-heals on the
-    // next broadcast.
+    // First hydration: a forced bundle read marks the lazy subset loaded, so realtime patches flow from then on.
+    const [loaded, setLoaded] = useState(false);
+    useWatchSubset('finances', can.view);
     useEffect(() => {
-        const onLedgerUpdate = async (payload: { payload?: { entryId?: string; entryIds?: string[] } }) => {
-            const p = payload.payload ?? {};
-            const ids = Array.isArray(p.entryIds)
-                ? p.entryIds.filter((s): s is string => typeof s === 'string')
-                : (typeof p.entryId === 'string' && p.entryId ? [p.entryId] : []);
-            if (ids.length === 0) { void refresh(); return; }
+        if (!can.view) return undefined;
+        let cancelled = false;
+        const started = bundlePrimeRef.current;
+        bundlePrimeRef.current = null;
+        void (async () => {
             try {
-                const fetched: (LedgerEntry | null)[] = await Promise.all(
-                    ids.map((entryId) => rpcAction('finance:get_entry', { entryId })),
-                );
-                setEntries(prev => {
-                    let next = prev;
-                    fetched.forEach((entry, i) => {
-                        next = mergeRowSlice(next, entry ?? null, ids[i], byCreatedAtDesc);
-                    });
-                    return next;
-                });
-                void refreshOverview();
-            } catch (err) {
-                console.error('finance entry slice failed; falling back to full refresh:', err);
-                void refresh();
+                await refreshFinances(started ? { started } : undefined);
+            } finally {
+                if (!cancelled) setLoaded(true);
             }
-        };
-        const onAccountUpdate = async (payload: { payload?: { accountId?: number } }) => {
-            const accountId = payload.payload?.accountId;
-            if (typeof accountId !== 'number') { void refresh(); return; }
-            try {
-                const account: TreasuryAccount | null = await rpcAction('finance:get_account', { accountId });
-                setAccounts(prev => mergeRowSlice(prev, account ?? null, accountId));
-                void refreshOverview();
-            } catch (err) {
-                console.error('finance account slice failed; falling back to full refresh:', err);
-                void refresh();
-            }
-        };
-        // Don't wire handlers when the viewer can't read finances — the locked
-        // view otherwise fires a denied RPC on every org mutation.
-        if (!canView) return;
-        // The finances:* broadcasts arrive via DataCore's single PRIVATE
-        // 'db-changes' channel and are relayed as window CustomEvents (handler
-        // attachment is finance:view-gated there). Never subscribe to the
-        // 'db-changes' topic from a view: supabase-js dedupes channels by topic,
-        // so a view-owned channel object IS DataCore's channel and removeChannel()
-        // on unmount would kill all org realtime app-wide.
-        const ledger = (e: Event) => { void onLedgerUpdate({ payload: (e as CustomEvent).detail }); };
-        const account = (e: Event) => { void onAccountUpdate({ payload: (e as CustomEvent).detail }); };
-        const reset = () => { void refresh(); }; // post-admin-reset: module is empty — full refresh
-        window.addEventListener('app:realtime:finances:ledger_update', ledger);
-        window.addEventListener('app:realtime:finances:account_update', account);
-        window.addEventListener('app:realtime:finance:reset', reset);
-        return () => {
-            window.removeEventListener('app:realtime:finances:ledger_update', ledger);
-            window.removeEventListener('app:realtime:finances:account_update', account);
-            window.removeEventListener('app:realtime:finance:reset', reset);
-        };
-    }, [refresh, refreshOverview, rpcAction, canView]);
+        })();
+        return () => { cancelled = true; };
+    }, [can.view, refreshFinances]);
 
-    // Effective ledger filter: until the user explicitly picks an account
-    // (selectedAccountId !== null), default to the first active account (or the
-    // first account). Derived during render instead of via a set-state effect so
-    // there's no extra render pass; once the user selects, that choice wins.
-    const effectiveSelectedAccountId = useMemo(() => {
-        if (selectedAccountId !== null) return selectedAccountId;
-        if (accounts.length === 0) return null;
-        return (accounts.find((a) => a.isActive) || accounts[0]).id;
-    }, [selectedAccountId, accounts]);
+    // The page's own reads re-read once, trailing, after realtime patched the bundle (useBundleRevision): a burst of
+    // patches is one re-read of each, and the bundle's own landing none (they started beside it).
+    const slices = useMemo(() => ({ ledger: treasuryLedger, accounts }), [treasuryLedger, accounts]);
+    const refreshKey = useBundleRevision(loaded, slices);
+    // Read beside the bundle, not after it (16.0.6). The bundle's read swallows a failure (DataContext), so an empty account
+    // list alone cannot tell "no accounts yet" from "the read failed"; the position's held block can, and the page waits
+    // for both (bundleState).
+    const position = useFinanceRead(can.view ? 'finance_position' : null, landPosition, refreshKey, primed?.get('finance_position'));
+    const heldAccounts = position.read.status === 'ok' && position.read.data.held.state === 'ok' ? position.read.data.held.data.accounts : null;
+    const noBundleAccounts = loaded && accounts.length === 0;
+    // First run only from a read that succeeded and found no account; anything else with an empty bundle is a
+    // failed read (or one still landing), never "not set up".
+    const firstRun = noBundleAccounts && heldAccounts !== null && heldAccounts.length === 0;
+    const bundleState: 'loading' | 'failed' | 'ok' = !loaded || (noBundleAccounts && position.read.status === 'loading')
+        ? 'loading'
+        : noBundleAccounts && !firstRun ? 'failed' : 'ok';
 
-    if (!canView) {
+    const page = resolveFinancePage(financePage, hasPermission, own, financeWho);
+    const landing = financeLanding(hasPermission, own);
+    useEffect(() => {
+        if (page !== financePage) replaceFinances(page, null);
+    }, [page, financePage, replaceFinances]);
+    const who = page === 'member' ? financeWho : null;
+    // The page the officer opened one member's money from (the Ledger, the desk): the member page's way back. Kept from
+    // the previous render's page (React's "information from previous renders"), so a deep link has none.
+    const [seenPage, setSeenPage] = useState<FinancePage>(page);
+    const [cameFrom, setCameFrom] = useState<FinancePage | null>(null);
+    if (page !== seenPage) {
+        setSeenPage(page);
+        if (seenPage !== 'member') setCameFrom(seenPage);
+    }
+
+    const operationName = useMemo(() => {
+        const names = new Map(operations.map((o) => [o.id, o.name] as const));
+        return (uuid: string) => names.get(uuid) ?? null;
+    }, [operations]);
+
+    // The tab's badge is the desk's own focal count (buildDeskModel.waiting): one number for one desk. When the desk
+    // could not tell, no badge.
+    const positionData = position.read.status === 'ok' ? position.read.data : null;
+    const deskBadge = useMemo(
+        () => (can.approve
+            ? buildDeskModel(buildDeskView(treasuryPending, treasuryLedger), positionData, treasuryReceivables, treasuryReadyOps, { approve: can.approve, manage: can.manage }).waiting ?? 0
+            : 0),
+        [can.approve, can.manage, treasuryPending, treasuryLedger, positionData, treasuryReceivables, treasuryReadyOps],
+    );
+
+    const [dialog, setDialog] = useState<'deposit' | 'withdraw' | null>(null);
+    const seedRef = useRef<LedgerSeed | null>(null);
+    const [seedTick, setSeedTick] = useState(0);
+    const retryPosition = position.retry;
+    const refresh = useCallback(async () => {
+        await refreshFinances();
+        await retryPosition();
+    }, [refreshFinances, retryPosition]);
+
+    // Stable on their own (not rebuilt with the shell), so a page effect keyed on one never re-runs on a parent render.
+    const openPage = useCallback((p: FinancePage, entry: string | null = null) => openFinances(p, entry), [openFinances]);
+    const replacePage = useCallback((p: FinancePage, entry: string | null = null) => replaceFinances(p, entry), [replaceFinances]);
+    const openStatement = useCallback((id: string | null) => openFinances('treasury', null, null, undefined, id), [openFinances]);
+    const shell: FinanceShell = useMemo(() => ({
+        page,
+        entry: page === 'ledger' ? financeEntry : null,
+        who,
+        search: page === 'ledger' ? financeSearch ?? null : null,
+        setSearch: setFinanceSearch,
+        statement: page === 'treasury' ? financeStatement ?? null : null,
+        openStatement,
+        open: openPage,
+        replace: replacePage,
+        can,
+        accounts,
+        position,
+        refreshKey,
+        refresh,
+        operationName,
+        openLedger: (seed?: LedgerSeed) => {
+            seedRef.current = seed ?? null;
+            setSeedTick((t) => t + 1);
+            openFinances('ledger', null);
+        },
+        takeLedgerSeed: () => {
+            const s = seedRef.current;
+            seedRef.current = null;
+            return s;
+        },
+        ledgerSeedTick: seedTick,
+        openDeposit: () => setDialog('deposit'),
+        openWithdraw: () => setDialog('withdraw'),
+    }), [page, financeEntry, who, financeSearch, financeStatement, setFinanceSearch, openStatement, openPage, replacePage, openFinances, can, accounts, position, refreshKey, refresh, operationName, seedTick]);
+
+    const [exporting, setExporting] = useState(false);
+    const exportAll = async () => {
+        if (exporting) return;
+        setExporting(true);
+        try {
+            const res = await rpcAction('finance:export_csv', { limit: LEDGER_EXPORT_LIMIT });
+            if (!isLedgerExportResult(res)) throw new Error('The file did not arrive.');
+            downloadLedgerCsv(res);
+            addToast('Exported', null, '', { variant: 'success', description: exportedWords(res) });
+        } catch (err) {
+            addToast('The export did not run', null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
+        } finally {
+            setExporting(false);
+        }
+    };
+
+    const Page = FINANCE_PAGE_REGISTRY[page];
+    // My money and one member's money read on their own paths: never behind the treasury bundle or its first run.
+    const moneyPage = page === 'money' || page === 'member';
+    const memberName = who !== null ? members.find((m) => m.id === who)?.name ?? null : null;
+
+    if (!can.view && !moneyPage) {
         return (
-            <div className="p-8">
-                <EmptyState
-                    icon="fa-lock"
-                    accent="amber"
-                    heading="You don't have access to Finances"
-                    description="Ask an admin to grant you the finance:view permission."
-                />
+            <div className="h-full flex flex-col bg-ground" data-testid="finances-view">
+                <ModuleHeader icon={FINANCE_ICON} title={FINANCES_NAV.label} sections={[]} sectionsLabel={FINANCES_NAV.label} />
+                <TreasuryClosed />
             </div>
         );
     }
 
-    const firstRun = !isLoading && accounts.length === 0;
+    const meta = FINANCE_PAGE_META[page];
+    // The module's sections (FINANCES_NAV, each on its own permission: hidden, never greyed), the one you are in marked,
+    // what waits on the desk beside it (amber: the work is the viewer's). A setup screen (the first run) draws none.
+    const sections: ModuleSection[] = firstRun && !moneyPage ? [] : financeSections(hasPermission, own).map((s) => ({
+        key: s.page,
+        label: s.label,
+        icon: s.icon,
+        purpose: s.purpose,
+        current: s.page === meta.tab,
+        count: s.page === 'desk' && deskBadge > 0 ? deskBadge : null,
+        urgent: s.page === 'desk',
+        onSelect: () => openFinances(s.page),
+    }));
+    // Record pages wear the crumbs-only PageBar. Committed is a page under the Treasury: Finances › Committed, Finances
+    // going back to the Treasury. One member's money: Finances › (the page the officer came from) › Money · Name.
+    const recordPage = page === 'member' || page === 'committed';
+    const from = page === 'member' && cameFrom !== null && cameFrom !== landing && canOpenFinancePage(cameFrom, hasPermission, own)
+        ? cameFrom
+        : null;
+    const barCrumbs: PageCrumb[] = page === 'member'
+        ? [
+            { label: 'Finances', onClick: () => openFinances(landing) },
+            ...(from ? [{ label: FINANCE_PAGE_META[from].label, onClick: () => openFinances(from) }] : []),
+            { label: memberName ? `${meta.label} · ${memberName}` : meta.label },
+        ]
+        : [{ label: 'Finances', onClick: () => openFinances(meta.parent ?? landing) }, { label: meta.label }];
+
+    // On a phone the actions share the title's line: Export folds into More, so the section button follows the title.
+    const treasuryActions = page === 'treasury' && bundleState === 'ok' && !firstRun ? (
+        <>
+            <ActionButton variant="ghost" size="sm" className={`${BAR_ACTION} max-md:hidden`} onClick={() => { void exportAll(); }} loading={exporting} icon={<i className="fa-solid fa-arrow-down text-[10px]" aria-hidden="true" />}>
+                Export
+            </ActionButton>
+            {can.withdraw && !can.deposit && (
+                <ActionButton variant="ghost" size="sm" className={BAR_ACTION} onClick={() => setDialog('withdraw')} data-testid="request-withdrawal-open">Request a withdrawal</ActionButton>
+            )}
+            {can.deposit && (
+                <ActionButton variant="primary" size="sm" className={BAR_ACTION} onClick={() => setDialog('deposit')} icon={<i className="fa-solid fa-plus text-[10px]" aria-hidden="true" />} data-testid="record-deposit-open">
+                    Record a deposit
+                </ActionButton>
+            )}
+            <MoreMenu onWithdraw={can.withdraw && can.deposit ? () => setDialog('withdraw') : undefined} onExport={() => { void exportAll(); }} exporting={exporting} />
+        </>
+    ) : undefined;
+
+    const available = position.read.status === 'ok' && position.read.data.available.state === 'ok' ? position.read.data.available.data : null;
+    // A treasury reader sees each account's balance in the request (v15 parity); the bundle carries it for finance:view.
+    const balances = new Map(accounts.map((a) => [a.id, a.balanceCached] as const));
 
     return (
-        <div className="h-full flex flex-col overflow-hidden bg-slate-950 text-white animate-fade-in">
-            <HeroShell
-                chipLabel="MODULE · FINANCES"
-                chipIcon="fa-vault"
-                chipAccent="amber"
-                title="Org Treasury"
-                subtitle="Track your org's in-game bank alt-account. Deposits are claimed by members, confirmed by officers against the real alt. Every deposit, withdrawal, adjustment and reversal is audited."
-                actions={<>
-                    {canManage && accounts.length > 0 && (
-                        <HeroActionButton onClick={() => setAdjustmentOpen(true)} accent="slate" icon="fa-wrench">
-                            Adjustment
-                        </HeroActionButton>
-                    )}
-                    {canWithdraw && accounts.length > 0 && (
-                        <HeroActionButton onClick={() => setWithdrawOpen(true)} accent="rose" icon="fa-minus">
-                            Withdraw
-                        </HeroActionButton>
-                    )}
-                    {canDeposit && accounts.length > 0 && (
-                        <HeroActionButton onClick={() => setDepositOpen(true)} accent="emerald" icon="fa-plus">
-                            Deposit
-                        </HeroActionButton>
-                    )}
-                </>}
-                tabs={!firstRun ? visibleTabs.map((t) => {
-                    const active = tab === t.key;
-                    return (
-                        <button
-                            key={t.key}
-                            onClick={() => setTab(t.key)}
-                            className={`px-4 py-3 text-xs font-bold uppercase tracking-widest border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-                                active ? 'border-amber-400 text-amber-300' : 'border-transparent text-slate-500 hover:text-slate-300'
-                            }`}
-                        >
-                            <i className={`fa-solid ${t.icon}`} /> {t.label}
-                            {t.key === 'requests' && overview && (overview.pendingDepositsCount + overview.pendingWithdrawalsCount) > 0 && (
-                                <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold px-1.5">
-                                    {overview.pendingDepositsCount + overview.pendingWithdrawalsCount}
-                                </span>
-                            )}
-                        </button>
-                    );
-                }) : undefined}
-            />
-
-            <div className="flex-1 overflow-y-auto">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-                {isLoading && (
-                    <div className="flex items-center justify-center py-20">
-                        <i className="fa-solid fa-circle-notch fa-spin text-amber-400 text-3xl" aria-hidden />
-                    </div>
-                )}
-
-                {!isLoading && firstRun && (
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/40 p-10">
-                        <EmptyState
-                            icon="fa-vault"
-                            accent="amber"
-                            heading="Create your first treasury account"
-                            description="Most orgs use one 'General' account tied to their in-game ORGNAME_BANK alt. You can add reserve or project accounts later."
-                            action={canManage ? (
-                                <button
-                                    onClick={() => setCreateAccountOpen(true)}
-                                    className="inline-flex items-center gap-2 bg-amber-600 hover:bg-amber-500 text-white px-5 py-2.5 rounded-lg font-bold uppercase tracking-widest text-xs transition-all"
-                                >
-                                    <i className="fa-solid fa-plus" /> Create Account
-                                </button>
-                            ) : (
-                                <p className="text-xs text-slate-500 font-mono uppercase tracking-widest">
-                                    Ask an admin with finance:manage to create the first account.
-                                </p>
-                            )}
-                        />
-                    </div>
-                )}
-
-                {!isLoading && !firstRun && tab === 'overview' && overview && (
-                    <FinancesOverviewTab
-                        overview={overview}
-                        accounts={accounts}
-                        onOpenLedger={() => setTab('ledger')}
-                        onOpenRequests={() => setTab('requests')}
-                    />
-                )}
-                {!isLoading && !firstRun && tab === 'ledger' && (
-                    <FinancesLedgerTab
-                        accounts={accounts}
-                        selectedAccountId={effectiveSelectedAccountId}
-                        onSelectAccount={setSelectedAccountId}
-                        entries={entries}
-                        canManage={canManage}
-                        onRefresh={refresh}
-                    />
-                )}
-                {!isLoading && !firstRun && tab === 'requests' && canApprove && (
-                    <FinancesRequestsTab entries={entries} onRefresh={refresh} />
-                )}
-                {!isLoading && !firstRun && tab === 'accounts' && canManage && (
-                    <FinancesAccountsTab
-                        accounts={accounts}
-                        onCreate={() => setCreateAccountOpen(true)}
-                        onRefresh={refresh}
-                    />
-                )}
-                </div>
-            </div>
-
-            {depositOpen && (
-                <SubmitDepositModal
-                    accounts={accounts.filter((a) => a.isActive)}
-                    onClose={() => setDepositOpen(false)}
-                    onSubmitted={() => { setDepositOpen(false); refresh(); }}
-                />
+        <div className="h-full flex flex-col overflow-hidden bg-ground" data-testid="finances-view" data-finance-current={page}>
+            {recordPage
+                ? <PageBar icon={FINANCE_ICON} crumbs={barCrumbs} />
+                : <ModuleHeader icon={FINANCE_ICON} title={FINANCES_NAV.label} sections={sections} sectionsLabel={FINANCES_NAV.label} actions={treasuryActions} />}
+            {moneyPage ? (
+                <Page shell={shell} />
+            ) : bundleState === 'loading' ? (
+                <div className="flex-1 px-4 py-6 md:px-6"><div className={FINANCE_BODY}><BlockSkeleton rows={6} label="Loading the treasury" /></div></div>
+            ) : bundleState === 'failed' ? (
+                <TreasuryUnavailable onRetry={refresh} />
+            ) : firstRun ? (
+                <FirstRunEntry shell={shell} />
+            ) : (
+                <Page shell={shell} />
             )}
-            {withdrawOpen && (
-                <SubmitWithdrawalModal
-                    accounts={accounts.filter((a) => a.isActive)}
-                    onClose={() => setWithdrawOpen(false)}
-                    onSubmitted={() => { setWithdrawOpen(false); refresh(); }}
-                />
+            {dialog === 'deposit' && (
+                <RecordDepositDialog onClose={() => setDialog(null)} onDone={() => { setDialog(null); void refresh(); }} />
             )}
-            {adjustmentOpen && (
-                <RecordAdjustmentModal
-                    accounts={accounts.filter((a) => a.isActive)}
-                    onClose={() => setAdjustmentOpen(false)}
-                    onSubmitted={() => { setAdjustmentOpen(false); refresh(); }}
-                />
-            )}
-            {createAccountOpen && (
-                <CreateAccountModal
-                    onClose={() => setCreateAccountOpen(false)}
-                    onSubmitted={() => { setCreateAccountOpen(false); refresh(); }}
-                />
+            {dialog === 'withdraw' && (
+                <RequestWithdrawalDialog available={available} balances={balances} onClose={() => setDialog(null)} onDone={() => { setDialog(null); void refresh(); }} />
             )}
         </div>
+    );
+}
+
+/** The module's glyph on every Finances page (one bar across the module). */
+const FINANCE_ICON = FINANCES_NAV.icon;
+
+/** The bar's actions reach the touch target on a phone, level with More. */
+const BAR_ACTION = 'max-md:min-h-11';
+
+const MENU_ITEM = 'w-full flex items-center gap-2.5 rounded-md px-2.5 min-h-9 max-md:min-h-11 text-left text-[12.5px] text-ink-2 hover:bg-ghost hover:text-ink outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-accent-line';
+
+/**
+ * More: Request a withdrawal for a member who may also record a deposit, and on a phone Export (its own button from md),
+ * so the actions fit the title's line. Holding Export alone, More is drawn on a phone only.
+ */
+function MoreMenu({ onWithdraw, onExport, exporting }: { onWithdraw?: () => void; onExport: () => void; exporting: boolean }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <Popover
+            role="menu"
+            label="More"
+            placement="bottom-end"
+            open={open}
+            onOpenChange={setOpen}
+            trigger={(p) => (
+                <button
+                    type="button"
+                    {...p}
+                    aria-label="More"
+                    className={`inline-flex size-[34px] max-md:size-11 items-center justify-center rounded-lg border border-line bg-ghost text-mute transition-colors duration-150 hover:border-line-strong hover:text-ink outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line${onWithdraw ? '' : ' md:hidden'}`}
+                >
+                    <i className="fa-solid fa-ellipsis text-[12px]" aria-hidden="true" />
+                </button>
+            )}
+        >
+            <button
+                type="button"
+                role="menuitem"
+                aria-disabled={exporting || undefined}
+                onClick={() => { setOpen(false); if (!exporting) onExport(); }}
+                className={`${MENU_ITEM} md:hidden`}
+                data-testid="treasury-export-menu"
+            >
+                <i className={`fa-solid ${exporting ? 'fa-circle-notch fa-spin' : 'fa-arrow-down'} text-[10px] text-mute`} aria-hidden="true" />
+                Export
+            </button>
+            {onWithdraw && (
+                <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setOpen(false); onWithdraw(); }}
+                    className={MENU_ITEM}
+                    data-testid="request-withdrawal-open"
+                >
+                    <i className="fa-solid fa-arrow-up text-[10px] text-risk" aria-hidden="true" />
+                    Request a withdrawal
+                </button>
+            )}
+        </Popover>
     );
 }

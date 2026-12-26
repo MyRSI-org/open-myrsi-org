@@ -1,0 +1,931 @@
+{
+  "staff": {
+    "status": 200,
+    "body": {
+      "id": 20,
+      "name": "Name 20",
+      "displayName": "Name 20",
+      "discordName": "Discord 20",
+      "avatarUrl": "https://cdn.example/20.png",
+      "rsiHandle": "Handle20",
+      "role": "Member",
+      "roleId": 2,
+      "rank": {
+        "id": 3,
+        "name": "Petty Officer",
+        "iconUrl": "https://cdn.example/rank3.png",
+        "sortOrder": 3
+      },
+      "unit": {
+        "id": 11,
+        "name": "Rescue 3",
+        "parentUnitId": null,
+        "sortOrder": 1,
+        "leaderId": 40,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "motto": "So others may live",
+        "description": "Search and rescue",
+        "hasRadioChannel": true
+      },
+      "position": {
+        "id": 21,
+        "name": "Flight Lead",
+        "description": "Leads a flight",
+        "icon": null,
+        "department": null
+      },
+      "positions": [
+        {
+          "id": 21,
+          "name": "Flight Lead",
+          "description": "Leads a flight",
+          "icon": null,
+          "department": null
+        }
+      ],
+      "isDuty": false,
+      "isAffiliate": false,
+      "isVip": false,
+      "createdAt": "2021-07-14T10:00:00+00:00",
+      "specializations": [
+        {
+          "id": 60,
+          "name": "Spec 0",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        },
+        {
+          "id": 61,
+          "name": "Spec 1",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        }
+      ],
+      "certifications": [
+        {
+          "id": 61,
+          "name": "Cert 0",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-01-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 62,
+          "name": "Cert 1",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-02-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "commendations": [
+        {
+          "id": 71,
+          "name": "Medal 0",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-01-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 72,
+          "name": "Medal 1",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-02-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "jobTitle": "Pilot",
+      "callsign": "Call20",
+      "awayUntil": "2026-12-20",
+      "departedAt": null,
+      "organizationId": "11111111-1111-4111-8111-111111111111",
+      "tenureStartDate": "2022-01-01",
+      "discordId": "9988776655443320",
+      "adminNotes": "Admin note",
+      "personnelNotes": "See [[page:00000000-0000-4000-8000-00000000abcd#nidabc12|Ops manual]] for the standard.",
+      "conductRecord": [
+        {
+          "id": 500,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-01-03T00:00:00+00:00"
+        },
+        {
+          "id": 501,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-02-03T00:00:00+00:00"
+        },
+        {
+          "id": 502,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-03-03T00:00:00+00:00"
+        },
+        {
+          "id": 503,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-04-03T00:00:00+00:00"
+        }
+      ],
+      "limitingMarkers": [
+        {
+          "id": 3,
+          "name": "No foreign",
+          "code": "NOFORN",
+          "description": "x",
+          "sync_restricted": false
+        }
+      ],
+      "clearanceLevel": {
+        "id": 2,
+        "level": 3,
+        "name": "SECRET",
+        "description": "Secret"
+      },
+      "staffNoteLinks": {
+        "personnelNotes": [
+          {
+            "text": "See "
+          },
+          {
+            "link": {
+              "kind": "page",
+              "nid": "nidabc12",
+              "id": "00000000-0000-4000-8000-00000000abcd",
+              "title": "Ops manual",
+              "meta": "plain"
+            }
+          },
+          {
+            "text": " for the standard."
+          }
+        ]
+      }
+    }
+  },
+  "self": {
+    "status": 200,
+    "body": {
+      "id": 20,
+      "name": "Name 20",
+      "displayName": "Name 20",
+      "discordName": "Discord 20",
+      "avatarUrl": "https://cdn.example/20.png",
+      "rsiHandle": "Handle20",
+      "role": "Member",
+      "roleId": 2,
+      "rank": {
+        "id": 3,
+        "name": "Petty Officer",
+        "iconUrl": "https://cdn.example/rank3.png",
+        "sortOrder": 3
+      },
+      "unit": {
+        "id": 11,
+        "name": "Rescue 3",
+        "parentUnitId": null,
+        "sortOrder": 1,
+        "leaderId": 40,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "motto": "So others may live",
+        "description": "Search and rescue",
+        "hasRadioChannel": true
+      },
+      "position": {
+        "id": 21,
+        "name": "Flight Lead",
+        "description": "Leads a flight",
+        "icon": null,
+        "department": null
+      },
+      "positions": [
+        {
+          "id": 21,
+          "name": "Flight Lead",
+          "description": "Leads a flight",
+          "icon": null,
+          "department": null
+        }
+      ],
+      "isDuty": false,
+      "isAffiliate": false,
+      "isVip": false,
+      "createdAt": "2021-07-14T10:00:00+00:00",
+      "specializations": [
+        {
+          "id": 60,
+          "name": "Spec 0",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        },
+        {
+          "id": 61,
+          "name": "Spec 1",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        }
+      ],
+      "certifications": [
+        {
+          "id": 61,
+          "name": "Cert 0",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-01-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 62,
+          "name": "Cert 1",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-02-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "commendations": [
+        {
+          "id": 71,
+          "name": "Medal 0",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-01-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 72,
+          "name": "Medal 1",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-02-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "jobTitle": "Pilot",
+      "callsign": "Call20",
+      "awayUntil": "2026-12-20",
+      "departedAt": null,
+      "organizationId": "11111111-1111-4111-8111-111111111111",
+      "tenureStartDate": "2022-01-01",
+      "discordId": "9988776655443320",
+      "personnelNotes": "See [[page:00000000-0000-4000-8000-00000000abcd#nidabc12|Ops manual]] for the standard.",
+      "conductRecord": [
+        {
+          "id": 500,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-01-03T00:00:00+00:00"
+        },
+        {
+          "id": 501,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-02-03T00:00:00+00:00"
+        },
+        {
+          "id": 502,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-03-03T00:00:00+00:00"
+        },
+        {
+          "id": 503,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-04-03T00:00:00+00:00"
+        }
+      ],
+      "limitingMarkers": [
+        {
+          "id": 3,
+          "name": "No foreign",
+          "code": "NOFORN",
+          "description": "x",
+          "sync_restricted": false
+        }
+      ],
+      "voiceChannelName": null,
+      "permissions": [
+        "user:receive:eam",
+        "fleet:view",
+        "fleet:manage_own",
+        "hr:view",
+        "intel:view",
+        "intel:view:clearance",
+        "intel:create",
+        "operations:view",
+        "request:create",
+        "request:create_adhoc",
+        "request:accept",
+        "request:start",
+        "request:complete",
+        "request:cancel",
+        "request:rate",
+        "user:toggle_duty",
+        "user:view:roster",
+        "user:manage:self",
+        "wiki:view",
+        "gov:view",
+        "gov:participate",
+        "marketplace:view",
+        "marketplace:list",
+        "marketplace:contract",
+        "qm:view",
+        "qm:request",
+        "warehouse:view",
+        "warehouse:request",
+        "finance:view",
+        "finance:deposit",
+        "finance:withdraw_request",
+        "blueprint:view",
+        "blueprint:register",
+        "blueprint:request",
+        "blueprint:craft",
+        "alliance:view",
+        "academy:view"
+      ],
+      "officePermissions": [],
+      "officeGrantsUntil": null,
+      "homeLayout": null,
+      "timezone": "Europe/London",
+      "dateFormat": "iso_24h",
+      "reputation": 40,
+      "clearanceLevel": {
+        "id": 2,
+        "level": 3,
+        "name": "SECRET",
+        "description": "Secret"
+      },
+      "rsiVerificationCode": null,
+      "rsiHandlePending": null,
+      "staffNoteLinks": {
+        "personnelNotes": [
+          {
+            "text": "See "
+          },
+          {
+            "link": {
+              "kind": "page",
+              "nid": "nidabc12",
+              "id": "00000000-0000-4000-8000-00000000abcd",
+              "title": "Ops manual",
+              "meta": "plain"
+            }
+          },
+          {
+            "text": " for the standard."
+          }
+        ]
+      }
+    }
+  },
+  "peer": {
+    "status": 200,
+    "body": {
+      "id": 20,
+      "name": "Name 20",
+      "displayName": "Name 20",
+      "discordName": "Discord 20",
+      "avatarUrl": "https://cdn.example/20.png",
+      "rsiHandle": "Handle20",
+      "role": "Member",
+      "roleId": 2,
+      "rank": {
+        "id": 3,
+        "name": "Petty Officer",
+        "iconUrl": "https://cdn.example/rank3.png",
+        "sortOrder": 3
+      },
+      "unit": {
+        "id": 11,
+        "name": "Rescue 3",
+        "parentUnitId": null,
+        "sortOrder": 1,
+        "leaderId": 40,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "motto": "So others may live",
+        "description": "Search and rescue",
+        "hasRadioChannel": true
+      },
+      "position": {
+        "id": 21,
+        "name": "Flight Lead",
+        "description": "Leads a flight",
+        "icon": null,
+        "department": null
+      },
+      "positions": [
+        {
+          "id": 21,
+          "name": "Flight Lead",
+          "description": "Leads a flight",
+          "icon": null,
+          "department": null
+        }
+      ],
+      "isDuty": false,
+      "isAffiliate": false,
+      "isVip": false,
+      "createdAt": "2021-07-14T10:00:00+00:00",
+      "specializations": [
+        {
+          "id": 60,
+          "name": "Spec 0",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        },
+        {
+          "id": 61,
+          "name": "Spec 1",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        }
+      ],
+      "certifications": [
+        {
+          "id": 61,
+          "name": "Cert 0",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-01-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 62,
+          "name": "Cert 1",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-02-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "commendations": [
+        {
+          "id": 71,
+          "name": "Medal 0",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-01-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 72,
+          "name": "Medal 1",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-02-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "jobTitle": "Pilot",
+      "callsign": "Call20",
+      "awayUntil": "2026-12-20",
+      "departedAt": null,
+      "organizationId": "11111111-1111-4111-8111-111111111111",
+      "tenureStartDate": "2022-01-01",
+      "discordId": ""
+    }
+  },
+  "client_self": {
+    "status": 200,
+    "body": {
+      "id": 35,
+      "name": "Name 35",
+      "displayName": "Name 35",
+      "discordName": "Discord 35",
+      "avatarUrl": "https://cdn.example/35.png",
+      "rsiHandle": "Handle35",
+      "role": "Client",
+      "roleId": 1,
+      "rank": {
+        "id": 3,
+        "name": "Petty Officer",
+        "iconUrl": "https://cdn.example/rank3.png",
+        "sortOrder": 3
+      },
+      "unit": {
+        "id": 11,
+        "name": "Rescue 3",
+        "parentUnitId": null,
+        "sortOrder": 1,
+        "leaderId": 40,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "motto": "So others may live",
+        "description": "Search and rescue",
+        "hasRadioChannel": true
+      },
+      "position": {
+        "id": 21,
+        "name": "Flight Lead",
+        "description": "Leads a flight",
+        "icon": null,
+        "department": null
+      },
+      "positions": [
+        {
+          "id": 21,
+          "name": "Flight Lead",
+          "description": "Leads a flight",
+          "icon": null,
+          "department": null
+        }
+      ],
+      "isDuty": false,
+      "isAffiliate": false,
+      "isVip": false,
+      "createdAt": "2021-07-14T10:00:00+00:00",
+      "specializations": [],
+      "certifications": [],
+      "commendations": [],
+      "jobTitle": "Pilot",
+      "callsign": "Call35",
+      "departedAt": null,
+      "organizationId": "11111111-1111-4111-8111-111111111111",
+      "tenureStartDate": "2022-01-01",
+      "discordId": "9988776655443335",
+      "personnelNotes": null,
+      "conductRecord": [],
+      "limitingMarkers": [
+        {
+          "id": 3,
+          "name": "No foreign",
+          "code": "NOFORN",
+          "description": "x",
+          "sync_restricted": false
+        }
+      ],
+      "voiceChannelName": null,
+      "permissions": [
+        "request:create"
+      ],
+      "officePermissions": [],
+      "officeGrantsUntil": null,
+      "homeLayout": null,
+      "timezone": "Europe/London",
+      "dateFormat": "iso_24h",
+      "reputation": 40,
+      "clearanceLevel": {
+        "id": 2,
+        "level": 3,
+        "name": "SECRET",
+        "description": "Secret"
+      },
+      "rsiVerificationCode": null,
+      "rsiHandlePending": null
+    }
+  },
+  "recruit": {
+    "status": 403,
+    "body": {
+      "message": "You do not have permission to view this member."
+    }
+  },
+  "client": {
+    "status": 403,
+    "body": {
+      "message": "You do not have permission to view this member."
+    }
+  },
+  "missing": {
+    "status": 404,
+    "body": {
+      "message": "User not found"
+    }
+  },
+  "departed": {
+    "status": 404,
+    "body": {
+      "message": "User not found"
+    }
+  },
+  "away_unread": {
+    "status": 200,
+    "body": {
+      "id": 20,
+      "name": "Name 20",
+      "displayName": "Name 20",
+      "discordName": "Discord 20",
+      "avatarUrl": "https://cdn.example/20.png",
+      "rsiHandle": "Handle20",
+      "role": "Member",
+      "roleId": 2,
+      "rank": {
+        "id": 3,
+        "name": "Petty Officer",
+        "iconUrl": "https://cdn.example/rank3.png",
+        "sortOrder": 3
+      },
+      "unit": {
+        "id": 11,
+        "name": "Rescue 3",
+        "parentUnitId": null,
+        "sortOrder": 1,
+        "leaderId": 40,
+        "logoUrl": null,
+        "bannerUrl": null,
+        "motto": "So others may live",
+        "description": "Search and rescue",
+        "hasRadioChannel": true
+      },
+      "position": {
+        "id": 21,
+        "name": "Flight Lead",
+        "description": "Leads a flight",
+        "icon": null,
+        "department": null
+      },
+      "positions": [
+        {
+          "id": 21,
+          "name": "Flight Lead",
+          "description": "Leads a flight",
+          "icon": null,
+          "department": null
+        }
+      ],
+      "isDuty": false,
+      "isAffiliate": false,
+      "isVip": false,
+      "createdAt": "2021-07-14T10:00:00+00:00",
+      "specializations": [
+        {
+          "id": 60,
+          "name": "Spec 0",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        },
+        {
+          "id": 61,
+          "name": "Spec 1",
+          "description": "A specialisation",
+          "icon": "fa-search"
+        }
+      ],
+      "certifications": [
+        {
+          "id": 61,
+          "name": "Cert 0",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-01-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 62,
+          "name": "Cert 1",
+          "description": "Certificate",
+          "icon": "fa-plane",
+          "awardedAt": "2025-02-01T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "commendations": [
+        {
+          "id": 71,
+          "name": "Medal 0",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-01-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        },
+        {
+          "id": 72,
+          "name": "Medal 1",
+          "description": "Medal",
+          "reason": "Held the line.",
+          "awardedAt": "2025-02-02T00:00:00+00:00",
+          "awardedBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          }
+        }
+      ],
+      "jobTitle": "Pilot",
+      "callsign": "Call20",
+      "departedAt": null,
+      "organizationId": "11111111-1111-4111-8111-111111111111",
+      "tenureStartDate": "2022-01-01",
+      "discordId": "9988776655443320",
+      "adminNotes": "Admin note",
+      "personnelNotes": "See [[page:00000000-0000-4000-8000-00000000abcd#nidabc12|Ops manual]] for the standard.",
+      "conductRecord": [
+        {
+          "id": 500,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-01-03T00:00:00+00:00"
+        },
+        {
+          "id": 501,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-02-03T00:00:00+00:00"
+        },
+        {
+          "id": 502,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-03-03T00:00:00+00:00"
+        },
+        {
+          "id": 503,
+          "type": "Warning",
+          "reason": "Conduct reason",
+          "enteredBy": {
+            "id": 40,
+            "name": "Discord 40",
+            "display_name": "Name 40",
+            "avatar_url": "https://cdn.example/40.png"
+          },
+          "createdAt": "2025-04-03T00:00:00+00:00"
+        }
+      ],
+      "limitingMarkers": [
+        {
+          "id": 3,
+          "name": "No foreign",
+          "code": "NOFORN",
+          "description": "x",
+          "sync_restricted": false
+        }
+      ],
+      "clearanceLevel": {
+        "id": 2,
+        "level": 3,
+        "name": "SECRET",
+        "description": "Secret"
+      },
+      "staffNoteLinks": {
+        "personnelNotes": [
+          {
+            "text": "See "
+          },
+          {
+            "link": {
+              "kind": "page",
+              "nid": "nidabc12",
+              "id": "00000000-0000-4000-8000-00000000abcd",
+              "title": "Ops manual",
+              "meta": "plain"
+            }
+          },
+          {
+            "text": " for the standard."
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,235 +1,201 @@
-
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useData } from '../../../contexts/DataContext';
-import { GovernmentElection, ElectionType } from '../../../types';
-import { useNotification } from '../../../contexts/NotificationContext';
+import { ActionButton, CheckCards, ChoiceCard, MonoLabel, RankedBallot } from '../../shared/ui';
+import { ElectionType } from '../../../types';
+import type { GovElectionCandidate } from '../../../lib/governmentReads';
+import { requestInboxRefresh } from '../../../lib/inboxRefresh';
+import { VOTING_CLOSED_MESSAGE } from './electionView';
+import { SECRECY_LINE, ballotRule, FORMER_MEMBER, timeLeftWords } from './elections/electionRecordModel';
 
-interface VotingBoothProps {
-    election: GovernmentElection;
-    onSubmit: () => void;
-    onCancel: () => void;
+/**
+ * The booth, phone first: who is standing, what they said, and a ballot to cast. Every method the count runs: one
+ * choice (simple majority, plurality, proportional), every one approved (approval), or a ranking, first choice on top
+ * (preferential, through the kit's RankedBallot; a candidate may be left unranked).
+ *
+ * The ballot is BLANK every time it opens, a change of vote included (the app never shows anyone their own past choice),
+ * and it lives only while the booth is open: a cast clears it before the page hears of the cast, and nothing of it is
+ * kept anywhere else. The secrecy line is the honest one. The server clears the voter's owed vote quietly, so this tab
+ * reads its own inbox again (lib/inboxRefresh.ts).
+ */
+export interface VotingBoothProps {
+    electionId: number;
+    electionType: string;
+    /** The office the seat is in, as its name ("Treasurer"). */
+    officeName: string;
+    seats: number;
+    /** The standing candidates. */
+    candidates: readonly GovElectionCandidate[];
+    /** When the polls close (ISO), for the days-left word; null with no close set. */
+    votingEnd: string | null;
+    nowMs: number;
+    /** A change of a cast ballot: the booth says so and offers to keep the earlier one. */
+    changing?: boolean;
+    /** Cast (the server took it). The ballot is already cleared. */
+    onCast: () => void;
+    /** Keep the earlier ballot (changing only). */
+    onKeep?: () => void;
+    /** The server said the polls have closed. */
+    onPollsClosed?: () => void;
 }
 
-const VotingBooth: React.FC<VotingBoothProps> = ({ election, onSubmit, onCancel }) => {
+const statementOf = (c: GovElectionCandidate) => (c.statement && c.statement.trim() !== ''
+    ? <span className="font-serif text-[15.5px] leading-[1.45] text-ink-2">{`"${c.statement}"`}</span>
+    : <span className="text-[12.5px] text-faint">No statement given</span>);
+
+
+const VotingBooth: React.FC<VotingBoothProps> = ({
+    electionId, electionType, officeName, seats, candidates, votingEnd, nowMs, changing = false, onCast, onKeep, onPollsClosed,
+}) => {
     const { rpcAction } = useData();
-    const { addToast } = useNotification();
+    const [single, setSingle] = useState<string | null>(null);
+    const [approved, setApproved] = useState<string[]>([]);
+    const [ranked, setRanked] = useState<string[]>([]);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    const candidates = election.candidates || [];
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const ranking = electionType === ElectionType.Preferential;
+    const approval = electionType === ElectionType.Approval;
+    const byKey = useMemo(() => new Map(candidates.map((c) => [String(c.id), c])), [candidates]);
+    const name = (c: GovElectionCandidate | undefined) => (c?.person?.name ? c.person.name : FORMER_MEMBER);
+    const left = timeLeftWords(votingEnd, nowMs);
 
-    // Simple majority / plurality: select one or more candidates
-    const [selectedCandidateId, setSelectedCandidateId] = useState<number | null>(null);
-
-    // Approval: select multiple candidates
-    const [approvedCandidateIds, setApprovedCandidateIds] = useState<Set<number>>(() => new Set());
-
-    // Preferential (ranked): ordered list of candidate IDs
-    const [rankedCandidates, setRankedCandidates] = useState<number[]>([]);
-
-    const isPreferential = election.electionType === ElectionType.Preferential;
-    const isApproval = election.electionType === ElectionType.Approval;
-    const isProportional = election.electionType === ElectionType.ProportionalRepresentation;
-
-    const toggleApproval = (candidateId: number) => {
-        setApprovedCandidateIds(prev => {
-            const next = new Set(prev);
-            if (next.has(candidateId)) next.delete(candidateId);
-            else next.add(candidateId);
-            return next;
-        });
+    const selections = (): Array<{ candidateId: number; rankOrder?: number }> => {
+        if (ranking) return ranked.map((k, i) => ({ candidateId: Number(k), rankOrder: i + 1 }));
+        if (approval) return approved.map((k) => ({ candidateId: Number(k) }));
+        return single ? [{ candidateId: Number(single) }] : [];
     };
+    const ready = selections().length > 0;
 
-    const addToRanking = (candidateId: number) => {
-        if (rankedCandidates.includes(candidateId)) return;
-        setRankedCandidates(prev => [...prev, candidateId]);
-    };
+    const clear = () => { setSingle(null); setApproved([]); setRanked([]); };
 
-    const removeFromRanking = (candidateId: number) => {
-        setRankedCandidates(prev => prev.filter(id => id !== candidateId));
-    };
-
-    const moveInRanking = (index: number, direction: -1 | 1) => {
-        setRankedCandidates(prev => {
-            const arr = [...prev];
-            const newIndex = index + direction;
-            if (newIndex < 0 || newIndex >= arr.length) return arr;
-            [arr[index], arr[newIndex]] = [arr[newIndex], arr[index]];
-            return arr;
-        });
-    };
-
-    const canSubmit = () => {
-        if (isPreferential) return rankedCandidates.length > 0;
-        if (isApproval) return approvedCandidateIds.size > 0;
-        return selectedCandidateId !== null;
-    };
-
-    const handleSubmit = async () => {
-        if (!canSubmit()) return;
-        setIsSubmitting(true);
+    const cast = async () => {
+        const chosen = selections();
+        if (chosen.length === 0) {
+            setError(ranking ? 'Rank at least one candidate.' : approval ? 'Pick at least one candidate.' : 'Pick a candidate.');
+            return;
+        }
+        setBusy(true);
+        setError(null);
         try {
-            let selections: { candidateId: number; rankOrder?: number }[];
-
-            if (isPreferential) {
-                selections = rankedCandidates.map((cid, idx) => ({ candidateId: cid, rankOrder: idx + 1 }));
-            } else if (isApproval) {
-                selections = Array.from(approvedCandidateIds).map(cid => ({ candidateId: cid }));
-            } else {
-                // Simple majority, plurality, proportional — single selection
-                selections = [{ candidateId: selectedCandidateId! }];
-            }
-
-            await rpcAction('gov:cast_election_vote', {
-                electionId: election.id,
-                selections,
-            });
-            onSubmit();
-        } catch (err: any) {
-            addToast('Vote Failed', err.message || 'Failed to cast your vote.', 'error');
+            await rpcAction('gov:cast_election_vote', { electionId, selections: chosen });
+            // Nothing of the ballot outlives the cast.
+            clear();
+            requestInboxRefresh();
+            onCast();
+        } catch (err) {
+            const message = err instanceof Error && err.message ? err.message : 'Your vote was not recorded. Try again.';
+            setError(message);
+            if (message === VOTING_CLOSED_MESSAGE) onPollsClosed?.();
         } finally {
-            setIsSubmitting(false);
+            setBusy(false);
         }
     };
 
-    const getCandidateName = (candidateId: number) => {
-        const c = candidates.find(c => c.id === candidateId);
-        return c?.user?.name || 'Unknown';
-    };
+    const unranked = candidates.filter((c) => !ranked.includes(String(c.id)));
 
     return (
-        <div className="p-6">
-            <div className="text-center mb-6">
-                <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-3">
-                    <i className="fa-solid fa-box-ballot text-xl text-emerald-400"></i>
+        <section aria-labelledby={`booth-${electionId}`} className="sf-enter overflow-hidden rounded-xl border border-line bg-panel" data-testid="booth">
+            <header className="flex items-center justify-between gap-3 border-b border-line-2 px-4 py-3 sm:px-5">
+                <span className="flex items-center gap-2.5">
+                    <i className="fa-solid fa-check-to-slot text-[13px] text-accent" aria-hidden="true" />
+                    <MonoLabel as="h3" size="sm" tone="accent" weight="bold" id={`booth-${electionId}`}>{changing ? 'Change your vote' : 'Cast your vote'}</MonoLabel>
+                </span>
+                {left && <MonoLabel size="sm" tone="warn" data-testid="booth-left">{left}</MonoLabel>}
+            </header>
+            <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+                <div>
+                    <p className="text-[17px] font-semibold text-ink">{officeName}</p>
+                    <p className="mt-1 text-[12.5px] text-mute" data-testid="booth-rule">{ballotRule(electionType, seats)}</p>
+                    {changing && <p className="mt-1.5 text-[12.5px] text-ink-2" data-testid="booth-blank">This is a new, blank ballot. Your earlier vote stands until you cast this one.</p>}
                 </div>
-                <h2 className="text-lg font-bold text-white">Voting Booth</h2>
-                <p className="text-xs text-slate-400 mt-1">{election.title}</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">
-                    Your vote is secret and cannot be traced back to you.
+
+                {!ranking && !approval && (
+                    <ChoiceCard
+                        name={`ballot-${electionId}`}
+                        legend="Choose a candidate"
+                        hideLegend
+                        columns={1}
+                        value={single}
+                        onChange={(v) => { setSingle(v); setError(null); }}
+                        options={candidates.map((c) => ({ value: String(c.id), title: name(c), sentence: statementOf(c) }))}
+                    />
+                )}
+
+                {approval && (
+                    <CheckCards
+                        name={`ballot-${electionId}`}
+                        legend="Pick everyone you approve of"
+                        hideLegend
+                        columns={1}
+                        value={approved}
+                        onToggle={(v) => { setApproved((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v])); setError(null); }}
+                        options={candidates.map((c) => ({ value: String(c.id), title: name(c), sentence: statementOf(c) }))}
+                    />
+                )}
+
+                {ranking && (
+                    <div className="flex flex-col gap-3">
+                        {ranked.length > 0 && (
+                            <RankedBallot
+                                label="Your ranking"
+                                choices={ranked.map((k) => ({ key: k, name: name(byKey.get(k)), statement: byKey.get(k)?.statement ?? null }))}
+                                onReorder={setRanked}
+                                onRemove={(k) => setRanked((r) => r.filter((x) => x !== k))}
+                                readOnly={busy}
+                            />
+                        )}
+                        {unranked.length > 0 && (
+                            <div className="flex flex-col gap-2" data-testid="booth-unranked">
+                                <MonoLabel size="xs" tone="faint">{ranked.length === 0 ? 'Add your first choice' : 'Not ranked'}</MonoLabel>
+                                <ul className="flex flex-col gap-2">
+                                    {unranked.map((c) => (
+                                        <li key={c.id} className="flex items-center gap-3 rounded-[11px] border border-line bg-panel-2 px-3 py-2.5">
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block text-[14px] font-semibold text-ink">{name(c)}</span>
+                                                <span className="mt-0.5 block">{statementOf(c)}</span>
+                                            </span>
+                                            <ActionButton
+                                                variant="ghost"
+                                                size="sm"
+                                                className="max-md:min-h-11"
+                                                disabled={busy}
+                                                aria-label={`Rank ${name(c)}`}
+                                                onClick={() => { setRanked((r) => [...r, String(c.id)]); setError(null); }}
+                                            >
+                                                Rank
+                                            </ActionButton>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                <p className="flex items-start gap-2 border-t border-line-2 pt-3.5 text-[12.5px] leading-[1.5] text-mute" data-testid="booth-secrecy">
+                    <i className="fa-solid fa-landmark mt-[3px] text-[11px] text-faint" aria-hidden="true" />
+                    <span>{SECRECY_LINE}</span>
                 </p>
+
+                {error && (
+                    <p role="alert" className="flex items-start gap-1.5 text-[12.5px] text-risk" data-testid="booth-error">
+                        <i className="fa-solid fa-circle-exclamation mt-[3px] text-[11px]" aria-hidden="true" />
+                        <span>{error}</span>
+                    </p>
+                )}
+
+                <div className="flex flex-col gap-2 sm:flex-row-reverse">
+                    <ActionButton className="w-full sm:flex-1 max-md:min-h-11" loading={busy} disabled={!ready} onClick={() => { void cast(); }} data-testid="booth-cast">
+                        Cast it
+                    </ActionButton>
+                    {changing && onKeep && (
+                        <ActionButton variant="ghost" className="w-full sm:w-auto max-md:min-h-11" disabled={busy} onClick={() => { clear(); onKeep(); }}>
+                            Keep my vote
+                        </ActionButton>
+                    )}
+                </div>
             </div>
-
-            {/* Simple Majority / Plurality / Proportional — Radio selection */}
-            {!isPreferential && !isApproval && (
-                <div className="space-y-2 mb-6">
-                    <p className="text-xs text-slate-400 mb-2">Select your preferred candidate:</p>
-                    {candidates.map(c => (
-                        <button
-                            key={c.id}
-                            onClick={() => setSelectedCandidateId(c.id)}
-                            className={`w-full flex items-center gap-3 p-3 rounded-lg border transition-colors text-left ${
-                                selectedCandidateId === c.id
-                                    ? 'border-emerald-500 bg-emerald-500/10'
-                                    : 'border-slate-700/50 bg-slate-800/40 hover:border-slate-600'
-                            }`}
-                        >
-                            <div className={`w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center ${
-                                selectedCandidateId === c.id ? 'border-emerald-500 bg-emerald-500' : 'border-slate-600'
-                            }`}>
-                                {selectedCandidateId === c.id && <i className="fa-solid fa-check text-[10px] text-white"></i>}
-                            </div>
-                            {c.user?.avatarUrl && <img src={c.user.avatarUrl} alt="" className="w-8 h-8 rounded-full object-cover shrink-0" />}
-                            <div className="flex-1">
-                                <span className="text-sm font-medium text-white">{c.user?.name || 'Unknown'}</span>
-                                {c.platformStatement && <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{c.platformStatement}</p>}
-                            </div>
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {/* Approval — Checkbox selection */}
-            {isApproval && (
-                <div className="space-y-2 mb-6">
-                    <p className="text-xs text-slate-400 mb-2">Select all candidates you approve of:</p>
-                    {candidates.map(c => (
-                        <button
-                            key={c.id}
-                            onClick={() => toggleApproval(c.id)}
-                            className={`w-full flex items-center gap-3 p-3 rounded-lg border transition-colors text-left ${
-                                approvedCandidateIds.has(c.id)
-                                    ? 'border-emerald-500 bg-emerald-500/10'
-                                    : 'border-slate-700/50 bg-slate-800/40 hover:border-slate-600'
-                            }`}
-                        >
-                            <div className={`w-5 h-5 rounded shrink-0 flex items-center justify-center border ${
-                                approvedCandidateIds.has(c.id) ? 'border-emerald-500 bg-emerald-500' : 'border-slate-600'
-                            }`}>
-                                {approvedCandidateIds.has(c.id) && <i className="fa-solid fa-check text-[10px] text-white"></i>}
-                            </div>
-                            {c.user?.avatarUrl && <img src={c.user.avatarUrl} alt="" className="w-8 h-8 rounded-full object-cover shrink-0" />}
-                            <span className="text-sm font-medium text-white">{c.user?.name || 'Unknown'}</span>
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {/* Preferential — Rank candidates */}
-            {isPreferential && (
-                <div className="mb-6">
-                    <p className="text-xs text-slate-400 mb-2">Rank candidates in order of preference (1st = most preferred):</p>
-
-                    {/* Ranked list */}
-                    {rankedCandidates.length > 0 && (
-                        <div className="space-y-1 mb-3">
-                            {rankedCandidates.map((cid, idx) => (
-                                <div key={cid} className="flex items-center gap-2 bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-2.5">
-                                    <span className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">
-                                        {idx + 1}
-                                    </span>
-                                    <span className="text-sm text-white flex-1">{getCandidateName(cid)}</span>
-                                    <div className="flex items-center gap-1">
-                                        <button onClick={() => moveInRanking(idx, -1)} disabled={idx === 0} className="p-1 text-slate-400 hover:text-white disabled:opacity-30">
-                                            <i className="fa-solid fa-chevron-up text-[10px]"></i>
-                                        </button>
-                                        <button onClick={() => moveInRanking(idx, 1)} disabled={idx === rankedCandidates.length - 1} className="p-1 text-slate-400 hover:text-white disabled:opacity-30">
-                                            <i className="fa-solid fa-chevron-down text-[10px]"></i>
-                                        </button>
-                                        <button onClick={() => removeFromRanking(cid)} className="p-1 text-red-400 hover:text-red-300">
-                                            <i className="fa-solid fa-xmark text-[10px]"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-
-                    {/* Unranked candidates */}
-                    {candidates.filter(c => !rankedCandidates.includes(c.id)).length > 0 && (
-                        <div className="space-y-1">
-                            <p className="text-[10px] text-slate-500 mb-1">Click to add to ranking:</p>
-                            {candidates.filter(c => !rankedCandidates.includes(c.id)).map(c => (
-                                <button
-                                    key={c.id}
-                                    onClick={() => addToRanking(c.id)}
-                                    className="w-full flex items-center gap-3 p-2.5 rounded-lg border border-slate-700/50 bg-slate-800/40 hover:border-slate-600 transition-colors text-left"
-                                >
-                                    {c.user?.avatarUrl && <img src={c.user.avatarUrl} alt="" className="w-6 h-6 rounded-full object-cover shrink-0" />}
-                                    <span className="text-sm text-slate-300">{c.user?.name || 'Unknown'}</span>
-                                    <i className="fa-solid fa-plus text-[10px] text-slate-500 ml-auto"></i>
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {/* Submit / Cancel */}
-            <div className="flex justify-end gap-2 border-t border-slate-700/50 pt-4">
-                <button onClick={onCancel} className="px-4 py-2 text-xs text-slate-400 hover:text-white">Cancel</button>
-                <button
-                    onClick={handleSubmit}
-                    disabled={!canSubmit() || isSubmitting}
-                    className="flex items-center gap-2 px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                    {isSubmitting ? (
-                        <><div className="animate-spin w-3 h-3 border-2 border-white border-t-transparent rounded-full"></div>Submitting...</>
-                    ) : (
-                        <><i className="fa-solid fa-check"></i>Submit Vote</>
-                    )}
-                </button>
-            </div>
-        </div>
+        </section>
     );
 };
 

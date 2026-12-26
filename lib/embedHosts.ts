@@ -1,35 +1,63 @@
 // Single source of truth for which iframe/embed hosts rich content may reference.
 //
-// Used by the Academy CoursePlayer (components/views/academy/CoursePlayer.tsx) to
-// decide whether a lesson's YouTube/Vimeo URL may be embedded in an <iframe> vs
-// linked out. MUST stay aligned with the CSP `frame-src` directive in server.ts
-// (an embed allowed here but missing from frame-src would be blocked by the
-// browser). lib/tiptapValidate imports this list to enforce it at the WRITE
-// boundary, so the editor and the sanitizer can never drift apart.
+// Imported by BOTH the browser Tiptap editor extension
+// (components/views/wiki/extensions/IframeExtension.ts) AND the server-side
+// sanitizer (lib/tiptapValidate.ts) so the allowlist can't drift between the
+// write boundary and the editor. MUST stay aligned with the CSP `frame-src`
+// directive in server.ts — an embed allowed here but missing from frame-src
+// would be blocked by the browser, and vice-versa.
 //
-// Matching is on the parsed URL hostname (exact or dotted-suffix), NEVER a
-// substring, so `youtube.com.evil.example` and `evil.example/?x=youtube.com`
-// are both rejected.
+// Matching is on the parsed URL hostname by EQUALITY (never a substring or a suffix), so `youtube.com.evil.example`,
+// `evil.example/?x=youtube.com` and `x.player.vimeo.com` are all rejected; then on the path, which must start with one of
+// the host's embed paths.
+//
+// Media players only. A host that serves anyone's active content in its frame (codepen, stackblitz, a Google Form) drew a
+// sign-in prompt or a form inside the trusted page, on our own org's pages and, through pages shared with partners, on
+// another org's. Those hosts are gone, and every host kept answers only on its embed paths: a Docs document, deck or
+// sheet, never a Form; a Drive file's preview; Calendar's and Maps' embeds. An org's stored embed that no longer matches
+// is dropped by the sanitiser on its next save and by the read-side emitter, and the editor shows its blocked line in its
+// place.
+
+/** Each embed host with the paths it answers embeds on (a prefix of the URL's pathname). */
+export const EMBED_PATHS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+    'www.youtube.com': ['/embed/'],
+    'www.youtube-nocookie.com': ['/embed/'],
+    'player.vimeo.com': ['/video/'],
+    'open.spotify.com': ['/embed/', '/embed-podcast/'],
+    'calendar.google.com': ['/calendar/embed'],
+    'www.google.com': ['/maps/embed'],
+    'docs.google.com': ['/document/d/', '/presentation/d/', '/spreadsheets/d/'],
+    'drive.google.com': ['/file/d/'],
+});
 
 export const ALLOWED_IFRAME_HOSTS = [
     'www.youtube.com',
     'www.youtube-nocookie.com',
     'player.vimeo.com',
-    'docs.google.com',
-    'drive.google.com',
+    'open.spotify.com',
     'calendar.google.com',
     'www.google.com',
-    'open.spotify.com',
-    'codepen.io',
-    'stackblitz.com',
+    'docs.google.com',
+    'drive.google.com',
 ] as const;
+
+/**
+ * What an embed's frame may do: run its player's script in its own origin, and no more. No popups (a frame's "open" is a
+ * new window outside our page), no top navigation, no forms. Shared by the editor and the read-side emitter.
+ */
+export const EMBED_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
 
 export function isAllowedIframeSrc(src: unknown): boolean {
     if (typeof src !== 'string' || !src) return false;
     try {
         const url = new URL(src);
         if (url.protocol !== 'https:') return false;
-        return ALLOWED_IFRAME_HOSTS.some(host => url.hostname === host || url.hostname.endsWith('.' + host));
+        if (url.username || url.password || url.port) return false;
+        const paths = Object.prototype.hasOwnProperty.call(EMBED_PATHS, url.hostname) ? EMBED_PATHS[url.hostname] : undefined;
+        if (!paths) return false;
+        // The path as the URL parser left it: a dot segment or an encoded slash cannot climb out of the embed path.
+        if (/%2f|%5c/i.test(url.pathname)) return false;
+        return paths.some((p) => url.pathname.startsWith(p));
     } catch {
         return false;
     }
@@ -38,21 +66,23 @@ export function isAllowedIframeSrc(src: unknown): boolean {
 // ---------------------------------------------------------------------------
 // YouTube share-link normalisation
 // ---------------------------------------------------------------------------
-// Tiptap's Youtube extension stores the URL exactly as PASTED; only the browser
-// render path rewrites it into an embed URL. So `youtu.be/ID` — precisely what the
-// YouTube Share button produces — plus bare `youtube.com/watch?v=ID` and
-// `m.`/`music.youtube.com` are absent from ALLOWED_IFRAME_HOSTS, and the write-
-// boundary sanitiser DELETED the node on save. The author pasted a share link, the
-// toolbar accepted it, the editor played the video, and it was silently gone
-// afterwards — on wiki pages, government legislation and the wiki home blurb alike.
+// Tiptap's Youtube extension stores the URL exactly as pasted; only the browser
+// render path rewrites it to an embed URL. Two bugs fell out of that:
 //
-// Normalising a recognised share link to its canonical embed URL fixes that. No
-// backfill migration is needed or possible: a share link never reached storage in
-// the first place (it was dropped), and every src that IS stored is already
-// allow-listed and therefore never rewritten — see the caller in lib/tiptapValidate.
+//  - `youtu.be/ID` and the perfectly canonical `youtube.com/watch?v=ID` are not in
+//    ALLOWED_IFRAME_HOSTS, so the sanitiser DELETED the node on save. The author
+//    pasted a share link, the toolbar accepted it, and the video was silently gone
+//    afterwards — on wiki pages, blog/callout content and government docs alike.
+//  - The shapes that did survive (`www.youtube.com/watch?v=ID`) were emitted into an
+//    <iframe> by tiptapJsonToSafeHtml. YouTube refuses to frame a /watch page, so
+//    every embed on the public News article and Roadmap rendered as a blank box.
 //
-// SECURITY — the caller runs this IN FRONT of isAllowedIframeSrc, so a sloppy
-// normaliser would itself BE the bypass. Two properties make that impossible:
+// Normalising at the write boundary fixes both. No backfill migration is needed:
+// tiptapJsonToSafeHtml re-sanitises on read, so already-stored documents heal the
+// next time they are rendered or saved.
+//
+// SECURITY — this runs IN FRONT of isAllowedIframeSrc, so a sloppy normaliser would
+// itself BE the bypass. Two properties make that impossible:
 //
 //  1. Dispatch is on the PARSED url.hostname compared by EQUALITY against a fixed
 //     set — never a substring test. `evil.example/?x=youtube.com`,
@@ -110,12 +140,6 @@ function youtubeStartSeconds(url: URL): number | null {
  *
  * http is deliberately NOT upgraded to https: doing so would let a plaintext URL
  * enter the allowlist, which is a widening, not a fix.
- *
- * KNOWN GAP (shared with the hosted build, deliberately not fixed here): a trailing
- * slash — `https://youtu.be/ID/` — leaves 'ID/' as the path segment, which fails
- * YOUTUBE_ID_RE, so that shape is still dropped. Tightening the id extraction is a
- * behaviour change to the security-critical half of this function; it needs its own
- * item, not a drive-by.
  */
 export function normalizeEmbedSrc(src: unknown): string | null {
     if (typeof src !== 'string' || !src) return null;

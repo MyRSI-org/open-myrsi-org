@@ -1,9 +1,8 @@
 import React, { useState, useCallback } from 'react';
 import { User, ConductRecordType } from '../../types';
 import { useMembers } from '../../contexts/MembersContext';
-
-import WindowFrame from '../layout/WindowFrame';
-import { useNotification } from '../../contexts/NotificationContext';
+import { ActionButton, Field, Modal, Select, TextArea, refusalWords } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 interface AddConductEntryModalProps {
     isOpen: boolean;
@@ -13,82 +12,68 @@ interface AddConductEntryModalProps {
 
 const AddConductEntryModal: React.FC<AddConductEntryModalProps> = ({ isOpen, onClose, user }) => {
     const { addConductEntry } = useMembers();
-    const { addToast } = useNotification();
     const [type, setType] = useState<ConductRecordType>(ConductRecordType.Observation);
     const [reason, setReason] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const confirmDiscard = useDiscardQuestion();
 
-    const handleSubmit = useCallback(async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleSubmit = useCallback(async () => {
         if (reason.trim()) {
             setIsLoading(true);
+            setRefusal(null);
             try {
                 await addConductEntry(user.id, type, reason.trim());
                 onClose();
             } catch (err) {
                 console.error("Failed to add conduct entry:", err);
-                addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while adding the entry. Please try again." });
+                setRefusal(refusalWords(err, 'Could not add the entry. Try again.'));
             } finally {
                 setIsLoading(false);
             }
         }
-    }, [user.id, type, reason, addConductEntry, onClose, addToast]);
+    }, [user.id, type, reason, addConductEntry, onClose]);
 
-    if (!isOpen) return null;
+    // Esc, the backdrop and the X ask before dropping what was typed.
+    const dirty = reason.trim() !== '';
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title={`Add Conduct Entry: ${user.name}`}
-            subtitle="Personnel File"
-            icon="fa-solid fa-file-pen"
-            color="indigo"
-            width="max-w-lg"
+            busy={isLoading}
+            dirty={dirty}
+            confirmDiscard={confirmDiscard}
+            refusal={refusal}
+            eyebrow={user.name}
+            title="Add conduct entry"
+            consequence="Goes on their personnel file."
+            onSubmit={() => { void handleSubmit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton type="submit" loading={isLoading} disabled={isLoading}>Add entry</ActionButton>
+                </>
+            )}
         >
-            <form onSubmit={handleSubmit} className="flex flex-col h-full">
-                {/* Body */}
-                <div className="p-6 space-y-6">
-                    <div>
-                        <label htmlFor="conductType" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Conduct Type</label>
-                        <select
-                            id="conductType"
-                            value={type}
-                            onChange={(e) => setType(e.target.value as ConductRecordType)}
-                            className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-hidden transition-all"
-                            disabled={isLoading}
-                        >
-                            {Object.values(ConductRecordType).map(t => <option key={t} value={t}>{t}</option>)}
-                        </select>
-                    </div>
-                    <div>
-                        <label htmlFor="reason" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Reason / Observation</label>
-                        <textarea
-                            id="reason"
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            rows={4}
-                            placeholder="Detail the observation or reason for this entry..."
-                            className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-hidden transition-all resize-none"
-                            required
-                            disabled={isLoading}
-                        />
-                    </div>
-                </div>
-
-                {/* Footer */}
-                <div className="flex justify-end items-center p-4 bg-slate-900/50 border-t border-white/5 rounded-b-xl shrink-0 gap-3">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors" disabled={isLoading}>Cancel</button>
-                    <button
-                        type="submit"
-                        className="px-6 py-2 text-xs font-bold uppercase tracking-wider text-white bg-sky-600 rounded-lg hover:bg-sky-500 transition-all shadow-lg shadow-sky-900/20 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none border border-sky-500/50"
+            <div className="flex flex-col gap-4">
+                <Field label="Conduct type">
+                    <Select value={type} onChange={(e) => setType(e.target.value as ConductRecordType)} disabled={isLoading}>
+                        {Object.values(ConductRecordType).map(t => <option key={t} value={t}>{t}</option>)}
+                    </Select>
+                </Field>
+                <Field label="Reason or observation" required>
+                    <TextArea
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        rows={4}
+                        placeholder="What was seen, or why this entry is made"
+                        className="resize-none"
                         disabled={isLoading}
-                    >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Add Entry'}
-                    </button>
-                </div>
-            </form>
-        </WindowFrame>
+                    />
+                </Field>
+            </div>
+        </Modal>
     );
 };
 

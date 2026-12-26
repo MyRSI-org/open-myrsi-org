@@ -1,87 +1,65 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // =============================================================================
-// pruneOldNotifications — retention sweep regressions
 // =============================================================================
 // The notifications inbox had no retention (rows accrued forever). A daily cron
-// prunes rows older than 90 days. These pin the invariants that make the sweep
-// both SAFE and EFFECTIVE:
+// now prunes READ-OR-RESOLVED rows older than 180 days.
 //   • never deletes rows newer than the cutoff (fresh notifications survive);
+//   • Owed work does not expire because nobody did it; a resolved action and an
+//     fyi row are swept like any other.
 //   • deletes in <=500-id chunks — postgrest serialises .in() into the request
 //     URI, so a whole-batch delete of thousands of ids overflows the gateway
 //     (HTTP 414) and silently no-ops (the bug this test guards against);
-//   • handles a backlog larger than one 5000-id select batch (outer loop);
-//   • never throws and prunes NOTHING on a degenerate `days` (NaN) arg.
-//
-// Behaviour-true supabase stub: models only the two calls the sweep makes —
-// select(id).lt(created_at, cutoff).limit(n)  and  delete().in('id', chunk) —
-// mutating the seeded row set on delete so the loop actually terminates, and
-// recording every delete chunk size so we can assert the <=500 cap. Mocking
-// '../lib/db/common.js' flows the stub into notifications.ts (single-org).
+//   • PostgREST's max-rows trims every page WITHOUT an error.
+//   • a page whose delete removes nothing ends the run (it can never spin on the same rows);
+//   • never throws and prunes NOTHING on a degenerate `days` (NaN) arg;
+
+import type { FakeDb } from './fixtures/sweepFakeDb';
 
 const h = vi.hoisted(() => {
-    const state = {
-        rows: [] as Array<{ id: number; created_at: string }>,
-        deleteChunks: [] as number[],
-    };
-
-    function makeBuilder() {
-        let verb: 'select' | 'delete' = 'select';
-        let ltCol: string | null = null;
-        let ltVal: string | null = null;
-        let inIds: number[] | null = null;
-        let lim = Infinity;
-
-        const builder: any = {
-            select: () => builder,
-            delete: () => { verb = 'delete'; return builder; },
-            lt: (col: string, val: string) => { ltCol = col; ltVal = val; return builder; },
-            in: (_col: string, ids: number[]) => { inIds = ids; return builder; },
-            order: () => builder, // capped reads carry a PK tiebreak so truncation is deterministic
-            limit: (n: number) => { lim = n; return builder; },
-            then: (resolve: (v: { data: unknown; error: null }) => unknown) => {
-                if (verb === 'delete') {
-                    const ids = inIds || [];
-                    state.deleteChunks.push(ids.length);
-                    const set = new Set(ids);
-                    state.rows = state.rows.filter((r) => !set.has(r.id));
-                    return resolve({ data: null, error: null });
-                }
-                let matched = state.rows;
-                if (ltCol && ltVal != null) matched = matched.filter((r) => String((r as Record<string, unknown>)[ltCol as string]) < String(ltVal));
-                matched = matched.slice(0, lim);
-                return resolve({ data: matched.map((r) => ({ id: r.id })), error: null });
-            },
-        };
-        return builder;
-    }
-
-    const supabaseStub = { from: () => makeBuilder() };
-    return { state, supabaseStub };
+    const info = vi.fn();
+    const logger: Record<string, unknown> = { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() };
+    logger.child = () => logger;
+    return { db: null as unknown as FakeDb, info, logger };
 });
 
-vi.mock('../lib/db/common.js', () => ({
-    supabase: h.supabaseStub,
+vi.mock('../lib/supabaseServer.js', () => ({
+    supabase: new Proxy({}, { get: (_t, k) => (h.db.client as unknown as Record<string | symbol, unknown>)[k] }),
     handleSupabaseError: ({ error, message }: { error: unknown; message: string }) => { if (error) throw new Error(message); },
-    safeFetch: async (query: PromiseLike<{ data: unknown; error: unknown }>, fallback: unknown) => {
-        const { data, error } = await query;
-        return error ? fallback : (data ?? fallback);
-    },
-    broadcastToOrg: () => Promise.resolve(),
 }));
-vi.mock('../lib/push.js', () => ({ sendPushToUsers: () => Promise.resolve() }));
+// notifications.ts imports the raw push transport.
+vi.mock('../lib/pushTransport.js', () => ({ deliverPush: () => Promise.resolve(), loadRecipientProfiles: async () => new Map() }));
+vi.mock('../lib/log.js', () => ({ log: h.logger }));
 
+import { makeFakeDb } from './fixtures/sweepFakeDb';
 import * as notif from '../lib/db/notifications';
+import { NOTIFICATION_RETENTION_DAYS } from '../lib/notificationSpine';
 
 const OLD = '2020-01-01T00:00:00.000Z';
+const DAY = 86_400_000;
+const daysAgo = (n: number) => new Date(Date.now() - n * DAY).toISOString();
+const RETAINABLE = 'kind.eq.fyi,resolved_at.not.is.null';
 
-const seed = (n: number, createdAt: string, startId = 1) => {
-    for (let i = 0; i < n; i++) h.state.rows.push({ id: startId + i, created_at: createdAt });
+type SeedOpts = { kind?: 'fyi' | 'action'; resolvedAt?: string | null; org?: string };
+const seed = (n: number, createdAt: string, startId = 1, opts: SeedOpts = {}) => {
+    const rows = (h.db.tables.notifications ||= []);
+    for (let i = 0; i < n; i++) {
+        rows.push({
+            id: startId + i,
+            created_at: createdAt,
+            kind: opts.kind ?? 'fyi',
+            resolved_at: opts.resolvedAt ?? null,
+            organization_id: opts.org ?? 'org-1',
+            title: 'A title that must never be logged',
+        });
+    }
 };
+const rows = () => h.db.tables.notifications;
+const deleteChunks = () => h.db.writes('notifications').filter((c) => c.verb === 'delete').map((c) => (c.preds.find((p) => p.op === 'in')?.val as unknown[]).length);
 
 beforeEach(() => {
-    h.state.rows = [];
-    h.state.deleteChunks = [];
+    h.db = makeFakeDb({ notifications: [] });
+    h.info.mockClear();
 });
 
 describe('pruneOldNotifications — retention sweep', () => {
@@ -90,38 +68,119 @@ describe('pruneOldNotifications — retention sweep', () => {
         seed(2, new Date().toISOString(), 100);       // fresh → keep
         const deleted = await notif.pruneOldNotifications(90);
         expect(deleted).toBe(3);
-        expect(h.state.rows.map((r) => r.id).sort((a, b) => a - b)).toEqual([100, 101]);
+        expect(rows().map((r) => r.id).sort((a, b) => Number(a) - Number(b))).toEqual([100, 101]);
     });
 
     it('chunks the delete at <=500 ids (never a giant .in() URI)', async () => {
         seed(1200, OLD, 1);
         const deleted = await notif.pruneOldNotifications(90);
         expect(deleted).toBe(1200);
-        expect(h.state.rows.length).toBe(0);
-        expect(Math.max(...h.state.deleteChunks)).toBeLessThanOrEqual(500);
-        expect(h.state.deleteChunks.reduce((a, b) => a + b, 0)).toBe(1200);
-        expect(h.state.deleteChunks).toEqual([500, 500, 200]);
+        expect(rows().length).toBe(0);
+        expect(Math.max(...deleteChunks())).toBeLessThanOrEqual(500);
+        expect(deleteChunks()).toEqual([500, 500, 200]);
     });
 
-    it('handles a backlog larger than one 5000-id select batch', async () => {
+    it('Clears a backlog far past the 1,000-row server cap in ONE run, ending on an empty page', async () => {
         seed(5001, OLD, 1);
         const deleted = await notif.pruneOldNotifications(90);
         expect(deleted).toBe(5001);
-        expect(h.state.rows.length).toBe(0);
-        expect(Math.max(...h.state.deleteChunks)).toBeLessThanOrEqual(500);
+        expect(rows().length).toBe(0);
+        const selects = h.db.reads('notifications');
+        expect(selects.length).toBe(Math.ceil(5001 / 500) + 1);
+        expect(Math.max(...deleteChunks())).toBeLessThanOrEqual(500);
+    });
+
+    it('A server cap BELOW the page size shortens every page — a short page is still not the end', async () => {
+        h.db.maxRows = 200;
+        seed(1234, OLD, 1);
+        const deleted = await notif.pruneOldNotifications(90);
+        expect(deleted).toBe(1234);
+        expect(rows().length).toBe(0);
+    });
+
+    it('a delete that removes nothing ends the run — it never spins on the same page', async () => {
+        seed(10, OLD, 1);
+        // Every delete "succeeds" and matches nothing (a no-op the loop must notice).
+        h.db.beforeWrite = (c) => { if (c.verb === 'delete') c.preds.push({ op: 'eq', col: 'id', val: -1 }); };
+        const deleted = await notif.pruneOldNotifications(90);
+        expect(deleted).toBe(0);
+        expect(rows().length).toBe(10);
+        expect(h.db.reads('notifications')).toHaveLength(1);
+    });
+
+    it('a failed delete ends the run and counts only what went', async () => {
+        seed(1200, OLD, 1);
+        let deletes = 0;
+        h.db.fail = (c) => (c.verb === 'delete' && ++deletes === 2 ? { code: '57014', message: 'timeout' } : null);
+        const deleted = await notif.pruneOldNotifications(90);
+        expect(deleted).toBe(500);
+        expect(rows().length).toBe(700);
     });
 
     it('never throws and prunes nothing on a NaN days arg', async () => {
         seed(3, OLD, 1);
         const deleted = await notif.pruneOldNotifications(NaN as unknown as number);
         expect(deleted).toBe(0);
-        expect(h.state.rows.length).toBe(3);          // untouched
-        expect(h.state.deleteChunks).toEqual([]);
+        expect(rows().length).toBe(3);          // untouched
+        expect(deleteChunks()).toEqual([]);
     });
 
     it('no-ops cleanly on an empty table', async () => {
         const deleted = await notif.pruneOldNotifications(90);
         expect(deleted).toBe(0);
-        expect(h.state.deleteChunks).toEqual([]);
+        expect(deleteChunks()).toEqual([]);
+    });
+});
+
+describe('pruneOldNotifications — the spine (29g)', () => {
+    it('An OPEN action older than the cutoff SURVIVES the sweep', async () => {
+        seed(3, OLD, 1, { kind: 'action', resolvedAt: null });   // owed work, six years old
+        seed(2, OLD, 10, { kind: 'fyi' });                         // swept
+        const deleted = await notif.pruneOldNotifications(90);
+        expect(deleted).toBe(2);
+        expect(rows().map((r) => r.id).sort((a, b) => Number(a) - Number(b))).toEqual([1, 2, 3]);
+        expect(rows().every((r) => r.kind === 'action' && r.resolved_at === null)).toBe(true);
+        // The exclusion is in the QUERY — the select AND the delete send exactly this.
+        const ors = h.db.calls.filter((c) => c.table === 'notifications').map((c) => c.preds.filter((p) => p.op === 'or').map((p) => p.val));
+        expect(ors.length).toBeGreaterThan(1);
+        for (const o of ors) expect(o).toEqual([RETAINABLE]);
+    });
+
+    it('the delete repeats the predicate: an id it was handed that no longer qualifies is kept', async () => {
+        seed(2, OLD, 1, { kind: 'action', resolvedAt: '2020-02-01T00:00:00.000Z' });
+        // Between the page and the delete, one row stops qualifying (reopened owed work).
+        h.db.beforeWrite = (c) => { if (c.verb === 'delete') (rows().find((r) => r.id === 1) as Record<string, unknown>).resolved_at = null; };
+        const deleted = await notif.pruneOldNotifications(90);
+        expect(deleted).toBe(1);
+        expect(rows().map((r) => r.id)).toEqual([1]);
+    });
+
+    it('a RESOLVED action older than the cutoff is deleted like any read row', async () => {
+        seed(2, OLD, 1, { kind: 'action', resolvedAt: '2020-02-01T00:00:00.000Z' });
+        seed(1, OLD, 5, { kind: 'action', resolvedAt: null });
+        const deleted = await notif.pruneOldNotifications(90);
+        expect(deleted).toBe(2);
+        expect(rows().map((r) => r.id)).toEqual([5]);
+    });
+
+    it('the default window is 180 days (NOTIFICATION_RETENTION_DAYS): 179-day-old rows stay, 181-day-old rows go', async () => {
+        expect(NOTIFICATION_RETENTION_DAYS).toBe(180);
+        seed(1, daysAgo(179), 1);
+        seed(1, daysAgo(181), 2);
+        seed(1, daysAgo(181), 3, { kind: 'action', resolvedAt: null });
+        const deleted = await notif.pruneOldNotifications();
+        expect(deleted).toBe(1);
+        expect(rows().map((r) => r.id).sort((a, b) => Number(a) - Number(b))).toEqual([1, 3]);
+    });
+
+    it('Logs a count per org — ids only, never contents — and returns the same counts', async () => {
+        seed(3, OLD, 1, { org: 'org-a' });
+        seed(2, OLD, 10, { org: 'org-b' });
+        seed(1, OLD, 20, { org: 'org-b', kind: 'action', resolvedAt: null });   // survives, not counted
+        const result = await notif.pruneOldNotificationsByOrg(90);
+        expect(result).toEqual({ total: 5, byOrg: { 'org-a': 3, 'org-b': 2 } });
+        expect(h.info).toHaveBeenCalledWith('pruneOldNotifications swept', { total: 5, byOrg: { 'org-a': 3, 'org-b': 2 } });
+        const logged = JSON.stringify(h.info.mock.calls);
+        expect(logged).not.toMatch(/title|body|created_at/);
     });
 });

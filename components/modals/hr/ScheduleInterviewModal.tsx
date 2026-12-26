@@ -1,57 +1,43 @@
-
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../../../contexts/DataContext';
-import { useMembers } from '../../../contexts/MembersContext';
 import { useHR } from '../../../contexts/HRContext';
 import { useAuth } from '../../../contexts/AuthContext';
+import { useMembers } from '../../../contexts/MembersContext';
 
-import { HydratedHRApplication, HydratedHRInterview } from '../../../types';
-import WindowFrame from '../../layout/WindowFrame';
+import { HydratedHRApplication } from '../../../types';
+import type { InterviewEdit } from '../../../lib/peopleOpsReads';
 import { useNotification } from '../../../contexts/NotificationContext';
+import { ActionButton, Field, MemberChip, Modal, Segmented, Select, TextInput } from '../../shared/ui';
+import { useDiscardQuestion } from '../../shared/useDiscardQuestion';
 
 interface ScheduleInterviewModalProps {
     isOpen: boolean;
     onClose: () => void;
     applicant: HydratedHRApplication | null;
-    editingInterview?: HydratedHRInterview;
+    /** Reschedule: the sheet's protocol, lead, panel and slot, read before the dialog opens. */
+    editingInterview?: InterviewEdit;
 }
 
-/**
- * Return shape of the `hr:get_eligible_interviewers` RPC (lib/db/hr.ts
- * EligibleHRMember). Declared locally — client code may not import lib/db.
- */
-interface EligibleMember {
-    id: number;
-    name: string;
-    avatarUrl: string;
-}
+const MODES = [
+    { value: 'existing', label: 'Existing file' },
+    { value: 'adhoc', label: 'Ad hoc entry' },
+] as const;
+
+/** The server's own words when it refused, else ours. */
+const refusalOf = (err: unknown, fallback: string): string =>
+    (err instanceof Error && err.message && !/^Failed to fetch|^RPC action/.test(err.message) ? err.message : fallback);
+
+const idText = (id: number | null | undefined): string => (typeof id === 'number' ? String(id) : '');
+/** The saved panel without the lead (the lead is chosen on its own). */
+const panelOf = (edit: InterviewEdit | undefined): number[] => (edit ? edit.panelIds.filter((id) => id !== edit.interviewerId) : []);
 
 const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen, onClose, applicant, editingInterview }) => {
     const { rpcAction, refreshHR } = useData();
-    const { members } = useMembers();
     const { hrTemplates, hrApplicants } = useHR();
-    const { currentUser, hasPermission } = useAuth();
+    const { currentUser } = useAuth();
     const { addToast } = useNotification();
 
-    // The interviewer picker is fed by hr:get_eligible_interviewers, which is gated on
-    // hr:recruiter (the same permission hr:create_interview / hr:update_interview need
-    // to SAVE). Anyone without it could previously open this modal from HRHubView's
-    // hr:admin branch, get an enabled `required` select and a 403 on submit. Gate the
-    // fetch AND the control on the same string the server enforces.
-    const canRecruit = hasPermission('hr:recruiter');
-
     const isEditMode = !!editingInterview;
-
-    const [mode, setMode] = useState<'existing' | 'adhoc'>('existing');
-    const [templateId, setTemplateId] = useState('');
-    const [interviewerId, setInterviewerId] = useState('');
-    const [scheduledAt, setScheduledAt] = useState('');
-    const [selectedApplicantId, setSelectedApplicantId] = useState('');
-    const [adHocHandle, setAdHocHandle] = useState('');
-    const [adHocName, setAdHocName] = useState('');
-    const [adHocContext, setAdHocContext] = useState('');
-    const [panelMemberIds, setPanelMemberIds] = useState<number[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
 
     const toDatetimeLocal = (isoStr: string) => {
         const d = new Date(isoStr);
@@ -60,77 +46,100 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
         return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     };
 
-    // Populate / reset the form each time the modal opens (or the source props
-    // change while open), depending on whether we're editing an existing
-    // interview or creating a new one. This is the React "adjust state during
-    // render" pattern with previous-value trackers: it reproduces the old
-    // effect's behavior (which depended on [isOpen, applicant, editingInterview]
-    // and re-seeded whenever any of those changed while open) without a
-    // synchronous set-in-effect. prevIsOpen starts at false so that a modal
-    // that mounts already-open (the parent mounts this component only when
-    // open) seeds on its first render, matching the old mount-time effect.
-    const [prevIsOpen, setPrevIsOpen] = useState(false);
-    const [prevApplicant, setPrevApplicant] = useState(applicant);
-    const [prevEditingInterview, setPrevEditingInterview] = useState(editingInterview);
-    if (isOpen !== prevIsOpen || applicant !== prevApplicant || editingInterview !== prevEditingInterview) {
-        setPrevIsOpen(isOpen);
-        setPrevApplicant(applicant);
-        setPrevEditingInterview(editingInterview);
-        if (isOpen) {
-            if (editingInterview) {
-                setTemplateId(String(editingInterview.template.id));
-                setInterviewerId(String(editingInterview.interviewerId));
-                setScheduledAt(editingInterview.scheduledAt ? toDatetimeLocal(editingInterview.scheduledAt) : '');
-                // Defensive: never keep the lead interviewer in the panel list (mirrors
-                // the dedup the original seed effect applied on load).
-                setPanelMemberIds((editingInterview.panelMembers || []).map(m => m.id).filter(id => id !== editingInterview.interviewerId));
-                setSelectedApplicantId('');
-                setMode('existing');
-            } else {
-                setTemplateId('');
-                setInterviewerId('');
-                setScheduledAt('');
-                setPanelMemberIds([]);
-                setSelectedApplicantId(applicant ? applicant.id : '');
-                setMode('existing');
-            }
+    const discardQuestion = useDiscardQuestion();
+    const [mode, setMode] = useState<'existing' | 'adhoc'>('existing');
+    const [templateId, setTemplateId] = useState(() => idText(editingInterview?.templateId));
+    const [interviewerId, setInterviewerId] = useState(() => idText(editingInterview?.interviewerId));
+    const [scheduledAt, setScheduledAt] = useState(() => editingInterview?.scheduledAt ? toDatetimeLocal(editingInterview.scheduledAt) : '');
+    const [selectedApplicantId, setSelectedApplicantId] = useState(() => editingInterview ? '' : (applicant ? applicant.id : ''));
+    const [adHocHandle, setAdHocHandle] = useState('');
+    const [adHocName, setAdHocName] = useState('');
+    const [adHocContext, setAdHocContext] = useState('');
+    const [panelMemberIds, setPanelMemberIds] = useState<number[]>(() => panelOf(editingInterview));
+    const [isLoading, setIsLoading] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
 
-            setAdHocHandle('');
-            setAdHocName('');
-            setAdHocContext('');
-            setIsLoading(false);
+    // Re-sync the form when the edited entity (or pre-selected applicant) changes while the dialog stays mounted (the
+    // registry can swap the props without a remount).
+    const entityKey = `${editingInterview?.id ?? ''}|${applicant?.id ?? ''}`;
+    const [prevEntityKey, setPrevEntityKey] = useState(entityKey);
+    if (entityKey !== prevEntityKey) {
+        setPrevEntityKey(entityKey);
+        setMode('existing');
+        setTemplateId(idText(editingInterview?.templateId));
+        setInterviewerId(idText(editingInterview?.interviewerId));
+        setScheduledAt(editingInterview?.scheduledAt ? toDatetimeLocal(editingInterview.scheduledAt) : '');
+        setSelectedApplicantId(editingInterview ? '' : (applicant ? applicant.id : ''));
+        setAdHocHandle('');
+        setAdHocName('');
+        setAdHocContext('');
+        setPanelMemberIds(panelOf(editingInterview));
+        setIsLoading(false);
+        setRefusal(null);
+    }
+
+    // If lead interviewer changes, remove them from panel if present
+    const [prevInterviewerId, setPrevInterviewerId] = useState(interviewerId);
+    if (interviewerId !== prevInterviewerId) {
+        setPrevInterviewerId(interviewerId);
+        if (interviewerId) {
+            const leadId = parseInt(interviewerId);
+            setPanelMemberIds(prev => prev.filter(id => id !== leadId));
         }
     }
 
-    // Eligible lead interviewers / panel members. Was `members.filter(m =>
-    // m.permissions.includes(...))` off the bulk roster; another member's permission
-    // array is no longer shipped to any viewer (lib/db/userFilters.ts), so the list is
-    // now resolved server-side at the ROLE level and returns id/name/avatarUrl only.
-    //
-    // rpcAction re-throws (contexts/DataCoreContext.tsx) and apiService.rpc throws on
-    // !ok, so the .catch is required: without it a non-entitled open is an unhandled
-    // rejection. Failing to an EMPTY list is the fail-closed direction.
-    const [availableInterviewers, setAvailableInterviewers] = useState<EligibleMember[]>([]);
+    // Server-resolved. The server now answers the eligibility question and returns { id,
+    // name } only.
+    const [availableInterviewers, setAvailableInterviewers] = useState<Array<{ id: number; name: string; avatarUrl: string }>>([]);
     useEffect(() => {
-        // Guard with a bare return, never a synchronous setState (cascading renders,
-        // and react-hooks/set-state-in-effect). The list starts empty and the picker
-        // it feeds only renders under the same canRecruit condition, so there is no
-        // stale-list window to clear.
-        if (!isOpen || !canRecruit) return;
+        if (!isOpen) return;
         let cancelled = false;
-        rpcAction('hr:get_eligible_interviewers', {})
-            .then((rows: EligibleMember[] | null | undefined) => {
-                if (!cancelled) setAvailableInterviewers(Array.isArray(rows) ? rows : []);
-            })
+        void rpcAction('hr:get_eligible_officers', { scope: 'interviewer' })
+            .then((rows: any) => { if (!cancelled) setAvailableInterviewers(Array.isArray(rows) ? rows : []); })
             .catch(() => { if (!cancelled) setAvailableInterviewers([]); });
         return () => { cancelled = true; };
-    }, [isOpen, canRecruit, rpcAction]);
+    }, [isOpen, rpcAction]);
+
+    // Everyone this form may need to NAME, which is a wider set than everyone it may
+    // OFFER: the eligible list is live, but an interview saved earlier can reference
+    // someone who has since lost hr:recruiter/hr:admin. Resolving names purely from
+    // the live list would hide their chip (while their id stays in panelMemberIds and
+    // is re-submitted on save), and the chip's remove control is the only way to remove
+    // them, so hiding it makes them unremovable. The sheet carries ids only, so the
+    // roster names the saved lead and panel; the live list wins on conflict.
+    const { members } = useMembers();
+    const knownPeople = useMemo(() => {
+        const byId = new Map<number, { id: number; name: string; avatarUrl: string }>();
+        const remember = (u?: { id: number; name: string; avatarUrl?: string | null } | null) => {
+            if (u && typeof u.id === 'number') byId.set(u.id, { id: u.id, name: u.name, avatarUrl: u.avatarUrl ?? '' });
+        };
+        const saved = new Set([...(editingInterview?.panelIds ?? []), ...(editingInterview?.interviewerId ? [editingInterview.interviewerId] : [])]);
+        if (saved.size > 0) members.filter((m) => saved.has(m.id)).forEach(remember);
+        availableInterviewers.forEach(remember);
+        return byId;
+    }, [availableInterviewers, editingInterview, members]);
+
+    // Lead options always include the CURRENT selection, even if it is not (or not
+    // yet) in the eligible list. Without this the select renders blank for the round
+    // trip before the RPC lands, and because it is `required` with selectedIndex -1,
+    // a submit in that window is blocked by native validation despite interviewerId
+    // holding a perfectly valid id.
+    const leadOptions = useMemo(() => {
+        const opts = [...availableInterviewers];
+        const currentId = interviewerId ? parseInt(interviewerId) : NaN;
+        if (Number.isFinite(currentId) && !opts.some(o => o.id === currentId)) {
+            const known = knownPeople.get(currentId);
+            opts.unshift({ id: currentId, name: known?.name ?? 'Currently assigned', avatarUrl: known?.avatarUrl ?? '' });
+        }
+        return opts;
+    }, [availableInterviewers, interviewerId, knownPeople]);
 
     // Panel member options: eligible interviewers excluding the selected lead
     const availablePanelMembers = useMemo(() => {
         const leadId = interviewerId ? parseInt(interviewerId) : -1;
         return availableInterviewers.filter(m => m.id !== leadId);
     }, [availableInterviewers, interviewerId]);
+    const addablePanelMembers = availablePanelMembers.filter(m => !panelMemberIds.includes(m.id));
 
     const addPanelMember = (id: number) => {
         if (!panelMemberIds.includes(id)) {
@@ -142,26 +151,15 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
         setPanelMemberIds(prev => prev.filter(mid => mid !== id));
     };
 
-    // If the lead interviewer changes, drop them from the panel if present.
-    // Handled in the change handler (rather than an effect) so the state update
-    // happens at the point of user interaction, not as a synchronous set-in-effect.
-    const handleInterviewerChange = (value: string) => {
-        setInterviewerId(value);
-        if (value) {
-            const leadId = parseInt(value);
-            setPanelMemberIds(prev => prev.filter(id => id !== leadId));
-        }
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const handleSubmit = async () => {
+        if (isLoading) return;
         setIsLoading(true);
+        setRefusal(null);
 
         try {
             if (isEditMode) {
                 if (!templateId || !interviewerId || !scheduledAt) {
-                    addToast("Validation Error", <i className="fa-solid fa-triangle-exclamation"></i>, "bg-amber-500/10 text-amber-400 border-amber-500/50", { description: "All fields are required." });
-                    setIsLoading(false);
+                    setRefusal('Choose the protocol, the lead and the time.');
                     return;
                 }
 
@@ -175,8 +173,9 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
                     }
                 });
                 await refreshHR();
-                addToast("Interview Updated", <i className="fa-solid fa-check"></i>, "bg-green-500/10 text-green-400 border-green-500/50", { description: "Interview details saved successfully." });
+                // A toast is for after the close: the dialog's backdrop holds the stack while it is open.
                 onClose();
+                addToast('Interview updated', <i className="fa-solid fa-check"></i>, 'bg-ok/10 text-ok border-ok/50', { description: 'Interview details saved.' });
                 return;
             }
 
@@ -185,8 +184,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
 
             if (!applicant && mode === 'adhoc') {
                 if (!adHocHandle.trim()) {
-                    addToast("Validation Error", <i className="fa-solid fa-triangle-exclamation"></i>, "bg-amber-500/10 text-amber-400 border-amber-500/50", { description: "RSI Handle is required for ad-hoc interviews." });
-                    setIsLoading(false);
+                    setRefusal('An ad hoc interview needs the RSI handle.');
                     return;
                 }
 
@@ -202,8 +200,7 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
             }
 
             if (!templateId || !interviewerId || !scheduledAt || !targetAppId) {
-                addToast("Validation Error", <i className="fa-solid fa-triangle-exclamation"></i>, "bg-amber-500/10 text-amber-400 border-amber-500/50", { description: "All fields are required." });
-                setIsLoading(false);
+                setRefusal('Choose the subject, the protocol, the lead and the time.');
                 return;
             }
 
@@ -217,238 +214,139 @@ const ScheduleInterviewModal: React.FC<ScheduleInterviewModalProps> = ({ isOpen,
             await refreshHR();
             onClose();
         } catch (err) {
-            console.error("Failed to schedule interview:", err);
-            addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred. Please try again." });
+            console.error('Failed to schedule interview:', err);
+            setRefusal(refusalOf(err, "Couldn't save the interview. Try again."));
         } finally {
             setIsLoading(false);
         }
     };
 
-    const inputClass = "w-full bg-slate-950/50 border border-slate-700 rounded-lg p-2.5 text-white text-sm focus:border-emerald-500/40 focus:ring-1 focus:ring-emerald-500/50 outline-hidden transition-all scheme-light";
-    const labelClass = "block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5";
-
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title={isEditMode ? "Edit Interview" : "Schedule Interview"}
-            subtitle={isEditMode ? "Reschedule / Reassign" : "Protocol Assignment"}
-            icon={isEditMode ? "fa-solid fa-pen-to-square" : "fa-solid fa-calendar-plus"}
-            color="emerald"
-            width="max-w-md"
+            eyebrow={isEditMode ? 'Reschedule or reassign' : 'Protocol assignment'}
+            title={isEditMode ? 'Edit interview' : 'Schedule interview'}
+            dirty={mode !== 'existing' || templateId !== idText(editingInterview?.templateId) || interviewerId !== idText(editingInterview?.interviewerId)
+                || scheduledAt !== (editingInterview?.scheduledAt ? toDatetimeLocal(editingInterview.scheduledAt) : '')
+                || selectedApplicantId !== (editingInterview ? '' : (applicant ? applicant.id : '')) || adHocHandle !== '' || adHocName !== '' || adHocContext !== ''
+                || panelMemberIds.join() !== panelOf(editingInterview).join()}
+            confirmDiscard={discardQuestion}
+            data-capture-view="classified"
+            refusal={refusal}
+            onSubmit={() => { void handleSubmit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton type="submit" variant="primary" loading={isLoading} disabled={isLoading}>
+                        {isEditMode ? 'Save changes' : 'Confirm schedule'}
+                    </ActionButton>
+                </>
+            )}
         >
-            <form onSubmit={handleSubmit} className="flex flex-col h-full">
-                <div className="p-6 space-y-5 overflow-y-auto custom-scrollbar max-h-[70vh]">
-                    {/* scheme-light on inputClass handles calendar icon visibility */}
-
-                    {/* Edit mode: show subject as read-only info */}
-                    {isEditMode && editingInterview && (
-                        <div className="bg-slate-900/50 rounded-lg p-3 border border-slate-700/50">
-                            <label className={labelClass}>Subject</label>
-                            <p className="text-white font-bold text-sm">{editingInterview.applicantName || 'Unknown Applicant'}</p>
-                        </div>
-                    )}
-
-                    {/* If no pre-selected applicant and not editing, allow switching modes */}
-                    {!applicant && !isEditMode && (
-                        <div className="flex bg-slate-900 rounded-lg p-1 border border-slate-700 mb-4">
-                            <button
-                                type="button"
-                                onClick={() => setMode('existing')}
-                                className={`flex-1 py-1.5 text-xs font-bold uppercase rounded-sm transition-colors ${mode === 'existing' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-900/30' : 'text-slate-500 hover:text-white'}`}
-                            >
-                                Existing File
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setMode('adhoc')}
-                                className={`flex-1 py-1.5 text-xs font-bold uppercase rounded-sm transition-colors ${mode === 'adhoc' ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-900/30' : 'text-slate-500 hover:text-white'}`}
-                            >
-                                Ad-hoc Entry
-                            </button>
-                        </div>
-                    )}
-
-                    {/* Applicant Selection Logic (create mode only) */}
-                    {!applicant && !isEditMode && mode === 'existing' && (
-                        <div>
-                            <label className={labelClass}>Subject / Candidate</label>
-                            <select
-                                value={selectedApplicantId}
-                                onChange={(e) => setSelectedApplicantId(e.target.value)}
-                                className={inputClass}
-                                required={mode === 'existing'}
-                                disabled={isLoading}
-                            >
-                                <option value="">- Select Subject -</option>
-                                {hrApplicants.filter(a => a.status !== 'Hired' && a.status !== 'Rejected').map(a => (
-                                    <option key={a.id} value={a.id}>{a.applicantName} ({a.rsiHandle})</option>
-                                ))}
-                            </select>
-                        </div>
-                    )}
-
-                    {!applicant && !isEditMode && mode === 'adhoc' && (
-                        <div className="space-y-4 bg-emerald-500/5 p-4 rounded-lg border border-emerald-500/30">
-                            <div>
-                                <label className={labelClass}>RSI Handle <span className="text-red-400">*</span></label>
-                                <input
-                                    type="text"
-                                    value={adHocHandle}
-                                    onChange={(e) => setAdHocHandle(e.target.value)}
-                                    placeholder="e.g. StarCitizen123"
-                                    className={inputClass}
-                                    required={mode === 'adhoc'}
-                                    disabled={isLoading}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Subject Name (Optional)</label>
-                                <input
-                                    type="text"
-                                    value={adHocName}
-                                    onChange={(e) => setAdHocName(e.target.value)}
-                                    placeholder="Discord Name or Alias"
-                                    className={inputClass}
-                                    disabled={isLoading}
-                                />
-                            </div>
-                            <div>
-                                <label className={labelClass}>Context / File Type</label>
-                                <input
-                                    type="text"
-                                    value={adHocContext}
-                                    onChange={(e) => setAdHocContext(e.target.value)}
-                                    placeholder="e.g. Recruitment, Investigation"
-                                    className={inputClass}
-                                    disabled={isLoading}
-                                />
-                            </div>
-                            <p className="text-[10px] text-emerald-300/80 italic">
-                                <i className="fa-solid fa-circle-info mr-1"></i> A case file will be auto-generated.
-                            </p>
-                        </div>
-                    )}
-
-                    <div>
-                        <label className={labelClass}>Protocol Template</label>
-                        <select
-                            value={templateId}
-                            onChange={(e) => setTemplateId(e.target.value)}
-                            className={inputClass}
-                            required
-                            disabled={isLoading}
-                        >
-                            <option value="">- Select Protocol -</option>
-                            {hrTemplates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                        </select>
+            <div className="flex flex-col gap-5">
+                {/* Edit mode: the subject, read only */}
+                {isEditMode && editingInterview && (
+                    <div className="bg-well rounded-lg p-3 border border-line">
+                        <p className="font-mono text-[10.5px] tracking-[0.14em] uppercase text-accent mb-1">Subject</p>
+                        <p className="text-ink font-semibold text-sm">{editingInterview.candidateName || 'Unnamed candidate'}</p>
                     </div>
+                )}
 
-                    <div>
-                        <label className={labelClass}>Lead Interviewer</label>
-                        {canRecruit ? (
-                            <select
-                                value={interviewerId}
-                                onChange={(e) => handleInterviewerChange(e.target.value)}
-                                className={inputClass}
-                                required
-                                disabled={isLoading}
-                            >
-                                <option value="">- Select Lead -</option>
-                                {availableInterviewers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-                            </select>
-                        ) : (
-                            // No hr:recruiter ⇒ the eligibility list is not fetched and the
-                            // save would 403 anyway. Show the interview's real lead read-only
-                            // rather than an empty `required` select that reads as "unassigned".
-                            <p className="w-full bg-slate-950/50 border border-slate-800 rounded-lg p-2.5 text-slate-300 text-sm">
-                                {editingInterview?.interviewer?.name || 'Unassigned'}
-                                <span className="block text-[10px] text-slate-500 mt-1">Requires the HR Recruiter permission to change.</span>
-                            </p>
-                        )}
+                {/* With no pre-selected applicant and not editing, an existing file or an ad hoc entry */}
+                {!applicant && !isEditMode && (
+                    <Segmented label="Subject from" options={MODES} value={mode} onChange={(v) => setMode(v === 'adhoc' ? 'adhoc' : 'existing')} className="self-start" />
+                )}
+
+                {!applicant && !isEditMode && mode === 'existing' && (
+                    <Field label="Subject or candidate" required>
+                        <Select value={selectedApplicantId} onChange={(e) => setSelectedApplicantId(e.target.value)} disabled={isLoading}>
+                            <option value="">Select a subject</option>
+                            {hrApplicants.filter(a => a.status !== 'Hired' && a.status !== 'Rejected').map(a => (
+                                <option key={a.id} value={a.id}>{a.applicantName} ({a.rsiHandle})</option>
+                            ))}
+                        </Select>
+                    </Field>
+                )}
+
+                {!applicant && !isEditMode && mode === 'adhoc' && (
+                    <div className="flex flex-col gap-4 bg-accent-soft/50 p-4 rounded-lg border border-accent-line">
+                        <Field label="RSI handle" required>
+                            <TextInput value={adHocHandle} onChange={(e) => setAdHocHandle(e.target.value)} placeholder="StarCitizen123" disabled={isLoading} />
+                        </Field>
+                        <Field label="Subject name">
+                            <TextInput value={adHocName} onChange={(e) => setAdHocName(e.target.value)} placeholder="Discord name or alias" disabled={isLoading} />
+                        </Field>
+                        <Field label="Context or file type" hint="A case file is made for this interview.">
+                            <TextInput value={adHocContext} onChange={(e) => setAdHocContext(e.target.value)} maxLength={200} placeholder="Recruitment, investigation" disabled={isLoading} />
+                        </Field>
                     </div>
+                )}
 
-                    {/* Panel Members */}
-                    <div>
-                        <label className={labelClass}>Panel Members <span className="text-slate-600">(Optional)</span></label>
+                <Field label="Protocol" required>
+                    <Select value={templateId} onChange={(e) => setTemplateId(e.target.value)} disabled={isLoading}>
+                        <option value="">Select a protocol</option>
+                        {hrTemplates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </Select>
+                </Field>
 
-                        {/* Selected panel members as chips */}
-                        {panelMemberIds.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mb-2">
+                <Field label="Lead interviewer" required>
+                    <Select value={interviewerId} onChange={(e) => setInterviewerId(e.target.value)} disabled={isLoading}>
+                        <option value="">Select the lead</option>
+                        {leadOptions.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </Select>
+                </Field>
+
+                <div className="flex flex-col gap-2">
+                    {/* Resolved from knownPeople, not the live eligible list: a saved panel member who has since lost the
+                        permission must still render, or they cannot be removed. Never silently invisible-but-submitted. */}
+                    {/* Headed in its own right: with nobody left to add, the select (the only other label) is gone. */}
+                    {panelMemberIds.length > 0 && (
+                        <Field label="Panel" control={false}>
+                            <ul className="flex flex-wrap gap-2" aria-label="Panel">
                                 {panelMemberIds.map(id => {
-                                    const member = members.find(m => m.id === id);
-                                    if (!member) return null;
+                                    const member = knownPeople.get(id) ?? { id, name: 'Unavailable', avatarUrl: '' };
                                     return (
-                                        <span
-                                            key={id}
-                                            className="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-semibold px-2.5 py-1 rounded-full"
-                                        >
-                                            <img src={member.avatarUrl} className="h-4 w-4 rounded-full" alt="" />
-                                            {member.name}
+                                        <li key={id} className="inline-flex items-center gap-1.5 bg-accent-soft border border-accent-line pl-1 pr-2 py-0.5 rounded-full">
+                                            <MemberChip userId={id} person={{ id, name: member.name, avatarUrl: member.avatarUrl || null }} density="inline" link="none" shift={null} />
                                             <button
                                                 type="button"
                                                 onClick={() => removePanelMember(id)}
-                                                className="text-emerald-300 hover:text-white ml-0.5 transition-colors"
+                                                className="text-accent hover:text-ink transition-colors"
                                                 disabled={isLoading}
+                                                aria-label={`Remove ${member.name} from the panel`}
                                             >
-                                                <i className="fa-solid fa-xmark text-[10px]"></i>
+                                                <i className="fa-solid fa-xmark text-[10px]" aria-hidden="true"></i>
                                             </button>
-                                        </span>
+                                        </li>
                                     );
                                 })}
-                            </div>
-                        )}
-
-                        {/* Add panel member dropdown */}
-                        <select
-                            value=""
-                            onChange={(e) => {
-                                const id = parseInt(e.target.value);
-                                if (id) addPanelMember(id);
-                            }}
-                            className={inputClass}
-                            disabled={isLoading || availablePanelMembers.filter(m => !panelMemberIds.includes(m.id)).length === 0}
-                        >
-                            <option value="">- Add Panel Member -</option>
-                            {availablePanelMembers
-                                .filter(m => !panelMemberIds.includes(m.id))
-                                .map(m => <option key={m.id} value={m.id}>{m.name}</option>)
-                            }
-                        </select>
-                        <p className="text-[10px] text-slate-500 mt-1.5">
-                            Panel members can view and participate in this interview.
-                        </p>
-                    </div>
-
-                    <div>
-                        <label className={labelClass}>Date & Time</label>
-                        <input
-                            type="datetime-local"
-                            value={scheduledAt}
-                            onChange={(e) => setScheduledAt(e.target.value)}
-                            className={inputClass}
-                            required
-                            disabled={isLoading}
-                        />
-                    </div>
+                            </ul>
+                        </Field>
+                    )}
+                    {addablePanelMembers.length > 0 && (
+                        <Field label="Add to the panel" hint="Panel members can view and take part in this interview.">
+                            <Select
+                                value=""
+                                onChange={(e) => {
+                                    const id = parseInt(e.target.value);
+                                    if (id) addPanelMember(id);
+                                }}
+                                disabled={isLoading}
+                            >
+                                <option value="">Add a panel member</option>
+                                {addablePanelMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                            </Select>
+                        </Field>
+                    )}
                 </div>
 
-                {/* Footer */}
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex justify-end gap-3 rounded-b-xl">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors" disabled={isLoading}>Cancel</button>
-                    <button
-                        type="submit"
-                        className="flex items-center gap-2 px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-white bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/40 rounded-lg shadow-lg shadow-emerald-900/30 transition disabled:opacity-50"
-                        /* hr:create_interview / hr:update_interview are both hr:recruiter
-                           (api/services.ts). Without it the submit has always 403'd; stop
-                           offering it rather than letting the error surface as a toast. */
-                        disabled={isLoading || !canRecruit}
-                    >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : isEditMode ? 'Save Changes' : 'Confirm Schedule'}
-                    </button>
-                </div>
-            </form>
-        </WindowFrame>
+                <Field label="Date and time" required>
+                    <TextInput type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} disabled={isLoading} />
+                </Field>
+
+            </div>
+        </Modal>
     );
 };
 

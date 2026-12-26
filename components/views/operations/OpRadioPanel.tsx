@@ -1,165 +1,144 @@
+import React, { useState } from 'react';
+import { OperationStatus, type HydratedOperation } from '../../../types';
+import { ActionButton, MonoLabel } from '../../shared/ui';
+import { cx } from '../../shared/ui/surface/cx';
+import { useRadio } from '../../../contexts/RadioContext';
+import { useConfig } from '../../../contexts/ConfigContext';
+import { opNetOf } from './useOpNetDrop';
 
-import React, { useEffect, useRef } from 'react';
-import TXLevelMeter from '../../ui/TXLevelMeter';
-
-export interface OpRadioState {
-    isConnected: boolean;
-    isConnecting: boolean;
-    isTransmitting: boolean;
-    activeSpeakers: string[];
-    participants: string[];
-    error: string | null;
-    volume: number;
-    setVolume: (vol: number) => void;
-    isMuted: boolean;
-    toggleMute: () => void;
-    handlePTT: (active: boolean) => void;
-    connect: () => void;
-    disconnect: () => void;
-    localAudioLevel: number;
+export interface OpRadioPanelProps {
+    operation: Pick<HydratedOperation, 'id' | 'status' | 'commsPlan'>;
+    /**
+     * 'card' (a column), 'bar': one wrapping line, the net's name over its state and the buttons beside them (Live's
+     * You bar), or 'compact': the state and the three acts as icons (the You bar on a phone, a strip over the bottom bar).
+     */
+    layout?: 'card' | 'bar' | 'compact';
+    className?: string;
 }
 
-interface OpRadioPanelProps {
-    radio: OpRadioState;
-    compact?: boolean;
-}
+/**
+ * The operation's in-app net, through the dock's room set. Three things only: Talk on it (the op net
+ * becomes the hot one), Listen (it joins the set, lowered under the hot net), Leave (that one net goes).
+ * It never shuts the dock and never touches another net the member is on: the old op radio switched the
+ * dock off to stop two transmitters, and the room set has one push-to-talk by design. While the
+ * operation is not live there is no op net to be on; when it leaves Active the shell drops the net from
+ * the set (`useOpNetDrop`; the minter refuses an op room outside Active anyway).
+ *
+ * The op net exists when the comms plan carries an in-app line (`op_radio`, one room per op:
+ * `op-radio-<id>`); without one this renders nothing.
+ */
+export default function OpRadioPanel({ operation, layout = 'card', className }: OpRadioPanelProps) {
+    const { nets, talkRoom, talkOn, listenTo, stopListening, error } = useRadio();
+    const { radioConfig } = useConfig();
+    const live = operation.status === OperationStatus.Active;
+    const net = opNetOf(operation);
+    const room = net?.room ?? null;
+    const mine = room ? nets.find((n) => n.room === room) ?? null : null;
+    const hot = !!room && talkRoom === room;
+    const [asked, setAsked] = useState<'talk' | 'listen' | null>(null);
 
-const OpRadioPanel: React.FC<OpRadioPanelProps> = ({ radio, compact }) => {
-    const {
-        isConnected, isConnecting, isTransmitting,
-        activeSpeakers, participants, error,
-        volume, setVolume, isMuted, toggleMute,
-        handlePTT, connect, disconnect, localAudioLevel,
-    } = radio;
+    if (!live || !net || !room) return null;
+    const unconfigured = radioConfig?.configured === false;
 
-    const pttRef = useRef<HTMLButtonElement>(null);
+    const ask = async (how: 'talk' | 'listen') => {
+        setAsked(how);
+        const target = { room, name: net.name };
+        await (how === 'talk' ? talkOn(target) : listenTo(target));
+    };
+    // The dock says why a join failed; it is shown here only after this panel asked and the net is not in.
+    const refused = asked !== null && !mine && error ? error : null;
+    const state = mine ? (mine.joining ? 'Joining…' : hot ? 'Talking on it' : 'Listening') : 'Not on it';
+    const stateTone = hot ? 'text-ok' : mine ? 'text-accent' : 'text-faint';
+    const buttons = (
+        <>
+            {!hot && (
+                <ActionButton size="sm" variant={mine ? 'ghost' : 'primary'} icon={<i className="fa-solid fa-microphone" />} onClick={() => { void ask('talk'); }}>
+                    Talk on it
+                </ActionButton>
+            )}
+            {!mine && (
+                <ActionButton size="sm" variant="ghost" icon={<i className="fa-solid fa-headphones" />} onClick={() => { void ask('listen'); }}>
+                    Listen
+                </ActionButton>
+            )}
+            {mine && (
+                <ActionButton size="sm" variant="ghost" icon={<i className="fa-solid fa-right-from-bracket" />} onClick={() => { setAsked(null); stopListening(room); }}>
+                    Leave
+                </ActionButton>
+            )}
+        </>
+    );
 
-    // Touch support for PTT
-    useEffect(() => {
-        const btn = pttRef.current;
-        if (!btn) return;
-        const onTouchStart = (e: TouchEvent) => { e.preventDefault(); handlePTT(true); };
-        const onTouchEnd = (e: TouchEvent) => { e.preventDefault(); handlePTT(false); };
-        btn.addEventListener('touchstart', onTouchStart, { passive: false });
-        btn.addEventListener('touchend', onTouchEnd, { passive: false });
-        return () => {
-            btn.removeEventListener('touchstart', onTouchStart);
-            btn.removeEventListener('touchend', onTouchEnd);
-        };
-    }, [handlePTT]);
+    if (layout === 'compact') {
+        // Each act keeps its words as its name; the net and its state are said once, for a screen reader, beside them.
+        return (
+            <section aria-label="Operation net" data-testid="op-radio" data-op-home="op-radio" data-layout="compact"
+                className={cx('flex min-w-0 flex-wrap items-center gap-1.5', className)}>
+                <i className={cx('fa-solid fa-tower-broadcast text-[13px]', hot ? 'text-ok' : mine ? 'text-accent' : 'text-dim')} aria-hidden="true" />
+                <span role="status" aria-live="polite" className="sr-only" data-testid="op-radio-state">{net.name}: {state}</span>
+                {unconfigured ? <span className="text-[11.5px] text-dim">No voice</span> : (
+                    <>
+                        {!hot && <ActionButton size="sm" variant={mine ? 'ghost' : 'primary'} aria-label="Talk on it" icon={<i className="fa-solid fa-microphone" />} onClick={() => { void ask('talk'); }} />}
+                        {!mine && <ActionButton size="sm" variant="ghost" aria-label="Listen" icon={<i className="fa-solid fa-headphones" />} onClick={() => { void ask('listen'); }} />}
+                        {mine && <ActionButton size="sm" variant="ghost" aria-label="Leave" icon={<i className="fa-solid fa-right-from-bracket" />} onClick={() => { setAsked(null); stopListening(room); }} />}
+                    </>
+                )}
+                {refused && <p role="alert" className="basis-full text-[12px] text-risk">{refused}</p>}
+            </section>
+        );
+    }
+
+    if (layout === 'bar') {
+        return (
+            <section
+                aria-label="Operation net"
+                data-testid="op-radio"
+                data-op-home="op-radio"
+                data-layout="bar"
+                className={cx('flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[11px] border px-3 py-2 motion-safe:transition-colors duration-200', hot ? 'border-ok/40 bg-ok/6' : 'border-line bg-ground', className)}
+            >
+                <span className="flex min-w-0 items-center gap-2.5">
+                    <i className={cx('fa-solid fa-tower-broadcast text-[13px]', hot ? 'text-ok' : 'text-dim')} aria-hidden="true" />
+                    <span className="flex min-w-0 flex-col gap-1">
+                        <span className="min-w-0 truncate font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">{net.name}</span>
+                        <span role="status" aria-live="polite" className={cx('font-mono text-[9.5px] uppercase tracking-[0.12em]', stateTone)} data-testid="op-radio-state">
+                            <span className="text-faint">Op net · </span>{state}
+                        </span>
+                    </span>
+                </span>
+                {unconfigured
+                    ? <span className="text-[11.5px] text-dim">Voice isn&apos;t set up for this org.</span>
+                    : <span className="flex flex-wrap items-center gap-2">{buttons}</span>}
+                {refused && <p role="alert" className="basis-full text-[12px] text-risk">{refused}</p>}
+            </section>
+        );
+    }
 
     return (
-        <div className={`bg-slate-950/70 backdrop-blur-md border border-amber-500/20 rounded-xl shadow-[0_8px_24px_rgba(0,0,0,0.4)] ${compact ? 'p-2.5 space-y-2.5' : 'p-3.5 space-y-3'}`}>
-            <div className="flex items-center justify-between border-b border-amber-500/10 pb-2">
-                <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-sm bg-amber-500/15 border border-amber-500/30">
-                        <i className="fa-solid fa-tower-broadcast text-amber-300 text-[11px]" />
-                    </span>
-                    <span className="text-[10px] font-black text-amber-200 uppercase tracking-[0.2em]">Op Radio</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    {isConnected ? (
-                        <span className="flex items-center gap-1.5 text-[10px] font-bold text-green-300 uppercase tracking-widest">
-                            <span className="w-1.5 h-1.5 rounded-full bg-green-400 shadow-[0_0_6px_rgba(34,197,94,0.7)] animate-pulse" />
-                            Linked
-                        </span>
-                    ) : isConnecting ? (
-                        <span className="text-[10px] font-bold text-amber-300 uppercase tracking-widest animate-pulse">Linking…</span>
-                    ) : (
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Offline</span>
-                    )}
-                    {isConnected && (
-                        <button
-                            onClick={disconnect}
-                            className="px-1.5 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider text-red-300 bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 transition-colors"
-                            title="Disconnect"
-                        >
-                            <i className="fa-solid fa-power-off" />
-                        </button>
-                    )}
-                </div>
+        <section
+            aria-label="Operation net"
+            data-testid="op-radio"
+            data-op-home="op-radio"
+            className={cx('rounded-[13px] border bg-panel px-[17px] py-4', hot ? 'border-ok/30' : 'border-line', className)}
+        >
+            <div className="flex items-center gap-2.5 min-w-0">
+                <i className={cx('fa-solid fa-tower-broadcast text-[12px]', hot ? 'text-ok' : 'text-dim')} aria-hidden="true" />
+                <MonoLabel as="h3" size="xs" weight="bold" tone="accent" className="tracking-[0.16em] shrink-0">Op net</MonoLabel>
+                <span className="min-w-0 truncate font-mono text-[11px] font-semibold uppercase text-ink">{net.name}</span>
+                <span className="flex-1" aria-hidden="true" />
+                <span role="status" aria-live="polite" className={cx('shrink-0 font-mono text-[10px] uppercase tracking-[0.12em]', stateTone)} data-testid="op-radio-state">
+                    {state}
+                </span>
             </div>
-
-            {error && (
-                <div className="text-[11px] text-red-300 bg-red-500/10 border border-red-500/30 rounded-sm px-2 py-1">{error}</div>
-            )}
-
-            {isConnected && participants.length > 0 && !compact && (
-                <div className="flex flex-wrap gap-1">
-                    {participants.map((name) => (
-                        <span
-                            key={name}
-                            className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-bold tracking-wide border transition-all ${
-                                activeSpeakers.includes(name)
-                                    ? 'bg-amber-500/20 text-amber-200 border-amber-500/40 shadow-[0_0_6px_rgba(245,158,11,0.4)]'
-                                    : 'bg-slate-800/60 text-slate-400 border-slate-700/50'
-                            }`}
-                        >
-                            {activeSpeakers.includes(name) && <i className="fa-solid fa-microphone mr-1 text-[8px]" />}
-                            {name}
-                        </span>
-                    ))}
+            {unconfigured ? (
+                <p className="mt-2.5 text-[12px] text-dim">Voice isn&apos;t set up for this org.</p>
+            ) : (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {buttons}
+                    {hot && <span className="text-[11.5px] text-dim">Your push-to-talk speaks here.</span>}
                 </div>
             )}
-
-            <div className="flex items-center gap-2">
-                <button
-                    onClick={toggleMute}
-                    className={`px-2 py-1 rounded text-xs border transition-colors ${
-                        isMuted
-                            ? 'text-red-300 bg-red-500/10 border-red-500/30 hover:bg-red-500/20'
-                            : 'text-slate-300 bg-slate-800/60 border-slate-700/50 hover:bg-slate-800'
-                    }`}
-                    title={isMuted ? 'Unmute' : 'Mute'}
-                >
-                    <i className={`fa-solid ${isMuted ? 'fa-volume-xmark' : 'fa-volume-high'}`} />
-                </button>
-                <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={volume}
-                    onChange={e => setVolume(Number(e.target.value))}
-                    className="flex-1 h-1 accent-amber-500"
-                />
-                <span className="text-[10px] font-mono text-slate-400 w-9 text-right tabular-nums">{volume}%</span>
-            </div>
-
-            <button
-                ref={pttRef}
-                onMouseDown={() => handlePTT(true)}
-                onMouseUp={() => handlePTT(false)}
-                onMouseLeave={() => { if (isTransmitting) handlePTT(false); }}
-                disabled={!isConnected || isMuted}
-                className={`w-full ${compact ? 'py-2' : 'py-3'} rounded-lg font-black text-sm uppercase tracking-[0.2em] transition-all select-none border ${
-                    isTransmitting
-                        ? 'bg-red-500 text-black border-red-400 shadow-[0_0_18px_rgba(239,68,68,0.55)] scale-[0.98]'
-                        : isConnected && !isMuted
-                            ? 'bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/20 active:bg-amber-500 active:text-black'
-                            : 'bg-slate-800/40 text-slate-600 border-slate-700/30 cursor-not-allowed'
-                }`}
-            >
-                <i className={`fa-solid ${isTransmitting ? 'fa-microphone' : 'fa-microphone-slash'} mr-2`} />
-                {isTransmitting ? 'Transmitting' : 'Push to Talk'}
-            </button>
-
-            <TXLevelMeter
-                level={localAudioLevel}
-                active={isTransmitting}
-                label="TX"
-                segments={12}
-            />
-
-            {!isConnected && !isConnecting && (
-                <button
-                    onClick={connect}
-                    className="w-full py-1.5 text-[11px] font-bold uppercase tracking-widest text-amber-300 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 rounded-sm transition-colors"
-                >
-                    <i className="fa-solid fa-rotate-right mr-1" /> Reconnect
-                </button>
-            )}
-        </div>
+            {refused && <p role="alert" className="mt-2 text-[12px] text-risk">{refused}</p>}
+        </section>
     );
-};
-
-export default OpRadioPanel;
+}

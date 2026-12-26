@@ -5,7 +5,7 @@ import TXLevelMeter from '../components/ui/TXLevelMeter';
 
 function countLitSegments(container: HTMLElement): number {
     // Lit segments use one of the colour classes (green/amber/red).
-    return container.querySelectorAll('[class*="bg-green-500"], [class*="bg-amber-400"], [class*="bg-red-500"]').length;
+    return container.querySelectorAll('[class*="bg-ok"], [class*="bg-warn"], [class*="bg-risk"]').length;
 }
 
 describe('TXLevelMeter', () => {

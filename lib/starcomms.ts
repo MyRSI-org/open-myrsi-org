@@ -1,332 +1,520 @@
-// Star Comms: the org's external voice network, read and driven through its shard's Owner API.
+// Server-side client for an org's external Star Comms shard (the Owner API).
 //
-// Optional and OFF by default (Admin -> Optional Features). Voice itself runs in the Star Comms
-// desktop client; this gives radio managers the nets, who is on them, and a few controls.
-// The API: https://star-comms.org/api-docs.html. Response shapes follow that page and the public
-// MIT-licensed client (github.com/30k-inc/starcomm-client).
+// SECURITY CONTRACT (mirrors lib/radio.ts discipline):
+//   - The privileged scok_ Owner key NEVER leaves the server. It is read per-org
+//     (readCarrierConfig for the status reads, getOrgSecrets for the control plane;
+//     both decrypt at rest) and sent only in the outbound Authorization header —
+//     never logged, never returned to a client.
+//   - Every outbound request goes through safeShardFetch (lib/ssrfGuard), which
+//     re-validates the org-supplied shard URL, pins to a vetted PUBLIC IP
+//     (anti-DNS-rebinding), refuses redirects, and bounds time/size.
+//   - Responses are projected to client-SAFE shapes here: the roster's Discord
+//     `userId` is dropped.
 //
-// Rules this module holds:
-//   - The Owner key goes out in one place only, the Authorization header of a request to the address
-//     it was saved with (lib/db/starcomms.ts). It is never logged, returned or put in an error.
-//   - Every request goes through ssrfSafeFetch: resolved and pinned to a public address, no redirects.
-//   - A shard's answer is untrusted. It is bounded before it is parsed, and rebuilt field by field.
-//     Star Comms user ids ARE Discord ids: they are used here to find the matching member, and never
-//     leave the server. The shard's own error text does not leave it either.
+// NOTE ON FIELD NAMES: these mappers are written against Star Comms' DOCUMENTED
+// endpoints (star-comms.org/api-docs.html) and the response types of its published
+// client (github.com/30k-inc/starcomm-client, src/types/status.ts); none has been tried
+// on a live shard. They are intentionally tolerant of field-name variants and never
+// trust the payload into anything security-sensitive — worst case a field is missing
+// and renders empty.
 
-import { ssrfSafeFetch } from './ssrf.js';
-import { readStarCommsConfig, findUserIdsByDiscordIds, findDiscordIdForUser } from './db/starcomms.js';
+import { getOrgSecrets } from './secrets.js';
+import { assertPublicShardUrl, safeShardFetch } from './ssrfGuard.js';
+import { supabase } from './db/common.js';
+import { chunksOf, IN_LIST_CHUNK } from './db/exactReads.js';
+import { SecurityDenial, WroteThenFailed } from './errors.js';
 import { log as baseLog } from './log.js';
-import type { StarCommsAlertType, StarCommsFailure, StarCommsNet, StarCommsOperator, StarCommsStatus } from '../types.js';
+import { feedJsonWithinBounds } from './intelFeedImport.js';
+import {
+    readCarrierConfig, readKeysetPages, noteCarrierState, redactCarrierError, carrierFailureOfTransport, type CarrierReads,
+    type KeysetPage,
+} from './carrierConfig.js';
+import {
+    STARCOMMS_ACARS_MAX_CHARS, STARCOMMS_DEFAULT_ALERT_TYPE, STARCOMMS_UNCONFIRMED, isStarCommsAlertType,
+    type StarCommsAlertType, type StarCommsOldNet,
+} from './starCommsAlerts.js';
+import type {
+    CarrierFailure, StarCommsNet, StarCommsOperator, StarCommsRosterRead, StarCommsStatusRead,
+} from '../types.js';
 
 const log = baseLog.child({ module: 'lib.starcomms' });
 
-const TIMEOUT_MS = 8_000;
-/** A full shard (50 nets, a few hundred operators) is well under this. Anything larger is not parsed. */
-export const MAX_SHARD_BODY_CHARS = 1_000_000;
-export const MAX_NETS = 200;
-export const MAX_OPERATORS = 1_000;
-/** The longest ACARS alert the Owner API accepts. */
-export const MAX_ACARS_CHARS = 280;
-const NET_UID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const ALERT_TYPES: readonly StarCommsAlertType[] = ['critical', 'emergency', 'non-emergency'];
+interface ShardCreds { apiKey: string; baseUrl: string }
 
-/** A shard request that failed, as a code. Carries no upstream text. */
-class ShardError extends Error {
-    /** `detail` is for our log only: an HTTP status, or a Node error code such as ENOTFOUND. */
-    constructor(readonly reason: StarCommsFailure, readonly detail?: number | string) {
-        super(`Star Comms request failed: ${reason}`);
-        this.name = 'ShardError';
-    }
-
-    /** The shard, or a proxy in front of it, may have acted before this failed. A 4xx is a definite no. */
-    get mayHaveLanded(): boolean {
-        return this.reason === 'unreachable' || (typeof this.detail === 'number' && this.detail >= 500);
-    }
+/** The control plane's credentials (operation, ACARS, assign). The status readers use readCarrierConfig. */
+async function loadShard(organizationId?: string): Promise<ShardCreds | null> {
+    if (!organizationId) throw new Error('loadShard: organizationId is required');
+    const { STARCOMMS_API_KEY: apiKey, STARCOMMS_BASE_URL: baseUrl } = await getOrgSecrets(organizationId, ['STARCOMMS_API_KEY', 'STARCOMMS_BASE_URL']);
+    if (!apiKey || !baseUrl) return null;
+    return { apiKey, baseUrl };
 }
 
-/** Our own SSRF guard's refusals (lib/ssrf.ts), told apart from an ordinary network failure. */
-function transportFailure(e: unknown): ShardError {
-    const err = e as { message?: unknown; name?: unknown; code?: unknown; cause?: { code?: unknown } } | null;
-    const message = typeof err?.message === 'string' ? err.message : '';
-    if (/private\/reserved address|responded with a redirect|Invalid peer URL/.test(message)) return new ShardError('address_refused');
-    if (/exceeds \d+ bytes|invalid HTTP status/.test(message)) return new ShardError('unreadable');
-    const code = err?.cause?.code ?? err?.code;
-    return new ShardError('unreachable', typeof code === 'string' ? code : typeof err?.name === 'string' ? err.name : undefined);
+/** Build the Owner-API URL for an endpoint. Uses ONLY the validated base URL's
+ * ORIGIN (Star Comms exposes the Owner API at <origin>/api/v1), so any path,
+ * query or fragment the owner happened to include can't double-path or smuggle
+ * into the request. baseUrl is already an SSRF-validated public https FQDN. */
+function shardUrl(baseUrl: string, endpoint: string): string {
+    return `${new URL(baseUrl).origin}/api/v1/${endpoint}`;
 }
 
-interface Shard { baseUrl: string; apiKey: string }
+/**
+ * A shard's answer is bounded before it is parsed: at most STARCOMMS_READ_MAX_BYTES on the wire, then at most
+ * STARCOMMS_JSON_ELEMENTS_MAX containers and separators nested at most STARCOMMS_JSON_DEPTH_MAX deep
+ * (`feedJsonWithinBounds`), so an answer built to swell in the heap (half a megabyte of empty objects) is refused unparsed.
+ * A full roster (MAX_ROSTER_OPERATORS operators, a handful of fields each) sits well inside both.
+ */
+export const STARCOMMS_READ_MAX_BYTES = 512_000;
+export const STARCOMMS_JSON_ELEMENTS_MAX = 25_000;
+export const STARCOMMS_JSON_DEPTH_MAX = 16;
 
-/** One Owner API call. Returns the parsed body, or throws ShardError. */
-async function callShard(shard: Shard, endpoint: 'status' | 'roster' | 'operation' | 'acars' | 'assignments', body?: unknown): Promise<unknown> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${shard.apiKey}`, Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-
-    let res: Response;
+/** The shard's JSON, or undefined when it is past the bounds or is not JSON. */
+function parseShardJson(body: string): unknown {
+    if (!feedJsonWithinBounds(body, STARCOMMS_JSON_ELEMENTS_MAX, STARCOMMS_JSON_DEPTH_MAX)) return undefined;
     try {
-        res = await ssrfSafeFetch(`${shard.baseUrl}/api/v1/${endpoint}`, {
-            method: body === undefined ? 'GET' : 'POST',
-            headers,
-            body: body === undefined ? undefined : JSON.stringify(body),
-            signal: AbortSignal.timeout(TIMEOUT_MS),
+        return JSON.parse(body) as unknown;
+    } catch {
+        return undefined;
+    }
+}
+
+// --- Status reads ----------------------------------------------------------------
+//
+// A status or roster read that cannot reach the shard answers `source: 'unavailable'` with a reason
+// code and the time it checked. Nothing is remembered between reads.
+
+/** A status or roster read gets this long (the panel polls every 8 s). */
+export const STARCOMMS_READ_TIMEOUT_MS = 4_000;
+/**
+ * Distinct operator ids matched to members in one roster read. More than this and the roster is not read:
+ * the answer is `over_limit`, MyRSI's own bound, never reported as Star Comms failing.
+ */
+export const MAX_ROSTER_OPERATORS = 1_000;
+/** A Discord id, as the shard sends it and `users.discord_id` stores it. */
+const DISCORD_ID_RE = /^\d{1,25}$/;
+
+type ShardRead =
+    | { state: 'unconfigured' }
+    | { state: 'failed'; reason: CarrierFailure; detail: Record<string, unknown> }
+    | { state: 'answered'; body: unknown; at: string };
+
+/**
+ * One read of an org's endpoint at a time: every panel that polls while one is in flight shares its answer, so the reads in
+ * flight, and the bounded answers they hold, are at most two per org however many managers watch.
+ */
+const shardReadsInFlight = new Map<string, Promise<ShardRead>>();
+
+/** One Owner-API GET for a status reader: config, address, transport and body, each as a reason code. */
+function readShard(organizationId: string, endpoint: 'status' | 'roster'): Promise<ShardRead> {
+    const key = `${organizationId}\u0000${endpoint}`;
+    const running = shardReadsInFlight.get(key);
+    if (running) return running;
+    const read = readShardNow(organizationId, endpoint).finally(() => { shardReadsInFlight.delete(key); });
+    shardReadsInFlight.set(key, read);
+    return read;
+}
+
+async function readShardNow(organizationId: string, endpoint: 'status' | 'roster'): Promise<ShardRead> {
+    const config = await readCarrierConfig(organizationId, 'starcomms');
+    if (config.state === 'unconfigured') return { state: 'unconfigured' };
+    if (config.state === 'unreadable') return { state: 'failed', reason: 'settings_unreadable', detail: { why: config.why } };
+
+    let url: string;
+    try {
+        url = assertPublicShardUrl(shardUrl(config.url, endpoint));
+    } catch (e) {
+        return { state: 'failed', reason: 'address_refused', detail: { err: redactCarrierError(e) } };
+    }
+    let res: { status: number; body: string };
+    try {
+        res = await safeShardFetch(url, {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${config.apiKey}`, Accept: 'application/json' },
+            timeoutMs: STARCOMMS_READ_TIMEOUT_MS,
+            maxBytes: STARCOMMS_READ_MAX_BYTES,
         });
     } catch (e) {
-        throw transportFailure(e);
+        return { state: 'failed', reason: carrierFailureOfTransport(e), detail: { err: redactCarrierError(e) } };
     }
-    if (res.status === 401 || res.status === 403) throw new ShardError('refused', res.status);
-    if (!res.ok) throw new ShardError('unreadable', res.status);
-    // A command is answered by its status. Its body says nothing we use, so an odd one is not a failure.
-    if (body !== undefined) return undefined;
-
-    const text = await res.text();
-    if (text.length > MAX_SHARD_BODY_CHARS) throw new ShardError('unreadable', res.status);
+    if (res.status < 200 || res.status >= 300) {
+        const reason: CarrierFailure = res.status === 401 || res.status === 403 ? 'refused' : 'unreadable';
+        return { state: 'failed', reason, detail: { status: res.status } };
+    }
+    const at = new Date().toISOString();
+    if (!feedJsonWithinBounds(res.body, STARCOMMS_JSON_ELEMENTS_MAX, STARCOMMS_JSON_DEPTH_MAX)) {
+        return { state: 'failed', reason: 'unreadable', detail: { status: res.status, why: 'too_large' } };
+    }
     try {
-        return JSON.parse(text) as unknown;
+        return { state: 'answered', body: JSON.parse(res.body) as unknown, at };
     } catch {
-        throw new ShardError('unreadable', res.status);
+        return { state: 'failed', reason: 'unreadable', detail: { status: res.status } };
     }
 }
 
-// --- Reading -------------------------------------------------------------------------------------
+function shardUnavailable(
+    organizationId: string, read: CarrierReads['starcomms'], reason: CarrierFailure, detail?: Record<string, unknown>,
+): { configured: true; source: 'unavailable'; checkedAt: string; reason: CarrierFailure } {
+    noteCarrierState('starcomms', read, organizationId, reason, detail);
+    return { configured: true, source: 'unavailable', checkedAt: new Date().toISOString(), reason };
+}
+
+/** Thrown when the member match behind the roster cannot be read. A fixed message. */
+class RosterMatchUnavailable extends Error {
+    constructor() {
+        super('MyRSI could not match the Star Comms operators to members. Try again.');
+        this.name = 'RosterMatchUnavailable';
+    }
+}
+
+/** Resolve Star Comms (Discord) ids → in-org MyRSI user ids, org-scoped, in `.in()` chunks read to the
+ * end (readKeysetPages). The Discord id is used only as the lookup key and never returned. Throws
+ * RosterMatchUnavailable on any read failure: an operator must never read as "not a member" because
+ * the lookup failed. */
+async function resolveDiscordToUserIds(organizationId: string, discordIds: string[]): Promise<Map<string, number>> {
+    if (!organizationId) throw new Error('resolveDiscordToUserIds: organizationId is required');
+    const map = new Map<string, number>();
+    const ids = [...new Set(discordIds)].filter(id => DISCORD_ID_RE.test(id));
+    for (const chunk of chunksOf(ids, IN_LIST_CHUNK)) {
+        const rows = await readKeysetPages<{ id: number; discord_id: string | null }>((last) => {
+            let q = supabase.from('users').select('id, discord_id', { count: 'exact' })
+                .eq('organization_id', organizationId)
+                .is('deleted_at', null)
+                .in('discord_id', chunk);
+            if (last) q = q.gt('id', last.id);
+            return q.order('id').limit(chunk.length) as unknown as PromiseLike<KeysetPage<{ id: number; discord_id: string | null }>>;
+        }, chunk.length + 1);
+        if (!rows) throw new RosterMatchUnavailable();
+        for (const row of rows) {
+            if (row.discord_id) map.set(row.discord_id, row.id);
+        }
+    }
+    return map;
+}
+
+// --- Defensive accessors (tolerant of documented field-name variants) ---------
 
 function asRecord(v: unknown): Record<string, unknown> {
-    return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
 }
-
+function asArray(v: unknown): unknown[] {
+    return Array.isArray(v) ? v : [];
+}
+function asString(v: unknown): string {
+    return typeof v === 'string' ? v : v == null ? '' : String(v);
+}
 /**
- * One line of plain text: control characters and line breaks become spaces. Deliberately NOT the HTML
- * stripper (lib/textSanitize.ts). Nothing here is stored or rendered as HTML, and stripping would turn
- * the order "Hold at <5km, shields >50%" into "Hold at 50%". It is also slow on a long run of "<",
- * which a hostile shard could send as a name.
+ * A head count the shard stated: a whole number ≥ 0 (or its digits). Anything else, including a
+ * missing field, is null — "the shard did not say", never 0.
  */
-function plainLine(raw: unknown): string {
-    return typeof raw === 'string' ? raw.replace(/[\p{Cc}\s]+/gu, ' ').trim() : '';
+function asCount(v: unknown): number | null {
+    const n = typeof v === 'string' && /^\d{1,9}$/.test(v) ? Number(v) : v;
+    return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : null;
 }
-const plainName = (raw: unknown): string => plainLine(raw).slice(0, 80);
-
-/** A net's slot number or its uid as a lookup key. Slots are marked, so slot 3 is never the net whose uid is "3". */
-function netRef(v: unknown): string | null {
-    if (typeof v === 'number' && Number.isSafeInteger(v)) return `#${v}`;
-    return typeof v === 'string' && v ? v : null;
+function asBool(v: unknown): boolean {
+    return v === true;
 }
 
-interface ParsedStatus {
-    operationOpen: boolean | null;
-    acarsEnabled: boolean;
-    nets: StarCommsNet[];
-    /** Slot number or uid, to the net's uid. */
-    uidByRef: Map<string, string>;
+/** A net's slot number, or null. Only a NUMBER is a slot: the string "3" is a uid, and never slot 3. */
+function asSlot(v: unknown): number | null {
+    return typeof v === 'number' && Number.isSafeInteger(v) ? v : null;
 }
 
-/** The /status body, or a throw when it is not the documented shape. Exported for tests. */
-export function parseStatus(data: unknown): ParsedStatus {
-    const d = asRecord(data);
-    if (!Array.isArray(d.nets) || d.nets.length > MAX_NETS) throw new ShardError('unreadable');
-    const uidByRef = new Map<string, string>();
-    const nets = d.nets.map((raw): StarCommsNet => {
-        const n = asRecord(raw);
-        const uid = typeof n.netUid === 'string' && n.netUid ? n.netUid : n.uid;
-        // A net without a usable uid cannot be shown, matched to its operators or assigned to. Saying the
-        // answer was unreadable is honest; quietly dropping the net is not.
-        if (typeof uid !== 'string' || !NET_UID_RE.test(uid)) throw new ShardError('unreadable');
-        uidByRef.set(uid, uid);
-        const slot = netRef(n.id);
-        if (slot) uidByRef.set(slot, uid);
-        const occupancy = typeof n.occupancy === 'number' && Number.isSafeInteger(n.occupancy) && n.occupancy >= 0 ? n.occupancy : null;
-        return { uid, name: plainName(n.name) || uid, occupancy };
-    });
+function mapNet(raw: unknown): StarCommsNet {
+    const n = asRecord(raw);
     return {
-        operationOpen: typeof d.operationOpen === 'boolean' ? d.operationOpen : null,
-        acarsEnabled: asRecord(d.features).acarsEnabled !== false,
-        nets,
-        uidByRef,
+        uid: asString(n.netUid ?? n.uid ?? n.id ?? n.netId),
+        slot: asSlot(n.id) ?? asSlot(n.netId),
+        name: asString(n.name ?? n.label ?? n.netName),
+        occupancy: asCount(n.occupancy ?? n.count ?? n.participantCount ?? n.users),
     };
 }
 
-interface ParsedOperator { discordId: string; operator: StarCommsOperator }
+function mapOperator(raw: unknown, idResolver?: (discordId: string) => number | undefined): StarCommsOperator {
+    const o = asRecord(raw);
+    // The Star Comms operator id (a Discord id) is read here ONLY as the resolver
+    // lookup key — it is NEVER placed on the returned object. We build a fresh
+    // object with the allowlisted display fields + the resolved MyRSI user id; the
+    // raw payload is never spread, so no Discord id / email / transport leaks.
+    const discordId = asString(o.userId ?? o.discordId);
+    // The roster names a person's nets by SLOT NUMBER while a net is keyed by its uid, so the two are kept apart: a number
+    // is a slot, a string a uid, and the panel matches each to the net's own.
+    const refs = asArray(o.nets ?? o.netUids ?? o.assignedNets);
+    // A service connection is a bot, never a person: it is said so and never matched to a member.
+    const service = asBool(o.service);
+    return {
+        name: asString(o.displayName ?? o.name ?? o.callsign) || 'Operator',
+        nets: refs.filter((n): n is string => typeof n === 'string' && n !== ''),
+        slots: refs.map(asSlot).filter((n): n is number => n !== null),
+        transmitting: asBool(o.transmitting ?? o.transmit ?? o.isTransmitting ?? o.ptt),
+        service,
+        userId: discordId && !service ? idResolver?.(discordId) : undefined,
+    };
+}
+
+// --- Pure projections (exported for unit testing; never trust payload through) -
+
+/** Project a raw shard /status body to the client-safe shape (no ids). */
+export function projectStatus(data: unknown): { operationOpen: boolean; nets: StarCommsNet[] } {
+    const d = asRecord(data);
+    const operation = asRecord(d.operation);
+    return {
+        operationOpen: asBool(d.operationOpen ?? operation.open ?? d.open),
+        nets: asArray(d.nets ?? d.channels).map(mapNet),
+    };
+}
+
+/** Project a raw shard /roster body to client-safe operators — display name +
+ * resolved MyRSI user id ONLY, never the Discord userId. `idResolver` maps a
+ * Discord id → in-org MyRSI user id. Tolerates array | {operators} | {roster}. */
+export function projectRoster(data: unknown, idResolver?: (discordId: string) => number | undefined): StarCommsOperator[] {
+    const list = Array.isArray(data) ? data : asArray(asRecord(data).operators ?? asRecord(data).roster);
+    return list.map(raw => mapOperator(raw, idResolver));
+}
+
+/** Extract the raw Star Comms (Discord) operator ids from a /roster body — used
+ * internally to build the resolver; never returned to a client. */
+function extractDiscordIds(data: unknown): string[] {
+    const list = Array.isArray(data) ? data : asArray(asRecord(data).operators ?? asRecord(data).roster);
+    return list.map(o => asString(asRecord(o).userId ?? asRecord(o).discordId)).filter(Boolean);
+}
+
+// --- Public read API ----------------------------------------------------------
+
+/** A /status body we can read: an object carrying a net list. */
+function isStatusBody(data: unknown): boolean {
+    const d = asRecord(data);
+    return data === d && (Array.isArray(d.nets) || Array.isArray(d.channels));
+}
+
+/** A /roster body we can read: a list, or an object carrying one. */
+function isRosterBody(data: unknown): boolean {
+    const d = asRecord(data);
+    return Array.isArray(data) || (data === d && (Array.isArray(d.operators) || Array.isArray(d.roster)));
+}
+
+/** starcomms:status — nets, occupancy and the operation state, as `StarCommsStatusRead`:
+ *  `{ configured: false }` only when Star Comms is not set up; `unavailable` + a reason code when the
+ *  settings, the address, the shard or its answer cannot be read (a net without an id is `unreadable`);
+ *  `live` + `asOf` otherwise. A net whose count the shard did not state carries `occupancy: null`. */
+export async function getStarCommsStatus(organizationId?: string): Promise<StarCommsStatusRead> {
+    if (!organizationId) throw new Error('getStarCommsStatus: organizationId is required');
+    const read = await readShard(organizationId, 'status');
+    if (read.state === 'unconfigured') {
+        noteCarrierState('starcomms', 'status', organizationId, 'unconfigured');
+        return { configured: false };
+    }
+    if (read.state === 'failed') return shardUnavailable(organizationId, 'status', read.reason, read.detail);
+    if (!isStatusBody(read.body)) return shardUnavailable(organizationId, 'status', 'unreadable');
+    const { operationOpen, nets } = projectStatus(read.body);
+    // A net with no id the mapper recognises cannot be keyed, moved to or matched to its operators, and
+    // the page refuses a live answer carrying one. It is an answer we could not read, said as such here.
+    if (nets.some(n => n.uid === '')) return shardUnavailable(organizationId, 'status', 'unreadable', { why: 'net_without_uid' });
+    noteCarrierState('starcomms', 'status', organizationId, 'live');
+    return { configured: true, source: 'live', asOf: read.at, operationOpen, nets };
+}
+
+/** starcomms:roster — the connected operators, as `StarCommsRosterRead` (the same three answers; more
+ *  distinct operators than MAX_ROSTER_OPERATORS is `over_limit`). Each operator carries a display name +
+ *  (for org members) a resolved MyRSI user id, NEVER a Discord id.
+ *  Throws RosterMatchUnavailable (a fixed message) when the member match itself cannot be read. */
+export async function getStarCommsRoster(organizationId?: string): Promise<StarCommsRosterRead> {
+    if (!organizationId) throw new Error('getStarCommsRoster: organizationId is required');
+    const read = await readShard(organizationId, 'roster');
+    if (read.state === 'unconfigured') {
+        noteCarrierState('starcomms', 'roster', organizationId, 'unconfigured');
+        return { configured: false };
+    }
+    if (read.state === 'failed') return shardUnavailable(organizationId, 'roster', read.reason, read.detail);
+    if (!isRosterBody(read.body)) return shardUnavailable(organizationId, 'roster', 'unreadable');
+    const discordIds = extractDiscordIds(read.body);
+    const distinct = new Set(discordIds).size;
+    if (distinct > MAX_ROSTER_OPERATORS) {
+        return shardUnavailable(organizationId, 'roster', 'over_limit', { operators: distinct, cap: MAX_ROSTER_OPERATORS });
+    }
+    let idMap: Map<string, number>;
+    try {
+        idMap = await resolveDiscordToUserIds(organizationId, discordIds);
+    } catch (e) {
+        log.error('star comms roster member match failed', { organizationId, err: redactCarrierError(e) });
+        throw new RosterMatchUnavailable();
+    }
+    noteCarrierState('starcomms', 'roster', organizationId, 'live');
+    return { configured: true, source: 'live', asOf: read.at, operators: projectRoster(read.body, did => idMap.get(did)) };
+}
+
+// --- Control plane (Phase 2 / Model 2) — comms:manage gated, audited, rate-limited
+// at the dispatcher. Each writes to the org's own shard with the scok_ key.
+
+type CommandEndpoint = 'operation' | 'acars' | 'assignments';
 
 /**
- * The /roster body. An operator lists nets by SLOT NUMBER while a net is keyed by its uid, so each is
- * matched through `uidByRef`; one the status answer does not list is recorded as `onUnlistedNet`. Someone
- * connected twice is one operator. The Discord id stays beside the operator, never on it. Exported for tests.
+ * A command that got no answer we can trust: a timeout, a connection dropped or cut short, a 5xx. The shard may have carried
+ * it out, so the caller is told exactly that (never "it failed") and the action still files who gave it. A WroteThenFailed, so
+ * its `code` reaches the screen.
  */
-export function parseRoster(data: unknown, uidByRef: ReadonlyMap<string, string>): ParsedOperator[] {
-    const list = asRecord(data).operators;
-    if (!Array.isArray(list) || list.length > MAX_OPERATORS) throw new ShardError('unreadable');
-    const people = new Map<string, StarCommsOperator>();
-    const out: ParsedOperator[] = [];
-    for (const raw of list) {
-        const o = asRecord(raw);
-        const discordId = typeof o.userId === 'string' ? o.userId : '';
-        const service = o.service === true;
-        let operator = service ? undefined : people.get(discordId);
-        if (!operator) {
-            operator = { name: plainName(o.displayName) || 'Operator', netUids: [], onUnlistedNet: false, transmitting: false, service };
-            out.push({ discordId, operator });
-            if (discordId && !service) people.set(discordId, operator);
-        }
-        for (const n of Array.isArray(o.nets) ? o.nets : []) {
-            const ref = netRef(n);
-            if (ref === null) continue;
-            const uid = uidByRef.get(ref);
-            if (!uid) operator.onUnlistedNet = true;
-            else if (!operator.netUids.includes(uid)) operator.netUids.push(uid);
-        }
-        if (o.transmitting === true) operator.transmitting = true;
+export class StarCommsUnconfirmed extends WroteThenFailed {
+    constructor(message: string) {
+        super(message, STARCOMMS_UNCONFIRMED);
+        this.name = 'StarCommsUnconfirmed';
     }
-    return out;
 }
 
-/** One log line per change of state, not one per poll. */
-let lastState = 'live';
-function noteState(state: string, detail?: number | string): void {
-    if (state === lastState) return;
-    if (state === 'live') log.info('star comms readable again', { was: lastState });
-    else log.warn('star comms not fully readable', { state, detail });
-    lastState = state;
+/** A certificate refused in the handshake. Not ERR_SSL_*: Node raises those while reading the answer too, the command delivered. */
+const CERT_REFUSAL_RE = /^(ERR_TLS_CERT_|CERT_|UNABLE_TO_|DEPTH_ZERO_|SELF_SIGNED_)/;
+
+/** True when no connection ever stood, so the shard cannot have acted. Anything unknown is false: it may have. */
+function neverSent(e: unknown): boolean {
+    if (!(e instanceof Error)) return false;
+    // Every address of the host tried and none connected.
+    if (e instanceof AggregateError || e.message.startsWith('SSRF: ')) return true;
+    const { code, syscall } = e as NodeJS.ErrnoException;
+    return syscall === 'connect' || syscall === 'getaddrinfo' || (typeof code === 'string' && CERT_REFUSAL_RE.test(code));
 }
 
-function failed(part: 'status' | 'roster', e: unknown): StarCommsFailure {
-    const err = e instanceof ShardError ? e : new ShardError('unreadable', 'unexpected');
-    noteState(`${part}:${err.reason}`, err.detail);
-    return err.reason;
+function unconfirmedWords(endpoint: CommandEndpoint): string {
+    return endpoint === 'acars'
+        // Nothing on the board shows a sent alert, so only a person on the shard can say.
+        ? 'Star Comms did not confirm this, so the alert may already be out. Check with someone on the shard before you send it again.'
+        : 'Star Comms did not confirm this, so it may have gone through. Refresh to check before you try again.';
 }
 
-async function readShard(shard: Shard): Promise<StarCommsStatus> {
-    const [statusRead, rosterRead] = await Promise.allSettled([callShard(shard, 'status'), callShard(shard, 'roster')]);
+function refusedWords(endpoint: CommandEndpoint, status: number): string {
+    if (status === 401 || status === 403) {
+        return `Star Comms refused this. An admin can check in the Admin console, under Connections that the Owner API Key still works and has the write:${endpoint} scope.`;
+    }
+    if (status === 429) return 'Star Comms is limiting how often this can be done. Wait a moment, then try again.';
+    if (status === 404 && endpoint === 'assignments') return 'Star Comms no longer has that net or operator. Refresh, then try again.';
+    return 'Star Comms did not accept this, so nothing was changed. Refresh, then try again.';
+}
 
-    let status: ParsedStatus;
+/**
+ * One command to the org's shard. It resolves when the shard took it: ANY 2xx, whatever its body, unless that body says
+ * `ok: false` outright. Else it throws our own words, never the shard's: StarCommsUnconfirmed when it may have landed, a plain
+ * Error when it cannot have. The log carries the status or a shape, never the key and never the body (it may echo the key).
+ */
+async function commandShard(creds: ShardCreds, organizationId: string, endpoint: CommandEndpoint, body: Record<string, unknown>): Promise<void> {
+    let res: { status: number; body: string } | null = null;
+    let failure: unknown;
     try {
-        if (statusRead.status === 'rejected') throw statusRead.reason;
-        status = parseStatus(statusRead.value);
+        res = await safeShardFetch(shardUrl(creds.baseUrl, endpoint), {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${creds.apiKey}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            timeoutMs: 8000,
+            maxBytes: STARCOMMS_READ_MAX_BYTES,
+        });
     } catch (e) {
-        return { state: 'unavailable', reason: failed('status', e) };
+        failure = e;
     }
-    const live = {
-        state: 'live' as const,
-        asOf: new Date().toISOString(),
-        operationOpen: status.operationOpen,
-        acarsEnabled: status.acarsEnabled,
-        nets: status.nets,
-    };
+    if (!res) {
+        // Thrown out here with no `cause`: the dispatcher logs what it catches, and upstream text belongs in no log.
+        const addressRefused = carrierFailureOfTransport(failure) === 'address_refused';
+        const mayHaveLanded = !addressRefused && !neverSent(failure);
+        log.warn('star comms command got no answer', { organizationId, endpoint, mayHaveLanded, err: redactCarrierError(failure) });
+        if (mayHaveLanded) throw new StarCommsUnconfirmed(unconfirmedWords(endpoint));
+        throw new Error(addressRefused
+            ? "MyRSI can't use the saved Star Comms Shard Base URL. An admin can change it in the Admin console, under Connections."
+            : 'MyRSI could not reach Star Comms, so nothing was sent. Try again shortly.');
+    }
+    if (res.status >= 200 && res.status < 300) {
+        if (asRecord(parseShardJson(res.body)).ok !== false) return;
+        log.warn('star comms command not accepted', { organizationId, endpoint, status: res.status });
+        throw new Error(refusedWords(endpoint, res.status));
+    }
+    log.warn('star comms command failed', { organizationId, endpoint, status: res.status });
+    if (res.status >= 500) throw new StarCommsUnconfirmed(unconfirmedWords(endpoint));
+    throw new Error(refusedWords(endpoint, res.status));
+}
 
-    // A key with read:status but not read:roster is a sensible least-privilege key, so a roster that
-    // cannot be read costs the names and not the board.
-    let roster: ParsedOperator[];
+/** Open or close the org's Star Comms operation. */
+export async function setStarCommsOperation(organizationId: string | undefined, open: boolean): Promise<void> {
+    const creds = await loadShard(organizationId);
+    if (!creds) throw new Error('Star Comms is not configured for this organization.');
+    await commandShard(creds, organizationId!, 'operation', { open: !!open });
+}
+
+/**
+ * The type an alert is sent as. The picker always names one; a tab opened before the picker sends none, and is sent as the
+ * picker's own start (left out, the shard would make it an emergency). A type we do not know is refused, never guessed.
+ */
+export function starCommsAlertTypeOf(v: unknown): StarCommsAlertType {
+    if (v === undefined) return STARCOMMS_DEFAULT_ALERT_TYPE;
+    if (!isStarCommsAlertType(v)) throw new Error('Choose an alert type.');
+    return v;
+}
+
+/** Broadcast an ACARS alert. `senderName` is FORCED by the caller (server-side) —
+ * the client never supplies it. Text is bounded; the shard rate-limits too. */
+export async function sendStarCommsAcars(
+    organizationId: string | undefined, text: string, senderName: string, alertType: StarCommsAlertType,
+): Promise<void> {
+    const creds = await loadShard(organizationId);
+    if (!creds) throw new Error('Star Comms is not configured for this organization.');
+    const msg = String(text ?? '').trim();
+    if (!msg) throw new Error('ACARS message is empty.');
+    if (msg.length > STARCOMMS_ACARS_MAX_CHARS) throw new Error(`ACARS message is too long (max ${STARCOMMS_ACARS_MAX_CHARS}).`);
+    await commandShard(creds, organizationId!, 'acars', { text: msg, senderName: String(senderName || 'Dispatch').slice(0, 80), alertType });
+}
+
+/** The Discord id of a member of the CALLER's org, for the shard alone: the browser names a MyRSI id and never sees this one.
+ * BOLA: the service role bypasses RLS, so this org-scoped read is the boundary. */
+async function operatorDiscordId(organizationId: string, targetUserId: number): Promise<string> {
+    if (!organizationId) throw new Error('operatorDiscordId: organizationId is required');
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) throw new Error('Invalid target operator.');
+    const { data: row } = await supabase.from('users').select('id, discord_id')
+        .eq('id', targetUserId)
+        .eq('organization_id', organizationId)
+        .is('deleted_at', null)
+        .maybeSingle();
+    if (!row || !row.discord_id) {
+        throw new SecurityDenial('Target operator is not a member of your organization.', {
+            auditEvent: 'authz.starcomms.assign.denied',
+            fields: { organizationId, targetUserId, reason: row ? 'no_discord_id' : 'not_in_org' },
+        });
+    }
+    return row.discord_id;
+}
+
+function netUidOf(v: unknown): string {
+    const uid = typeof v === 'string' ? v.trim() : '';
+    if (!uid) throw new Error('Invalid net.');
+    return uid;
+}
+
+/** Put a member (by MyRSI user id) on a net, or take them off it. */
+export async function assignStarCommsOperator(
+    organizationId: string | undefined,
+    targetUserId: number,
+    netUid: string,
+    action: 'assign' | 'unassign',
+): Promise<void> {
+    const creds = await loadShard(organizationId);
+    if (!creds) throw new Error('Star Comms is not configured for this organization.');
+    const uid = netUidOf(netUid);
+    if (action !== 'assign' && action !== 'unassign') throw new Error('Invalid assignment action.');
+    const userId = await operatorDiscordId(organizationId!, targetUserId);
+    await commandShard(creds, organizationId!, 'assignments', { userId, netUid: uid, action });
+}
+
+/**
+ * Move a member from one net to another. On the shard nets are a LIST and "assign" only adds to it, so a move is two commands:
+ * on to the new net first, then off the old one, so nobody is ever left on neither. The first failing (or unconfirmed) throws
+ * and the old net is not touched. The second failing does not undo the first: the answer says what became of the old net, and
+ * the screen says they are on both. Two single commands and not the bulk one, whose answer per item is not documented.
+ */
+export async function moveStarCommsOperator(
+    organizationId: string | undefined, targetUserId: number, netUid: string, fromNetUid: string,
+): Promise<StarCommsOldNet> {
+    const creds = await loadShard(organizationId);
+    if (!creds) throw new Error('Star Comms is not configured for this organization.');
+    const to = netUidOf(netUid);
+    const from = netUidOf(fromNetUid);
+    if (to === from) throw new Error('That operator is already on that net.');
+    const userId = await operatorDiscordId(organizationId!, targetUserId);
+    await commandShard(creds, organizationId!, 'assignments', { userId, netUid: to, action: 'assign' });
     try {
-        if (rosterRead.status === 'rejected') throw rosterRead.reason;
-        roster = parseRoster(rosterRead.value, status.uidByRef);
+        await commandShard(creds, organizationId!, 'assignments', { userId, netUid: from, action: 'unassign' });
+        return 'left';
     } catch (e) {
-        return { ...live, operators: null, rosterReason: failed('roster', e), membersMatched: false };
+        return e instanceof StarCommsUnconfirmed ? 'unconfirmed' : 'refused';
     }
-    noteState('live');
-
-    let userIds = new Map<string, number>();
-    let membersMatched = true;
-    try {
-        userIds = await findUserIdsByDiscordIds(roster.filter(r => !r.operator.service).map(r => r.discordId));
-    } catch (e) {
-        log.error('star comms member match failed', { err: e });
-        membersMatched = false;
-    }
-    const operators = roster.map(({ discordId, operator }): StarCommsOperator => {
-        const userId = operator.service ? undefined : userIds.get(discordId);
-        return userId === undefined ? operator : { ...operator, userId };
-    });
-    return { ...live, operators, membersMatched };
-}
-
-/** Several boards poll at once: they share one read of the shard. Keyed on the settings it was made with. */
-let inFlight: { shard: Shard; read: Promise<StarCommsStatus> } | null = null;
-
-/** Nets, occupancy and operators. Never throws for a shard that cannot be read: it says why instead. */
-export async function getStarCommsStatus(): Promise<StarCommsStatus> {
-    const config = await readStarCommsConfig();
-    if (config.state === 'unconfigured') return { state: 'unconfigured' };
-    if (config.state === 'unreadable') {
-        noteState('settings_unreadable', config.problem);
-        return { state: 'unavailable', reason: 'settings_unreadable' };
-    }
-
-    const { baseUrl, apiKey } = config;
-    if (inFlight?.shard.baseUrl !== baseUrl || inFlight.shard.apiKey !== apiKey) {
-        const mine = { shard: { baseUrl, apiKey }, read: readShard({ baseUrl, apiKey }) };
-        inFlight = mine;
-        void mine.read.finally(() => { if (inFlight === mine) inFlight = null; });
-    }
-    return inFlight.read;
-}
-
-// --- Controls (radio:manage, checked by the dispatcher) ------------------------------------------
-
-const SETTINGS_UNREADABLE = 'The Star Comms settings can\'t be read. An Admin can check them in Admin → Optional Features.';
-
-/** What to tell the person whose command failed. Our own words: the shard's are never relayed. */
-function failureCopy(e: ShardError, scope: string): string {
-    if (e.mayHaveLanded) {
-        // The board shows nets and the operation, so a refresh settles those. It cannot show a sent alert.
-        return scope === 'write:acars'
-            ? 'Star Comms didn\'t confirm this, so the alert may or may not have been shown. Ask someone on the shard before sending it again.'
-            : 'Star Comms didn\'t confirm this, so it may not have gone through. Refresh to check before trying again.';
-    }
-    if (e.detail === 429) return 'Star Comms is limiting how often this can be done. Wait a moment, then try again.';
-    if (e.detail === 404) return 'Star Comms no longer has that net or operator. Refresh and try again.';
-    switch (e.reason) {
-        case 'refused': return `Star Comms refused this. Check that the Owner key hasn't expired, has the ${scope} permission, and that the shard subscription is active.`;
-        case 'address_refused': return 'The Star Comms shard address isn\'t a public one, or it redirects. An Admin can correct it in Admin → Optional Features.';
-        default: return 'Star Comms couldn\'t do that. Refresh, then try again.';
-    }
-}
-
-/** One command to the shard. `scope` is the key permission it needs, named when the shard refuses. */
-async function command(endpoint: 'operation' | 'acars' | 'assignments', scope: string, body: Record<string, unknown>): Promise<void> {
-    const config = await readStarCommsConfig();
-    if (config.state === 'unconfigured') throw new Error('Star Comms has no shard key yet. An Admin can add one in Admin → Optional Features.');
-    if (config.state === 'unreadable') throw new Error(SETTINGS_UNREADABLE);
-    try {
-        await callShard({ baseUrl: config.baseUrl, apiKey: config.apiKey }, endpoint, body);
-    } catch (e) {
-        const err = e instanceof ShardError ? e : new ShardError('unreadable', 'unexpected');
-        log.warn('star comms command failed', { endpoint, reason: err.reason, detail: err.detail });
-        throw new Error(failureCopy(err, scope), { cause: e });
-    } finally {
-        // A read already under way began before this command, so the next poll must not be handed it.
-        inFlight = null;
-    }
-}
-
-/** Did a failed command possibly take effect anyway? Callers must still record those. */
-export function mayHaveLanded(e: unknown): boolean {
-    return e instanceof Error && e.cause instanceof ShardError && e.cause.mayHaveLanded;
-}
-
-/** Open or close the operation: whether operators may connect. */
-export async function setStarCommsOperation(open: unknown): Promise<void> {
-    if (typeof open !== 'boolean') throw new Error('Choose whether to open or close the operation.');
-    await command('operation', 'write:operation', { open });
-}
-
-/** Send an ACARS alert to every operator's overlay. `senderName` comes from the session, never the client. */
-export async function sendStarCommsAlert(text: unknown, alertType: unknown, senderName: string): Promise<void> {
-    const message = plainLine(text);
-    if (!message) throw new Error('Write a message first.');
-    if (message.length > MAX_ACARS_CHARS) throw new Error(`Keep the message to ${MAX_ACARS_CHARS} characters.`);
-    // The shard treats an alert with no type as an emergency, so the type is never left out.
-    if (!ALERT_TYPES.includes(alertType as StarCommsAlertType)) throw new Error('Choose an alert type.');
-    await command('acars', 'write:acars', { text: message, senderName: plainName(senderName) || 'Dispatch', alertType });
-}
-
-/** Put a member on a net, or take them off it. The browser names a member id; the Discord id is looked up here. */
-export async function assignStarCommsOperator(targetUserId: unknown, netUid: unknown, mode: unknown): Promise<void> {
-    if (mode !== 'assign' && mode !== 'unassign') throw new Error('Choose whether to add or remove the operator.');
-    if (typeof targetUserId !== 'number' || !Number.isSafeInteger(targetUserId) || targetUserId <= 0) throw new Error('Choose an operator.');
-    if (typeof netUid !== 'string' || !NET_UID_RE.test(netUid)) throw new Error('Choose a net.');
-    const discordId = await findDiscordIdForUser(targetUserId);
-    if (!discordId) throw new Error('That operator is not a member here, so they can\'t be managed from here.');
-    await command('assignments', 'write:assignments', { userId: discordId, netUid, action: mode });
-}
-
-/** Test seam: module state. */
-export function __resetStarCommsForTest(): void {
-    inFlight = null;
-    lastState = 'live';
 }

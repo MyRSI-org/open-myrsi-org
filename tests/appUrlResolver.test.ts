@@ -1,19 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { resolveAppUrl, APP_URL_FALLBACK } from '../lib/appUrl';
 
-// Pins the precedence for THIS deployment's own public origin — the value that goes
-// into Discord announcement deep links (api/actions/operations.ts buildAnnouncementEmbedInput),
-// into a Discord scheduled event's location, and onto the wire as `fromBaseUrl` in the
-// alliance pairing handshake (lib/db/alliances.ts getOurOrigin).
-//
-// The bug this replaces: the stored `settings.systemConfig.appUrl` row WON over
-// process.env.APP_URL. That row is org data and survives a pg_dump/restore, so an org
-// migrated to a new host kept publishing links to the OLD deployment no matter what the
-// operator put in .env — only hand-written SQL against the settings table fixed it.
-//
-// Env-first matches the rest of the project (lib/secrets.ts getOrgSecret is
-// `process.env[key] || storedValue`, pinned by tests/envPrecedenceOverDb.test.ts).
-// The resolver is pure, so this file needs no mocking and no process.env juggling.
+// Which address this server says is its own: it goes into Discord posts and events, and to allied organisations. APP_URL belongs to
+// the server and wins; the saved one is a row that comes along with a restored database and may name the server it came from.
 
 const ENV = 'https://new-host.example-org.com';
 const STORED = 'https://old-host.example-org.com';
@@ -70,9 +59,8 @@ describe('resolveAppUrl — normalisation', () => {
     });
 
     // The result is built from the PARSE, not the operator's raw text. `new URL()`
-    // accepts far more than string concatenation does, so returning the input verbatim
-    // shipped broken links: `https:/host` became `https:/host/operations/42` in a
-    // Discord embed — not a link to the host at all.
+    // accepts far more than string concatenation does: `https:/host/operations/42` in a
+    // Discord post is not a link to the host at all.
     it.each([
         ['single-slash typo', 'https:/host.test-org.com'],
         ['backslash typo', 'https:\\\\host.test-org.com'],
@@ -109,7 +97,7 @@ describe('resolveAppUrl — a bad candidate is SKIPPED, never returned', () => {
         expect(r.rejected).toEqual([{ source: 'env', value: String(value).trim(), reason }]);
     });
 
-    // Rule 5. The `userinfo` rejection fires precisely BECAUSE the string holds a
+    // The `userinfo` rejection fires precisely BECAUSE the string holds a
     // password, and server.ts writes rejected[].value into the boot log — which goes to
     // stderr and on to whatever aggregator the host ships to. lib/log.ts does not save
     // us: it redacts by field KEY, and value-scans only Errors and stringified objects,
@@ -144,9 +132,8 @@ describe('resolveAppUrl — a bad candidate is SKIPPED, never returned', () => {
 });
 
 describe('resolveAppUrl — placeholder hostnames are ignored', () => {
-    // .env.example used to ship APP_URL=https://yourdomain.com POPULATED, so
-    // "copied the example, never edited line 14" is a real population. Under env-first
-    // an unedited placeholder would otherwise beat a correct stored value and publish
+    // The example file of 15.x came with APP_URL=https://yourdomain.com filled in, and
+    // some never changed it. An unedited placeholder would otherwise beat a correct stored value and publish
     // links to a domain the operator does not control. Matched on HOSTNAME, so the
     // half-edited near-misses are caught too.
     const placeholders = [

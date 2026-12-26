@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { User } from '../../types';
 import { useMembers } from '../../contexts/MembersContext';
-
-import WindowFrame from '../layout/WindowFrame';
-import { useNotification } from '../../contexts/NotificationContext';
+import { citationProblem } from '../../lib/commendations';
+import { ActionButton, Field, Modal, Select, refusalWords } from '../shared/ui';
+import CitationField from './CitationField';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 interface AwardSingleCommendationModalProps {
     isOpen: boolean;
@@ -13,84 +14,61 @@ interface AwardSingleCommendationModalProps {
 
 const AwardSingleCommendationModal: React.FC<AwardSingleCommendationModalProps> = ({ isOpen, onClose, user }) => {
     const { commendations, awardCommendation } = useMembers();
-    const { addToast } = useNotification();
     const [selectedCommendId, setSelectedCommendId] = useState('');
     const [reason, setReason] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const confirmDiscard = useDiscardQuestion();
+
+    const citationRefused = citationProblem(reason) !== null;
 
     const handleSave = async () => {
-        if (!selectedCommendId || !reason.trim()) return;
+        if (!selectedCommendId || citationRefused) return;
         setIsLoading(true);
+        setRefusal(null);
         try {
             await awardCommendation(user.id, parseInt(selectedCommendId), reason.trim());
             onClose();
         } catch (err) {
             console.error("Failed to award commendation:", err);
-            addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while awarding commendation. Please try again." });
+            setRefusal(refusalWords(err, 'Could not award the commendation. Try again.'));
         } finally {
             setIsLoading(false);
         }
     };
 
-    if (!isOpen) return null;
+    // Esc, the backdrop and the X ask before dropping what was typed.
+    const dirty = reason.trim() !== '';
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title={`Award Commendation: ${user.name}`}
-            subtitle="Personnel File"
-            icon="fa-solid fa-medal"
-            color="amber"
-            width="max-w-lg"
+            busy={isLoading}
+            dirty={dirty}
+            confirmDiscard={confirmDiscard}
+            refusal={refusal}
+            eyebrow={user.name}
+            title="Award commendation"
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton onClick={() => { void handleSave(); }} loading={isLoading} disabled={isLoading || !selectedCommendId || citationRefused}>Award</ActionButton>
+                </>
+            )}
         >
-            <div className="flex flex-col h-full">
-                {/* Body */}
-                <div className="p-6 space-y-4">
-                    <div>
-                        <label htmlFor="commendation" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Select Commendation</label>
-                        <select
-                            id="commendation"
-                            value={selectedCommendId}
-                            onChange={(e) => setSelectedCommendId(e.target.value)}
-                            className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-amber-500 focus:border-amber-500 outline-hidden transition-all"
-                            disabled={isLoading}
-                        >
-                            <option value="">- Choose a commendation -</option>
-                            {commendations.map(c => (
-                                <option key={c.id} value={c.id}>{c.name}</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label htmlFor="reason" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Reason for Award</label>
-                        <textarea
-                            id="reason"
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            rows={3}
-                            placeholder="e.g., For exceptional bravery during mission SR-XXXX."
-                            className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-amber-500 focus:border-amber-500 outline-hidden transition-all resize-none"
-                            required
-                            disabled={isLoading}
-                        />
-                    </div>
-                </div>
-
-                {/* Footer */}
-                <div className="flex justify-end p-4 bg-slate-900/50 border-t border-white/5 rounded-b-xl gap-3">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors" disabled={isLoading}>Cancel</button>
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        className="w-32 px-6 py-2 text-xs font-bold uppercase tracking-wider text-white bg-amber-600 rounded-lg hover:bg-amber-500 transition-all shadow-lg shadow-amber-900/20 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none border border-amber-500/50"
-                        disabled={isLoading || !selectedCommendId || !reason.trim()}
-                    >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Award'}
-                    </button>
-                </div>
+            <div className="flex flex-col gap-4">
+                <Field label="Select commendation">
+                    <Select value={selectedCommendId} onChange={(e) => setSelectedCommendId(e.target.value)} disabled={isLoading}>
+                        <option value="">Choose a commendation</option>
+                        {commendations.filter((c) => c.catalogued !== false).map(c => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                    </Select>
+                </Field>
+                <CitationField value={reason} onChange={setReason} disabled={isLoading} />
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 

@@ -56,6 +56,17 @@ describe('stripActorFields', () => {
         expect(result).toEqual(payload);  // same shape
     });
 
+    it('an own __proto__ (or constructor, prototype) key never reaches the copy', () => {
+        // JSON.parse is the only honest way to make one: a literal sets the prototype instead.
+        const payload = JSON.parse('{"name":"X","__proto__":{"userId":7,"adminId":9,"user":{"id":7},"polluted":true},"constructor":{"prototype":{"userId":7}},"prototype":{"userId":7}}');
+        expect(Object.hasOwn(payload, '__proto__')).toBe(true);
+        const result = stripActorFields(payload) as Record<string, any>;
+        expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+        for (const f of [...ACTOR_ID_FIELDS, 'user', 'polluted']) expect(result[f], f).toBeUndefined();
+        expect(Object.keys(result)).toEqual(['name']);
+        expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    });
+
     it('handles an empty payload', () => {
         expect(stripActorFields({})).toEqual({});
     });

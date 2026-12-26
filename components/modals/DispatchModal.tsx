@@ -1,11 +1,9 @@
-
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { HydratedServiceRequest } from '../../types';
-import { useAuth } from '../../contexts/AuthContext';
 import { useRequests } from '../../contexts/RequestsContext';
-import WindowFrame from '../layout/WindowFrame';
 import MemberPicker from '../shared/MemberPicker';
-import { useNotification } from '../../contexts/NotificationContext';
+import { ActionButton, Modal, MonoLabel, refusalWords } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 interface DispatchModalProps {
     isOpen: boolean;
@@ -13,14 +11,28 @@ interface DispatchModalProps {
     request: HydratedServiceRequest;
 }
 
+const EYEBROW = 'Service request';
+
+/**
+ * Dispatch a crew (on the kit Modal). Staged: the selection lives here and commits ONCE on
+ * Dispatch — `dispatchMembers` replaces the crew with it, and a crew placed on a filed
+ * request is the acceptance (the server moves it; the context paints the same word). The
+ * picker offers who can go NOW: on-duty rows only, no off-duty expander. Pre-seeded with the
+ * current crew so a re-dispatch adjusts it rather than starting over. No form: Enter in the
+ * picker's search must never confirm a dispatch blind, so the footer's Dispatch is a plain
+ * button and Esc/backdrop ask before discarding a changed selection.
+ */
 const DispatchModal: React.FC<DispatchModalProps> = ({ isOpen, onClose, request }) => {
-    const { hasPermission } = useAuth();
+    const discardQuestion = useDiscardQuestion();
     const { dispatchMembers } = useRequests();
-    const { addToast } = useNotification();
-    // Staged-batch flow: edits live locally and only commit on Confirm.
-    // Pre-seeded with whoever's already assigned so the dispatcher can adjust.
+    const [refusal, setRefusal] = useState<string | null>(null);
     const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(request.assignedMembers.map(m => m.id)));
-    const [isLoading, setIsLoading] = useState(false);
+    const [sending, setSending] = useState(false);
+
+    // The crew as the row has it now — what Dispatch would replace. Dirty is a selection that
+    // differs from it, so a stray Esc cannot throw away a change without asking.
+    const currentCrew = useMemo(() => new Set(request.assignedMembers.map(m => m.id)), [request.assignedMembers]);
+    const dirty = selectedIds.size !== currentCrew.size || Array.from(selectedIds).some(id => !currentCrew.has(id));
 
     const handleToggle = useCallback(async (memberId: number, currentlyAssigned: boolean) => {
         setSelectedIds(prev => {
@@ -31,76 +43,60 @@ const DispatchModal: React.FC<DispatchModalProps> = ({ isOpen, onClose, request 
         });
     }, []);
 
-    const handleSubmit = async () => {
-        setIsLoading(true);
+    const handleDispatch = async () => {
+        if (sending) return;
+        setSending(true);
+        setRefusal(null);
         try {
             await dispatchMembers(request.id, Array.from(selectedIds));
             onClose();
         } catch (err) {
-            console.error(err);
-            addToast(
-                'Dispatch Failed',
-                <i className="fa-solid fa-xmark"></i>,
-                'bg-red-500/10 text-red-400 border-red-500/50',
-                { description: 'An error occurred while dispatching members. Please try again.' },
-            );
-            setIsLoading(false);
+            setRefusal(refusalWords(err, 'The crew was not dispatched. Try again.'));
+        } finally {
+            setSending(false);
         }
     };
 
-    return (
-        <WindowFrame
-            isOpen={isOpen}
-            onClose={onClose}
-            title="Mission Dispatch"
-            subtitle="Assign Active Units"
-            icon="fa-solid fa-tower-broadcast"
-            color="amber"
-            width="max-w-xl"
-        >
-            {/* Single flex column inside the WindowFrame body so the footer
-                stays pinned and only the picker scrolls when content overflows. */}
-            <div className="flex flex-col h-full">
-                <div className="shrink-0 px-4 py-3 border-b border-slate-800/60 bg-slate-900/30">
-                    <p className="text-xs text-slate-400">
-                        Select active personnel to assign to <strong className="text-white">{request.serviceType}</strong>.
-                        Click rows to toggle; Confirm replaces the request's full responder set.
-                    </p>
-                </div>
+    const shortId = request.id.split('-')[1] ?? request.id;
+    const count = selectedIds.size;
 
-                <div className="flex-1 min-h-0">
+    return (
+        <Modal
+            open={isOpen}
+            onClose={onClose}
+            eyebrow={EYEBROW}
+            title="Dispatch a crew"
+            consequence="Confirm replaces the crew with your selection. A crew on a filed request accepts it."
+            size="standard"
+            dirty={dirty && !sending}
+            confirmDiscard={discardQuestion}
+            busy={sending}
+            refusal={refusal}
+            footer={(
+                <>
+                    <MonoLabel size="sm" tone="mute" className="mr-auto self-center" data-testid="selected-count">{count} selected</MonoLabel>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={sending}>Cancel</ActionButton>
+                    <ActionButton onClick={() => { void handleDispatch(); }} loading={sending}>Dispatch</ActionButton>
+                </>
+            )}
+        >
+            {/* The picker owns the body edge to edge (its rows and dividers run the dialog's width)
+                and a bounded height, so its on-duty list scrolls inside it rather than the body. */}
+            <div className="-mx-5 -my-[18px] flex h-[min(60vh,560px)] flex-col">
+                <div className="flex shrink-0 items-center gap-2 px-4 pt-3">
+                    <MonoLabel size="sm" tone="dim" data-testid="dispatch-ref">REF-{shortId} · {request.serviceType}</MonoLabel>
+                    <span className="min-w-0 truncate text-[12px] text-mute">{request.location}</span>
+                </div>
+                <div className="min-h-0 flex-1">
                     <MemberPicker
                         assignedIds={selectedIds}
                         onToggle={handleToggle}
                         matchKeyword={request.serviceType}
-                        allowDutyToggle={hasPermission('admin:user:update')}
+                        offDutyMode="hidden"
                     />
                 </div>
-
-                {/* Pinned footer — always visible */}
-                <div className="shrink-0 p-3 border-t border-white/5 bg-slate-900/50 flex justify-between items-center rounded-b-xl">
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                        {selectedIds.size} {selectedIds.size === 1 ? 'unit' : 'units'} selected
-                    </p>
-                    <div className="flex gap-3">
-                        <button
-                            onClick={onClose}
-                            className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors"
-                            disabled={isLoading}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            onClick={handleSubmit}
-                            className="px-6 py-2 bg-amber-500/10 text-amber-400 border border-amber-500/50 hover:bg-amber-500/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                            disabled={isLoading}
-                        >
-                            {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Confirm Dispatch'}
-                        </button>
-                    </div>
-                </div>
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 

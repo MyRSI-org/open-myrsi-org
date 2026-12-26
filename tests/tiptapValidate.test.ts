@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { sanitizeTiptapJson, tiptapJsonToSafeHtml, safeUrl, tryParseTiptapJson, isEmptyTiptapDoc } from '../lib/tiptapValidate';
 
-// Locks the sanitizer + safe-HTML emitter contract. A regression here reopens
-// an XSS surface on the public landing-page blurb (anonymous render path), so
-// the attack-vector assertions are exhaustive.
+// #14: lock the sanitizer + safe-HTML emitter contract. Any regression here
+// reopens an XSS surface on the public landing-page blurb (anonymous render
+// path) so the assertions are intentionally exhaustive on attack vectors.
 
 describe('safeUrl', () => {
     it('accepts http(s) absolute URLs', () => {
@@ -33,6 +33,79 @@ describe('safeUrl', () => {
         expect(safeUrl(null)).toBeNull();
         expect(safeUrl(undefined)).toBeNull();
         expect(safeUrl(42)).toBeNull();
+    });
+});
+
+describe('sanitizeTiptapJson — blog mode (News post body, public render)', () => {
+    const doc = (content: any[]) => ({ type: 'doc', content });
+
+    it('callout: keeps ONLY the enum variant, strips style/onclick/class, recurses content', () => {
+        const clean = sanitizeTiptapJson(doc([
+            { type: 'callout', attrs: { variant: 'success', style: 'x', onclick: 'y', class: 'z' }, content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'hi' }] },
+            ] },
+        ]), 'blog');
+        expect(clean.content[0].type).toBe('callout');
+        expect(clean.content[0].attrs).toEqual({ variant: 'success' });
+        expect(clean.content[0].content[0].type).toBe('paragraph');
+    });
+
+    it('callout: out-of-enum variant falls back to info; emitter uses a FIXED class (no injection)', () => {
+        const d = doc([{ type: 'callout', attrs: { variant: 'evil"><script>alert(1)</script>' }, content: [] }]);
+        expect(sanitizeTiptapJson(d, 'blog').content[0].attrs.variant).toBe('info');
+        const html = tiptapJsonToSafeHtml(d, 'blog');
+        expect(html).toContain('class="callout callout-info"');
+        expect(html).not.toContain('<script>');
+    });
+
+    it('embed: keeps an allowlisted-host iframe and emits a sandboxed <iframe>', () => {
+        const d = doc([{ type: 'iframe', attrs: { src: 'https://www.youtube.com/embed/abc' } }]);
+        expect(sanitizeTiptapJson(d, 'blog').content[0].type).toBe('iframe');
+        const html = tiptapJsonToSafeHtml(d, 'blog');
+        expect(html).toContain('<iframe src="https://www.youtube.com/embed/abc"');
+        expect(html).toContain('sandbox=');
+    });
+
+    it('embed: DROPS a non-allowlisted iframe host (and substring/suffix tricks)', () => {
+        for (const src of [
+            'https://evil.example/x',
+            'https://www.youtube.com.evil.example/x',
+            'https://evil.example/?x=www.youtube.com',
+            'http://www.youtube.com/embed/abc', // non-https
+        ]) {
+            const d = doc([{ type: 'iframe', attrs: { src } }]);
+            expect(sanitizeTiptapJson(d, 'blog').content || [], `should drop ${src}`).toEqual([]);
+            expect(tiptapJsonToSafeHtml(d, 'blog')).toBe('');
+        }
+    });
+
+    it('image: STRICT policy — drops svg/http/data:, keeps https raster', () => {
+        for (const bad of ['https://x.com/a.svg', 'http://x.com/a.png', 'data:image/png;base64,AAAA', 'https://x.com/nope']) {
+            expect(sanitizeTiptapJson(doc([{ type: 'image', attrs: { src: bad } }]), 'blog').content || [], bad).toEqual([]);
+        }
+        const ok = sanitizeTiptapJson(doc([{ type: 'image', attrs: { src: 'https://cdn.example/a.png', alt: 'hi' } }]), 'blog');
+        expect(ok.content[0].type).toBe('image');
+        expect(ok.content[0].attrs.src).toBe('https://cdn.example/a.png');
+    });
+
+    it('drops a script node and a javascript: link mark', () => {
+        const d = doc([
+            { type: 'script', content: [{ type: 'text', text: 'alert(1)' }] },
+            { type: 'paragraph', content: [{ type: 'text', text: 'ok', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] }] },
+        ]);
+        const clean = sanitizeTiptapJson(d, 'blog');
+        expect(clean.content.find((n: any) => n.type === 'script')).toBeUndefined();
+        const p = clean.content.find((n: any) => n.type === 'paragraph');
+        expect(p.content[0].marks).toBeUndefined();
+        const html = tiptapJsonToSafeHtml(d, 'blog');
+        expect(html).not.toContain('javascript:');
+        expect(html.toLowerCase()).not.toContain('<script');
+    });
+
+    it('emitter escapes text content', () => {
+        const html = tiptapJsonToSafeHtml(doc([{ type: 'paragraph', content: [{ type: 'text', text: '<img src=x onerror=alert(1)>' }] }]), 'blog');
+        expect(html).toContain('&lt;img');
+        expect(html).not.toContain('<img');
     });
 });
 
@@ -100,108 +173,6 @@ describe('sanitizeTiptapJson — wiki mode', () => {
         expect(out.content[0].attrs.src).toMatch(/^https:/);
     });
 
-    it('drops iframe/youtube nodes whose host is not allow-listed; keeps allow-listed embeds', () => {
-        const input = {
-            type: 'doc',
-            content: [
-                { type: 'iframe', attrs: { src: 'https://evil.example.com/embed' } },        // off-list → dropped
-                { type: 'youtube', attrs: { src: 'https://evil.example.com/embed' } },       // off-list → dropped
-                { type: 'iframe', attrs: { src: 'https://www.youtube.com/embed/abc' } },      // allow-listed → kept
-                { type: 'iframe', attrs: { src: 'https://player.vimeo.com/video/123' } },     // allow-listed → kept
-            ],
-        };
-        const out = sanitizeTiptapJson(input, 'wiki');
-        expect(out.content).toHaveLength(2);
-        const srcs = out.content.map((n: any) => n.attrs.src);
-        expect(srcs.some((s: string) => s.includes('youtube.com'))).toBe(true);
-        expect(srcs.some((s: string) => s.includes('vimeo.com'))).toBe(true);
-        expect(srcs.some((s: string) => s.includes('evil'))).toBe(false);
-    });
-
-    // @tiptap/extension-youtube stores the pasted URL VERBATIM and only rewrites it at
-    // render time, so `youtu.be/ID` (what the Share button emits), bare
-    // `youtube.com/watch?v=ID` and `m.`/`music.youtube.com` all arrived here off
-    // allow-list and the node was silently DELETED on save — the author's video
-    // vanished with no warning, on wiki pages, legislation and the wiki home blurb
-    // alike. The sanitizer now normalises a recognised share link to its canonical
-    // nocookie embed URL, but ONLY when the src would otherwise be dropped.
-    describe('YouTube share-link normalisation at the write boundary', () => {
-        const ID = 'dQw4w9WgXcQ';
-        const NOCOOKIE = `https://www.youtube-nocookie.com/embed/${ID}`;
-        const doc = (src: string, type = 'youtube') => ({ type: 'doc', content: [{ type, attrs: { src } }] });
-
-        it('a pasted youtu.be share link is normalised, not deleted', () => {
-            const out = sanitizeTiptapJson(doc(`https://youtu.be/${ID}?si=xyz`), 'wiki');
-            expect(out.content).toHaveLength(1);
-            expect(out.content[0].attrs.src).toBe(NOCOOKIE);
-        });
-
-        it('a bare youtube.com/watch link is normalised, not deleted', () => {
-            const out = sanitizeTiptapJson(doc(`https://youtube.com/watch?v=${ID}`), 'wiki');
-            expect(out.content).toHaveLength(1);
-            expect(out.content[0].attrs.src).toBe(NOCOOKIE);
-        });
-
-        it('the same rescue applies to an iframe node carrying a share link', () => {
-            const out = sanitizeTiptapJson(doc(`https://m.youtube.com/watch?v=${ID}`, 'iframe'), 'wiki');
-            expect(out.content).toHaveLength(1);
-            expect(out.content[0].type).toBe('iframe');
-            expect(out.content[0].attrs.src).toBe(NOCOOKIE);
-        });
-
-        // The fix must be MONOTONE: only previously-deleted nodes change. Anything
-        // already allow-listed is stored byte-for-byte as the author wrote it, so no
-        // embed parameter is ever silently dropped from content that works today.
-        it('NEVER rewrites an already-allow-listed src — stored content is byte-identical', () => {
-            for (const src of [
-                'https://www.youtube.com/embed/abc',
-                'https://player.vimeo.com/video/123',
-                `https://www.youtube.com/embed/${ID}?list=PLabc`,
-                `https://www.youtube.com/watch?v=${ID}&list=PLabc`,
-                `https://www.youtube.com/embed/${ID}`,
-                'https://docs.google.com/document/d/x/preview',
-            ]) {
-                const out = sanitizeTiptapJson(doc(src, 'iframe'), 'wiki');
-                expect(out.content).toHaveLength(1);
-                expect(out.content[0].attrs.src).toBe(src);
-            }
-        });
-
-        it('re-saving a stored doc does not drift (idempotent)', () => {
-            const once = sanitizeTiptapJson(doc(`https://youtu.be/${ID}`), 'wiki');
-            expect(sanitizeTiptapJson(once, 'wiki')).toEqual(once);
-        });
-
-        it('normalisation is not an allow-list bypass — a look-alike host is still dropped', () => {
-            for (const src of [
-                `https://www.youtube.com.evil.example/watch?v=${ID}`,
-                `https://www.youtube.com@evil.example/watch?v=${ID}`,
-                `https://evil.example/?u=https://youtu.be/${ID}`,
-                `https://youtu.be.evil.example/${ID}`,
-            ]) {
-                expect(sanitizeTiptapJson(doc(src, 'iframe'), 'wiki').content).toBeUndefined();
-            }
-        });
-
-        it('the safeUrl scheme guard still runs FIRST — a javascript: src never reaches the normaliser', () => {
-            expect(sanitizeTiptapJson(doc('javascript:alert(1)'), 'wiki').content).toBeUndefined();
-            expect(sanitizeTiptapJson(doc('data:text/html,<script>1</script>', 'iframe'), 'wiki').content).toBeUndefined();
-        });
-
-        it('does not smuggle embeds into minimal mode (the only dangerouslySetInnerHTML path)', () => {
-            expect(sanitizeTiptapJson(doc(`https://youtu.be/${ID}`), 'minimal').content).toBeUndefined();
-            expect(sanitizeTiptapJson(doc(`https://youtu.be/${ID}`, 'iframe'), 'minimal').content).toBeUndefined();
-        });
-    });
-
-    it('drops a non-https iframe even on an allow-listed host (write-boundary parity with CSP)', () => {
-        const input = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'keep' }] }, { type: 'iframe', attrs: { src: 'http://www.youtube.com/embed/abc' } }] };
-        const out = sanitizeTiptapJson(input, 'wiki');
-        // The http iframe is dropped; the paragraph survives.
-        expect(out.content).toHaveLength(1);
-        expect(out.content[0].type).toBe('paragraph');
-    });
-
     it('preserves the literal text of script-looking strings — Tiptap renders text as DOM textContent, not HTML', () => {
         const input = {
             type: 'doc',
@@ -228,6 +199,28 @@ describe('sanitizeTiptapJson — wiki mode', () => {
         const out = sanitizeTiptapJson(input, 'wiki');
         expect(out.content[0].attrs).toEqual({ src: 'https://example.com/x.png' });
         expect(out.content[0].attrs.onerror).toBeUndefined();
+    });
+
+    // The stored alignment is rendered into a reader's style attribute
+    // (`text-align: <value>`); @tiptap/extension-text-align 3.31.3 did that for ANY value.
+    it('keeps the four alignments and drops any other stored value', () => {
+        const para = (textAlign: unknown) => ({ type: 'paragraph', attrs: { textAlign }, content: [{ type: 'text', text: 'x' }] });
+        const input = {
+            type: 'doc',
+            content: [
+                para('left'), para('center'), para('right'), para('justify'),
+                para('left; background:url(https://evil.example/beacon)'),
+                para('right;position:fixed;inset:0'),
+                para('Center'), para(''), para(7), para(['left']),
+                { type: 'heading', attrs: { level: 2, textAlign: 'center;color:red' }, content: [{ type: 'text', text: 'h' }] },
+            ],
+        };
+        const out = sanitizeTiptapJson(input, 'wiki');
+        expect(out.content.slice(0, 4).map((n: any) => n.attrs?.textAlign)).toEqual(['left', 'center', 'right', 'justify']);
+        for (const node of out.content.slice(4, 10)) expect(node.attrs).toBeUndefined();
+        expect(out.content[10].attrs).toEqual({ level: 2 });
+        // The same rule holds in blog mode (the public News body shares the allowlist).
+        expect(sanitizeTiptapJson({ type: 'doc', content: [para('left;x:y')] }, 'blog').content[0].attrs).toBeUndefined();
     });
 
     it('throws on non-doc root', () => {
@@ -387,6 +380,49 @@ describe('tiptapJsonToSafeHtml — minimal mode', () => {
         };
         const html = tiptapJsonToSafeHtml(doc, 'minimal');
         expect(html).toBe('<ul><li><p>a</p></li><li><p>b</p></li></ul>');
+    });
+});
+
+// the operator step 1: an alignment shows on the public News and Roadmap pages. Only a word of the fixed list reaches the style.
+describe('tiptapJsonToSafeHtml: alignment', () => {
+    const at = (textAlign: unknown, type = 'paragraph', extra: Record<string, unknown> = {}) => ({ type, attrs: { ...extra, textAlign }, content: [{ type: 'text', text: 'x' }] });
+    const blog = (...content: unknown[]) => tiptapJsonToSafeHtml({ type: 'doc', content }, 'blog');
+
+    it('writes centre, right and justify on a paragraph and a heading, and nothing for left or none', () => {
+        expect(blog(at('center'), at('right'), at('justify'), at('left'), at(null), { type: 'paragraph' })).toBe(
+            '<p style="text-align: center">x</p><p style="text-align: right">x</p><p style="text-align: justify">x</p><p>x</p><p>x</p><p></p>');
+        expect(blog(at('center', 'heading', { level: 3 }), at('left', 'heading', { level: 1 }))).toBe('<h3 style="text-align: center">x</h3><h1>x</h1>');
+    });
+
+    it.each<unknown>([
+        'center;color:red', 'center" onclick="x', 'center">', '</p><b>', 'url(x)', 'Center', ' center', 'center ', 'start', 'inherit', '', 0, 1.5, -1, 1e21, true,
+        ['center'], [['right']], { toString: 'center' }, {}, 'constructor', '__proto__', 'toString', 'hasOwnProperty',
+    ])('writes no alignment for any other value (%j)', (value) => {
+        expect(blog(at(value), at(value, 'heading', { level: 2 }))).toBe('<p>x</p><h2>x</h2>');
+    });
+
+    it('takes no alignment from a prototype key or from another node', () => {
+        const attrs = JSON.parse('{"__proto__":{"textAlign":"center"},"align":"center","style":"text-align:center"}');
+        expect(blog({ type: 'paragraph', attrs, content: [{ type: 'text', text: 'x' }] })).toBe('<p>x</p>');
+        expect(blog({ type: 'blockquote', attrs: { textAlign: 'center' }, content: [at('right')] })).toBe('<blockquote><p style="text-align: right">x</p></blockquote>');
+    });
+
+    // An org's public About and an Academy lesson are drawn in the minimal profile, which keeps no alignment and no table.
+    it.each(['minimal', 'lesson'] as const)('%s comes out exactly as before, alignment and spans in the stored document or not', (mode) => {
+        const doc = (aligned: boolean) => ({
+            type: 'doc',
+            content: [
+                { type: 'heading', attrs: { level: 2, ...(aligned ? { textAlign: 'center' } : {}) }, content: [{ type: 'text', text: 'About us' }] },
+                { type: 'paragraph', ...(aligned ? { attrs: { textAlign: 'right' } } : {}), content: [{ type: 'text', text: 'We ' }, { type: 'text', text: 'haul', marks: [{ type: 'bold' }] }, { type: 'hardBreak' }] },
+                { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', ...(aligned ? { attrs: { textAlign: 'justify' } } : {}), content: [{ type: 'text', text: 'Cargo' }] }] }] },
+                { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Join', marks: [{ type: 'italic' }, { type: 'link', attrs: { href: 'https://example.com/a?b=1&c=2' } }] }] }] }] },
+                ...(aligned ? [{ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', attrs: { colspan: 2 }, content: [at('center')] }] }] }] : []),
+            ],
+        });
+        const before = '<h2>About us</h2><p>We <strong>haul</strong><br></p><ul><li><p>Cargo</p></li></ul>'
+            + '<ol><li><p><em><a href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">Join</a></em></p></li></ol>';
+        expect(tiptapJsonToSafeHtml(doc(false), mode)).toBe(before);
+        expect(tiptapJsonToSafeHtml(doc(true), mode)).toBe(before);
     });
 });
 

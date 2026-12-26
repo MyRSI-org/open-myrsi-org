@@ -1,6 +1,7 @@
 import React from 'react';
 import { User } from '../../types';
-import WindowFrame, { WindowColor } from '../layout/WindowFrame';
+import { toChipData } from '../../lib/memberChip';
+import { ActionButton, MemberChip, Modal } from './ui';
 
 interface Props {
     title: string;
@@ -15,17 +16,17 @@ interface Props {
     footerNote?: string;
     /** Hide footer entirely (used while a progress display is showing inside `children`). */
     hideFooter?: boolean;
-    /** Override the window-frame icon. Defaults to a generic bulk-action glyph. */
-    icon?: string;
-    /** Override the window-frame accent. Defaults to sky. */
-    color?: WindowColor;
+    /** Why the last send did not go through, said inside the dialog (the kit Modal's refusal line). */
+    refusal?: React.ReactNode;
 }
 
+// While a run is going the dialog holds: Esc, the backdrop and the X ask this and are told keep.
+const keepOpen = () => false;
+
 /**
- * Common chrome for bulk-action modals: header, scrollable body slot,
- * collapsed selected-user preview, footer with Cancel/Confirm. Renders
- * inside a shared `WindowFrame` so close/minimize/drag/resize behavior is
- * consistent with every other modal in the app.
+ * Common chrome for the roster's bulk actions, on the kit Modal: the act as the title, its
+ * consequence under it, the body, the selected members (MemberChip) folded under a count, and a
+ * footer with Cancel and the act. While `busy` nothing closes it (the run's own Cancel stops it).
  */
 const BulkActionShell: React.FC<Props> = ({
     title,
@@ -39,90 +40,49 @@ const BulkActionShell: React.FC<Props> = ({
     children,
     footerNote,
     hideFooter,
-    icon = 'fa-solid fa-users-gear',
-    color = 'sky',
+    refusal,
 }) => {
-    const userCountLabel = `${selectedUsers.length} ${selectedUsers.length === 1 ? 'user' : 'users'} selected`;
+    const count = selectedUsers.length;
+    const countLabel = `${count} ${count === 1 ? 'member' : 'members'} selected`;
 
     return (
-        <WindowFrame
-            isOpen
-            onClose={busy ? () => { /* block close while busy */ } : onClose}
+        <Modal
+            open
+            onClose={onClose}
+            dirty={!!busy}
+            confirmDiscard={keepOpen}
+            refusal={refusal}
+            size="wide"
+            eyebrow={subtitle ? countLabel : 'Bulk action'}
             title={title}
-            subtitle={subtitle || userCountLabel}
-            icon={icon}
-            color={color}
-            width="max-w-2xl"
+            consequence={subtitle || countLabel}
+            footer={hideFooter ? undefined : (
+                <>
+                    {footerNote && <p className="mr-auto min-w-0 self-center text-[12px] text-mute">{footerNote}</p>}
+                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Cancel</ActionButton>
+                    <ActionButton onClick={onConfirm} loading={busy} disabled={confirmDisabled || busy}>{confirmLabel}</ActionButton>
+                </>
+            )}
         >
-            <div className="flex flex-col h-full">
-                {/* Body */}
-                <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-                    {/* Repeat the count inline when caller supplied a custom subtitle, so
-                        the user count is always visible somewhere in the modal. */}
-                    {subtitle && (
-                        <p className="text-[11px] text-slate-500">{userCountLabel}</p>
-                    )}
+            <div className="flex flex-col gap-4">
+                {children}
 
-                    {children}
-
-                    {selectedUsers.length > 0 && (
-                        <details className="rounded-md border border-white/5 bg-slate-950/30">
-                            <summary className="px-3 py-2 cursor-pointer text-xs font-bold text-slate-300 hover:text-white">
-                                Selected users ({selectedUsers.length})
-                            </summary>
-                            <ul className="divide-y divide-white/5 max-h-48 overflow-y-auto">
-                                {selectedUsers.map((u) => (
-                                    <li
-                                        key={u.id}
-                                        className="flex items-center gap-2 px-3 py-1.5 text-xs"
-                                    >
-                                        <img
-                                            src={u.avatarUrl}
-                                            alt=""
-                                            className="w-5 h-5 rounded-full bg-slate-800"
-                                        />
-                                        <span className="text-white truncate flex-1">{u.name}</span>
-                                        <span className="text-slate-500 text-[10px]">{u.role}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </details>
-                    )}
-                </div>
-
-                {/* Footer */}
-                {!hideFooter && (
-                    <div className="border-t border-white/10 bg-slate-950/50 px-6 py-4 flex items-center justify-between gap-3 shrink-0">
-                        <div className="text-xs text-slate-400 min-w-0 flex-1">
-                            {footerNote}
-                        </div>
-                        <div className="flex gap-2 shrink-0">
-                            <button
-                                onClick={onClose}
-                                disabled={busy}
-                                className="px-4 py-2 text-sm font-bold text-slate-400 hover:text-white transition-colors disabled:opacity-50"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={onConfirm}
-                                disabled={confirmDisabled || busy}
-                                className="px-5 py-2 text-sm font-bold rounded-md bg-sky-600 hover:bg-sky-500 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                                {busy ? (
-                                    <>
-                                        <i className="fa-solid fa-circle-notch animate-spin mr-2" />
-                                        Working…
-                                    </>
-                                ) : (
-                                    confirmLabel
-                                )}
-                            </button>
-                        </div>
-                    </div>
+                {count > 0 && (
+                    <details className="rounded-lg border border-line">
+                        <summary className="cursor-pointer px-3 py-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent">
+                            Selected members ({count})
+                        </summary>
+                        <ul className="max-h-48 overflow-y-auto overscroll-contain border-t border-line-2" aria-label="Selected members">
+                            {selectedUsers.map((u) => (
+                                <li key={u.id} className="border-b border-line-2 px-3 py-1.5 last:border-b-0">
+                                    <MemberChip userId={u.id} person={toChipData(u)} density="inline" link="none" />
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
                 )}
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 

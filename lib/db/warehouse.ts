@@ -1,17 +1,31 @@
 import { supabase, handleSupabaseError, broadcastToOrg } from './common.js';
+import { SecurityDenial, RenderableDenial, isOpaqueServerError, refusedDenial } from '../errors.js';
+import { assertWroteRow, auditId, recordGoneDenial } from './recordGone.js';
+import { throwIfNameTaken } from './nameTaken.js';
+import { assertPlatformWroteRow } from './platformRecordGone.js';
 import { log as baseLog } from '../log.js';
-import { MAX_STOCK_TOTAL } from '../stockLimits.js';
-import { filterContractIdsForParty } from './marketplace.js';
+import { moveNames } from '../listJoins.js';
+import { requireUuid, sanitizeOrSearchTerm, escapeLikePattern } from '../pgrest.js';
+import { STOCK_SEARCH_READ_MAX, stockItemsOf, stockSearchRows, type StockItem, type StockLine } from '../logistics/stockItems.js';
 import { toWarehousePlatformCommodity, toWarehousePlatformCategory } from './mappers.js';
-import { safeSearchTerm, clampListOffset, escapeLikePattern } from '../pgrest.js';
-import { stripHtml, stripHtmlSingleLine } from '../textSanitize.js';
+import { assertPlaceLive } from './places.js';
+import { assertStockChange, throwIfLineFull } from './stockLine.js';
+import { clampApproval, reasonProblem, priceProblem, supplyQuantityProblem, WITHDRAWAL_REASON_MAX, MEMBER_OPEN_ASKS_MAX, WITHDRAWAL_NOTES_MAX, STOCK_NOTES_MAX, notesOf, notesProblem } from '../logistics/rules.js';
 import type { Tables } from './rows.js';
+import { orgsWithheldFrom } from './alliances/reads/partners.js';
+import type { IntelReaderSource } from '../intelReader.js';
+import { PARTNER_WITHHELD_LABEL } from '../guestLabel.js';
+import { listMetaOf } from '../listMeta.js';
+import {
+    HISTORY_MATCH_MAX, afterHistoryCursor, historyPageSize, idsMatching, likeOf, matchArms, membersMatching, nextHistoryCursor, type HistoryCursor,
+} from './historyPage.js';
 import {
     fetchUexCommodities,
     mapUexCommodityToWarehouseRow,
     slugify,
 } from './uex.js';
 import type {
+    ListMeta,
     WarehouseCatalogItem,
     WarehouseCatalogCategory,
     WarehouseStock,
@@ -25,6 +39,7 @@ import type {
     WarehousePlatformCommodityWithUsage,
     WarehousePlatformCategory,
     WarehouseCatalogSearchResult,
+    WarehouseCatalogueFacts,
 } from '../../types.js';
 
 const log = baseLog.child({ module: 'db.warehouse' });
@@ -35,7 +50,13 @@ const log = baseLog.child({ module: 'db.warehouse' });
 // the generated base-table types).
 // ---------------------------------------------------------------------------
 
-type CatalogRow = Tables<'warehouse_catalog'>;
+// A keyed line carries what the game catalogue says of it (the FROM THE CATALOGUE column, the illegal flag).
+// Public catalogue data, read beside the org's own row; null on an org line.
+type CatalogueFactsEmbed = {
+    name: string; price_sell: number | null; is_refinable: boolean | null; is_illegal: boolean | null;
+    is_volatile_qt: boolean | null; is_volatile_time: boolean | null;
+};
+type CatalogRow = Tables<'warehouse_catalog'> & { catalogue?: CatalogueFactsEmbed | null };
 type LocationEmbed = { id: number; name: string; type: string };
 type ActorEmbed = { id: number; name: string; avatar_url: string | null };
 type StockRow = Tables<'warehouse_stock'> & {
@@ -43,20 +64,38 @@ type StockRow = Tables<'warehouse_stock'> & {
     location?: LocationEmbed | null;
     quantity_on_hand?: number | null;
     quantity_reserved?: number | null;
+    last_counted_at?: string | null;
 };
 type StockEmbed = StockRow;
 type MovementRow = Tables<'warehouse_movements'> & { actor?: ActorEmbed | null; stock?: StockEmbed | null };
 type RequestRow = Tables<'warehouse_requests'> & { stock?: StockEmbed | null; requested_by?: ActorEmbed | null };
 
+/** A keyed line's catalogue facts, field by field (exported for tests/logisticsS4Server.test.ts: nothing else of the row leaves). */
+export function toCatalogueFacts(row: CatalogueFactsEmbed | null): WarehouseCatalogueFacts | null {
+    if (!row) return null;
+    return {
+        name: row.name,
+        sellPerUnitUec: row.price_sell === null || row.price_sell === undefined ? null : Number(row.price_sell),
+        refinable: row.is_refinable === true,
+        illegal: row.is_illegal === true,
+        volatile: row.is_volatile_qt === true || row.is_volatile_time === true,
+    };
+}
+
 function toCatalogItem(row: CatalogRow): WarehouseCatalogItem {
     return {
         id: row.id,
+        organizationId: row.organization_id,
         name: row.name,
         category: row.category as WarehouseCatalogCategory,
         qualityLabel: row.quality_label || null,
         unit: row.unit,
         description: row.description || null,
         archivedAt: row.archived_at || null,
+        platformCommodityId: row.platform_commodity_id ?? null,
+        pricePerUnitUec: row.price_per_unit_uec ?? null,
+        priceSetAt: row.price_set_at ?? null,
+        ...(row.catalogue !== undefined ? { catalogue: toCatalogueFacts(row.catalogue) } : {}),
         createdAt: row.created_at,
         updatedAt: row.updated_at,
     };
@@ -65,6 +104,7 @@ function toCatalogItem(row: CatalogRow): WarehouseCatalogItem {
 function toStock(row: StockRow): WarehouseStock {
     return {
         id: row.id,
+        organizationId: row.organization_id,
         catalogId: row.catalog_id,
         catalog: row.catalog ? toCatalogItem(row.catalog) : undefined,
         locationId: row.location_id,
@@ -72,35 +112,17 @@ function toStock(row: StockRow): WarehouseStock {
         notes: row.notes || null,
         quantityOnHand: typeof row.quantity_on_hand === 'number' ? row.quantity_on_hand : 0,
         quantityReserved: typeof row.quantity_reserved === 'number' ? row.quantity_reserved : 0,
+        minLevel: row.min_level ?? null,
+        lastCountedAt: row.last_counted_at ?? null,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
     };
 }
 
-/** Remove a contract UUID from operator-visible free text, keeping the surrounding words.
- *  'Marketplace sale <uuid>' becomes 'Marketplace sale'. */
-function stripContractId(notes: string | null | undefined, contractId: string): string | null {
-    if (!notes) return null;
-    const cleaned = notes.split(contractId).join('').replace(/\s{2,}/g, ' ').trim();
-    return cleaned || null;
-}
-
-/**
- * `visibleContractIds` is the set of contracts the VIEWER is a party to. Everything
- * contract-shaped is narrowed against it here, in the mapper, rather than being assigned
- * onto the object afterwards — the mapper is where this codebase does its narrowing, and a
- * later "let me finish the mapper" tidy-up that added `relatedContractId: row.x` next to
- * its siblings would silently delete the party scope with nothing to catch it.
- */
-function toMovement(row: MovementRow, visibleContractIds?: ReadonlySet<string>): WarehouseMovement {
-    const contractId = row.related_contract_id || null;
-    const partyVisible = !!contractId && !!visibleContractIds?.has(contractId);
+function toMovement(row: MovementRow): WarehouseMovement {
     return {
-        // Everyone may know a movement CAME FROM a marketplace contract — that explains the
-        // stock change and is the ledger's job. Only a party gets the id.
-        fromContract: !!contractId,
-        relatedContractId: partyVisible ? contractId : null,
         id: row.id,
+        organizationId: row.organization_id,
         stockId: row.stock_id,
         delta: row.delta,
         reason: row.reason as WarehouseMovementReason,
@@ -124,11 +146,8 @@ function toMovement(row: MovementRow, visibleContractIds?: ReadonlySet<string>):
         } : undefined,
         relatedRequestId: row.related_request_id || null,
         relatedMovementId: row.related_movement_id || null,
-        // The leak that was already live: the delivery procs write the contract UUID INTO
-        // the notes string, and notes renders to every warehouse:view holder. Strip it for
-        // anyone who is not a party. Closing it here works on code deploy, against both the
-        // old and new function text, with no SQL editor involved.
-        notes: !contractId || partyVisible ? (row.notes || null) : stripContractId(row.notes, contractId),
+        relatedContractId: row.related_contract_id || null,
+        notes: row.notes || null,
         createdAt: row.created_at,
     };
 }
@@ -136,6 +155,7 @@ function toMovement(row: MovementRow, visibleContractIds?: ReadonlySet<string>):
 function toRequest(row: RequestRow): WarehouseRequest {
     return {
         id: row.id,
+        organizationId: row.organization_id,
         stockId: row.stock_id,
         stock: row.stock ? {
             id: row.stock.id,
@@ -156,6 +176,12 @@ function toRequest(row: RequestRow): WarehouseRequest {
         } : undefined,
         requestedByUserId: row.requested_by_user_id,
         requestedBy: row.requested_by ? { id: row.requested_by.id, name: row.requested_by.name, avatarUrl: row.requested_by.avatar_url } : undefined,
+        // An allied org's kit ask names the asking org (its id and its label, the org's name when it asked). `orgAsk`
+        // marks it an org's ask whoever reads it; the id and the label go only to a reader the org is not withheld from
+        // (withholdAskers, below).
+        orgAsk: !!row.requester_org_id,
+        requesterOrgId: row.requester_org_id ?? null,
+        requesterLabel: row.requester_label ?? null,
         requestedQuantity: row.requested_quantity,
         reasonCategory: row.reason_category as WarehouseReasonCategory,
         reasonNotes: row.reason_notes || null,
@@ -164,11 +190,44 @@ function toRequest(row: RequestRow): WarehouseRequest {
         approvedAt: row.approved_at || null,
         fulfilledMovementId: row.fulfilled_movement_id || null,
         fulfilledAt: row.fulfilled_at || null,
-        denialReason: row.denial_reason || null,
+        // One column holds a denial's reason and a part approval's; each is shown only as itself.
+        denialReason: row.status === 'denied' ? row.denial_reason || null : null,
+        approvalReason: row.status === 'denied' ? null : row.denial_reason || null,
+        approvedQuantity: row.approved_quantity ?? null,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
     };
 }
+
+// Explicit column list for warehouse_catalog (toCatalogItem reads all of them).
+// Reused by the catalog list/insert/update and the stock embed.
+const WH_CATALOG_COLS = 'id, organization_id, name, category, quality_label, unit, description, archived_at, platform_commodity_id, price_per_unit_uec, price_set_at, created_at, updated_at';
+// The catalogue READ (the list, the by-id fetch and the stock embed share it for read-parity): the org's row plus what
+// the game catalogue says of a keyed line. Writes keep returning WH_CATALOG_COLS.
+const WH_CATALOG_READ = `${WH_CATALOG_COLS}, catalogue:warehouse_platform_commodities(name, price_sell, is_refinable, is_illegal, is_volatile_qt, is_volatile_time)`;
+
+// Stock select (list + by-id detail) — v_warehouse_stock_with_qty carries the
+// computed quantity_on_hand/reserved; catalog + location embeds trimmed to the
+// consumed cols. Shared so the realtime by-id fetcher keeps read-parity.
+const WH_STOCK_SELECT = `
+            id, organization_id, catalog_id, location_id, notes, created_at, updated_at,
+            quantity_on_hand, quantity_reserved, min_level, last_counted_at,
+            catalog:warehouse_catalog(${WH_CATALOG_READ}),
+            location:quartermaster_locations(id, name, type)
+        `;
+
+// Withdrawal-request select (list + by-id detail). quantity_on_hand on the
+// embedded stock is hydrated in a follow-up qty-view query (PostgREST can't
+// embed the view's computed column). Shared for read-parity.
+const WH_REQUEST_SELECT = `
+            id, organization_id, stock_id, requested_by_user_id, requester_org_id, requester_label, requested_quantity, approved_quantity, reason_category, reason_notes, status, approved_by_user_id, approved_at, fulfilled_movement_id, fulfilled_at, denial_reason, created_at, updated_at,
+            requested_by:users!warehouse_requests_requested_by_user_id_fkey(id, name, avatar_url),
+            stock:warehouse_stock!warehouse_requests_stock_id_fkey(
+                id, catalog_id, location_id,
+                catalog:warehouse_catalog(id, name, category, quality_label, unit),
+                location:quartermaster_locations(id, name, type)
+            )
+        `;
 
 // ---------------------------------------------------------------------------
 // Catalog
@@ -181,25 +240,28 @@ export interface ListWarehouseCatalogOptions {
 }
 
 export async function listWarehouseCatalog(
+    organizationId: string,
     opts: ListWarehouseCatalogOptions = {},
 ): Promise<WarehouseCatalogItem[]> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     const limit = Math.min(Math.max(opts.limit ?? 1000, 1), 1000);
-    const offset = clampListOffset(opts.offset);
+    const offset = Math.max(opts.offset ?? 0, 0);
     const { data, error } = await supabase.from('warehouse_catalog')
-        .select('id, name, category, quality_label, unit, description, archived_at, created_at, updated_at')
-
+        .select(WH_CATALOG_READ)
+        .eq('organization_id', orgId)
         .order('category', { ascending: true })
-        .order('name', { ascending: true }).order('id', { ascending: true })
+        .order('name', { ascending: true })
         .range(offset, offset + limit - 1);
     if (error && error.code === '42P01') return [];
     handleSupabaseError({ error, message: 'Failed to load warehouse catalog' });
-    return (data || []).map(toCatalogItem);
+    return ((data || []) as unknown as CatalogRow[]).map(toCatalogItem);
 }
 
-export async function listWarehouseCatalogCount(): Promise<number> {
+export async function listWarehouseCatalogCount(organizationId: string): Promise<number> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     const { count, error } = await supabase.from('warehouse_catalog')
         .select('id', { count: 'exact', head: true })
-        ;
+        .eq('organization_id', orgId);
     if (error && error.code === '42P01') return 0;
     handleSupabaseError({ error, message: 'Failed to count warehouse catalog' });
     return count ?? 0;
@@ -212,8 +274,10 @@ export async function listWarehouseCatalogCount(): Promise<number> {
  * 'custom', 'platform', or 'both' (default).
  */
 export async function searchWarehouseCatalog(
+    organizationId: string,
     { query, source = 'both', limit = 50 }: { query: string; source?: 'custom' | 'platform' | 'both'; limit?: number }
 ): Promise<WarehouseCatalogSearchResult[]> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     const q = (query || '').trim();
     if (!q) return [];
     // Shared helper — the inline copy missed PostgREST's `*` alias for `%`.
@@ -226,9 +290,9 @@ export async function searchWarehouseCatalog(
     if (source === 'custom' || source === 'both') {
         const { data, error } = await supabase.from('warehouse_catalog')
             .select('id, name, category, quality_label, unit, archived_at')
-            
+            .eq('organization_id', orgId)
             .ilike('name', `%${safe}%`)
-            .order('name', { ascending: true }).order('id', { ascending: true })
+            .order('name', { ascending: true })
             .limit(cap);
         if (error && error.code !== '42P01') {
             handleSupabaseError({ error, message: 'Failed to search warehouse custom catalog' });
@@ -251,7 +315,7 @@ export async function searchWarehouseCatalog(
         const { data, error } = await supabase.from('warehouse_platform_commodities')
             .select('id, name, kind')
             .ilike('name', `%${safe}%`)
-            .order('name', { ascending: true }).order('id', { ascending: true })
+            .order('name', { ascending: true })
             .limit(cap);
         if (error && error.code !== '42P01') {
             handleSupabaseError({ error, message: 'Failed to search warehouse platform catalog' });
@@ -288,32 +352,27 @@ export interface WarehouseCatalogInput {
     description?: string | null;
 }
 
-// Single-line warehouse text — commodity name, quality label, unit, stock notes —
-// is exported cell-for-cell by exportWarehouseCsv, and a raw CR/LF there is a
-// spreadsheet ROW break: 'x\r=HYPERLINK(...)' put a live formula at the start of
-// a new row, past the export's leading-character neutraliser. Collapse line
-// breaks at write time instead of trusting every consumer to quote correctly.
-// (The catalog CSV import already gets this from stripHtmlSingleLine.)
-function singleLine(value: string | null | undefined): string {
-    return (value ?? '').replace(/[\r\n]+/g, ' ').trim();
-}
+/** `uq_warehouse_catalog_org_name_quality`: one line a name and quality in an org, an archived one included. */
+const COMMODITY_NAME_RULE = 'A name and quality are used once, archived commodities included.';
 
-export async function createWarehouseCatalogItem(input: WarehouseCatalogInput): Promise<WarehouseCatalogItem> {
-    const name = singleLine(input.name);
+export async function createWarehouseCatalogItem(organizationId: string, input: WarehouseCatalogInput): Promise<WarehouseCatalogItem> {
+    const name = (input.name || '').trim();
     if (!name) throw new Error('Commodity name is required.');
     const { data, error } = await supabase.from('warehouse_catalog')
         .insert({
+            organization_id: organizationId,
             name,
             category: input.category,
-            quality_label: singleLine(input.qualityLabel) || null,
-            unit: singleLine(input.unit || 'units') || 'units',
+            quality_label: input.qualityLabel?.trim() || null,
+            unit: (input.unit || 'units').trim() || 'units',
             description: input.description?.trim() || null,
         })
-        .select('id, name, category, quality_label, unit, description, archived_at, created_at, updated_at')
+        .select(WH_CATALOG_COLS)
         .single();
+    throwIfNameTaken(error, organizationId, 'a commodity of that quality', name, COMMODITY_NAME_RULE);
     handleSupabaseError({ error, message: 'Failed to create warehouse catalog item' });
     if (!data) throw new Error('Failed to create warehouse catalog item');
-    broadcastToOrg('warehouse:catalog_update', { catalogId: data.id });
+    broadcastToOrg(organizationId, 'warehouse:catalog_update', { catalogId: data.id });
     return toCatalogItem(data);
 }
 
@@ -321,63 +380,74 @@ export interface WarehouseCatalogUpdateInput extends Partial<WarehouseCatalogInp
     id: number;
 }
 
-export async function updateWarehouseCatalogItem(input: WarehouseCatalogUpdateInput): Promise<WarehouseCatalogItem> {
+export async function updateWarehouseCatalogItem(organizationId: string, input: WarehouseCatalogUpdateInput): Promise<WarehouseCatalogItem> {
     const patch: Partial<Tables<'warehouse_catalog'>> = { updated_at: new Date().toISOString() };
-    if (input.name !== undefined) patch.name = singleLine(input.name);
+    if (input.name !== undefined) patch.name = input.name.trim();
     if (input.category !== undefined) patch.category = input.category;
-    if (input.qualityLabel !== undefined) patch.quality_label = singleLine(input.qualityLabel) || null;
-    if (input.unit !== undefined) patch.unit = singleLine(input.unit || 'units') || 'units';
+    if (input.qualityLabel !== undefined) patch.quality_label = input.qualityLabel?.trim() || null;
+    if (input.unit !== undefined) patch.unit = (input.unit || 'units').trim() || 'units';
     if (input.description !== undefined) patch.description = input.description?.trim() || null;
     const { data, error } = await supabase.from('warehouse_catalog')
         .update(patch)
         .eq('id', input.id)
-
-        .select('id, name, category, quality_label, unit, description, archived_at, created_at, updated_at')
+        .eq('organization_id', organizationId)
+        .select(WH_CATALOG_COLS)
         .single();
+    throwIfNameTaken(error, organizationId, 'a commodity of that quality', input.name, COMMODITY_NAME_RULE);
     handleSupabaseError({ error, message: 'Failed to update warehouse catalog item' });
     if (!data) throw new Error('Failed to update warehouse catalog item');
-    broadcastToOrg('warehouse:catalog_update', { catalogId: input.id });
+    broadcastToOrg(organizationId, 'warehouse:catalog_update', { catalogId: input.id });
     return toCatalogItem(data);
 }
 
-export async function archiveWarehouseCatalogItem(id: number, archive: boolean = true): Promise<void> {
-    const { error } = await supabase.from('warehouse_catalog')
+export async function archiveWarehouseCatalogItem(organizationId: string, id: number, archive: boolean = true): Promise<void> {
+    if (!organizationId) throw new Error('archiveWarehouseCatalogItem: organizationId is required');
+    if (archive) await closeSupplyAsksOfArchivedLine(organizationId, id);
+    const { data: wrote, error } = await supabase.from('warehouse_catalog')
         .update({ archived_at: archive ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
         .eq('id', id)
-        ;
+        .eq('organization_id', organizationId)
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to archive warehouse catalog item' });
-    broadcastToOrg('warehouse:catalog_update', { catalogId: id });
+    // Missing or another org's line (its asks' close above found none of ours): the one 404, nothing signalled.
+    assertWroteRow(wrote, organizationId, { catalogId: auditId(id) });
+    broadcastToOrg(organizationId, 'warehouse:catalog_update', { catalogId: id });
 }
 
-export async function deleteWarehouseCatalogItem(id: number): Promise<void> {
-    // FKs cascade in stages: warehouse_movements/warehouse_requests reference
-    // warehouse_stock with ON DELETE RESTRICT, and warehouse_stock references
-    // warehouse_catalog with ON DELETE RESTRICT. Marketplace listing/contract
-    // references to stock are ON DELETE SET NULL, so they auto-detach.
-    // Delete bottom-up, scoped by organization_id for tenant safety.
-    const { data: stockRows, error: stockListError } = await supabase.from('warehouse_stock')
+/**
+ * Delete a commodity line — only one that never held anything. A ledger is never deleted, so a
+ * line with any movement or withdrawal request on any of its stock rows is refused (the way out
+ * is archiving it, which already exists). What a history-free line can still carry is empty stock
+ * rows (created, never moved); those go with it. Marketplace listing/contract references to those
+ * stock rows are ON DELETE SET NULL, so they only detach.
+ */
+export async function deleteWarehouseCatalogItem(organizationId: string, id: number): Promise<void> {
+    if (!organizationId) throw new Error('deleteWarehouseCatalogItem: organizationId is required');
+    const { data: line, error: lineErr } = await supabase.from('warehouse_catalog')
         .select('id')
-        
-        .eq('catalog_id', id);
-    handleSupabaseError({ error: stockListError, message: 'Failed to load commodity stock' });
-    const stockIds = (stockRows || []).map((r: { id: number }) => r.id);
+        .eq('id', id)
+        .eq('organization_id', organizationId)
+        .maybeSingle();
+    handleSupabaseError({ error: lineErr, message: 'Failed to load warehouse catalog item' });
+    if (!line) {
+        throw new SecurityDenial('Catalog item not found in this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, catalogId: id },
+        });
+    }
+
+    const stockIds = await stockIdsOfLine(organizationId, id);
+    if (await stockHasHistory(organizationId, stockIds)) {
+        throw new Error("This commodity has stock history, so it can't be deleted. Archive it instead.");
+    }
 
     if (stockIds.length > 0) {
-        const { error: reqError } = await supabase.from('warehouse_requests')
-            .delete()
-            
-            .in('stock_id', stockIds);
-        handleSupabaseError({ error: reqError, message: 'Failed to delete commodity withdrawal requests' });
-
-        const { error: movError } = await supabase.from('warehouse_movements')
-            .delete()
-            
-            .in('stock_id', stockIds);
-        handleSupabaseError({ error: movError, message: 'Failed to delete commodity movements' });
-
+        // As deleteWarehouseStock: the asks on these lines close first, or the delete stops.
+        const { closeSupplyAsksOfStocks } = await import('./logisticsSupply.js');
+        await closeSupplyAsksOfStocks(organizationId, stockIds);
         const { error: stockError } = await supabase.from('warehouse_stock')
             .delete()
-            
+            .eq('organization_id', organizationId)
             .in('id', stockIds);
         handleSupabaseError({ error: stockError, message: 'Failed to delete commodity stock' });
     }
@@ -385,16 +455,63 @@ export async function deleteWarehouseCatalogItem(id: number): Promise<void> {
     const { error } = await supabase.from('warehouse_catalog')
         .delete()
         .eq('id', id)
-        ;
+        .eq('organization_id', organizationId);
     handleSupabaseError({ error, message: 'Failed to delete warehouse catalog item' });
-    broadcastToOrg('warehouse:catalog_update', { catalogId: id });
-    // The cascade above also removed stock + request rows; emit their slice
-    // events too so remote clients (which refetch per-slice, not the whole
-    // warehouse bundle) don't keep phantom rows until a full refresh.
+    broadcastToOrg(organizationId, 'warehouse:catalog_update', { catalogId: id });
+    // The empty stock rows went with it — multi-row, so an id-less stock_update drives a full
+    // stock refetch on clients (the id-ful catalog patch alone would leave ghost stock rows).
     if (stockIds.length > 0) {
-        broadcastToOrg('warehouse:stock_update', {});
-        broadcastToOrg('warehouse:request_update', {});
+        broadcastToOrg(organizationId, 'warehouse:stock_update', {});
     }
+}
+
+/** A commodity line has one stock row per place at most — far under this. */
+const LINE_STOCK_CAP = 1000;
+
+/** Every stock row of one commodity line (org-scoped). Refuses rather than truncate. */
+async function stockIdsOfLine(organizationId: string, catalogId: number, tooMany = 'This commodity has too many stock rows to delete. Archive it instead.'): Promise<number[]> {
+    const { data, count, error } = await supabase.from('warehouse_stock')
+        .select('id', { count: 'exact' })
+        .eq('organization_id', organizationId)
+        .eq('catalog_id', catalogId)
+        .order('id', { ascending: true })
+        .limit(LINE_STOCK_CAP);
+    handleSupabaseError({ error, message: 'Failed to load commodity stock' });
+    const ids = (data ?? []).map((r: { id: number }) => r.id);
+    if ((count ?? ids.length) > ids.length) throw new Error(tooMany);
+    return ids;
+}
+
+/**
+ * A commodity archived leaves the rebuild list, so members are no longer asked for it and nothing more lands on it. Its asks close
+ * first, each live offer and owed row with them; a failure stops the archive with the ask open, so the next press finds it. A restore
+ * reopens nothing: a manager asks again.
+ */
+async function closeSupplyAsksOfArchivedLine(organizationId: string, catalogId: number): Promise<void> {
+    const stockIds = await stockIdsOfLine(organizationId, catalogId, 'This commodity has too many stock rows to archive.');
+    if (stockIds.length === 0) return;
+    const { closeSupplyAsksOfStocks } = await import('./logisticsSupply.js');
+    await closeSupplyAsksOfStocks(organizationId, stockIds, 'line_archived');
+}
+
+/**
+ * True when any of these stock rows carries a ledger row: a movement or a withdrawal request
+ * (in any state — a fulfilled or denied request is history too). Head counts only.
+ */
+async function stockHasHistory(organizationId: string, stockIds: readonly number[]): Promise<boolean> {
+    for (let i = 0; i < stockIds.length; i += 100) {
+        const ids = stockIds.slice(i, i + 100);
+        const [moves, requests] = await Promise.all([
+            supabase.from('warehouse_movements').select('id', { count: 'exact', head: true })
+                .eq('organization_id', organizationId).in('stock_id', ids),
+            supabase.from('warehouse_requests').select('id', { count: 'exact', head: true })
+                .eq('organization_id', organizationId).in('stock_id', ids),
+        ]);
+        handleSupabaseError({ error: moves.error, message: 'Failed to check stock history' });
+        handleSupabaseError({ error: requests.error, message: 'Failed to check stock history' });
+        if ((moves.count ?? 0) > 0 || (requests.count ?? 0) > 0) return true;
+    }
+    return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -429,6 +546,7 @@ export interface WarehouseCatalogExportItem {
 export interface WarehouseCatalogExport {
     version: 1;
     exportedAt: string;
+    organizationId: string;
     items: WarehouseCatalogExportItem[];
 }
 
@@ -442,16 +560,20 @@ export interface WarehouseCatalogExportPage {
     version?: 1;
     /** Present only on the first page. */
     exportedAt?: string;
+    /** Present only on the first page. */
+    organizationId?: string;
 }
 
 export async function exportWarehouseCatalog(
+    organizationId: string,
     opts: { offset?: number; limit?: number } = {},
 ): Promise<WarehouseCatalogExportPage> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     const safeLimit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
     const safeOffset = Math.max(opts.offset ?? 0, 0);
 
-    const total = await listWarehouseCatalogCount();
-    const items = await listWarehouseCatalog({ offset: safeOffset, limit: safeLimit });
+    const total = await listWarehouseCatalogCount(orgId);
+    const items = await listWarehouseCatalog(orgId, { offset: safeOffset, limit: safeLimit });
     const exportItems: WarehouseCatalogExportItem[] = items.map((c) => ({
         name: c.name,
         category: c.category,
@@ -474,6 +596,7 @@ export async function exportWarehouseCatalog(
         page.filename = `warehouse-catalog-${date}.json`;
         page.version = 1;
         page.exportedAt = new Date().toISOString();
+        page.organizationId = orgId;
     }
     return page;
 }
@@ -526,17 +649,15 @@ function catalogIndexKey(name: string, quality: string | null | undefined): stri
 function normalizeCatalogImportRow(raw: unknown): { item: WarehouseCatalogImportItem } | { reason: string; name?: string } {
     if (!raw || typeof raw !== 'object') return { reason: 'Row is not an object.' };
     const r = raw as Record<string, unknown>;
-    // Strip markup + length-cap the client-supplied free-text so a CSV import
-    // can't store HTML/control chars or multi-MB blobs in warehouse_catalog.
-    const name = stripHtmlSingleLine(r.name, 200);
+    const name = typeof r.name === 'string' ? r.name.trim() : '';
     if (!name) return { reason: 'Missing name.' };
     const category = r.category as WarehouseCatalogCategory;
     if (!VALID_CATEGORIES.includes(category)) {
         return { name, reason: `Invalid category "${r.category}". Expected one of: ${VALID_CATEGORIES.join(', ')}.` };
     }
-    const qualityLabel = stripHtmlSingleLine(r.qualityLabel, 80) || null;
-    const unit = stripHtmlSingleLine(r.unit, 40) || 'units';
-    const description = stripHtml(r.description, 2000) || null;
+    const qualityLabel = r.qualityLabel == null || r.qualityLabel === '' ? null : String(r.qualityLabel).trim();
+    const unit = (typeof r.unit === 'string' && r.unit.trim()) || 'units';
+    const description = r.description == null || r.description === '' ? null : String(r.description).trim();
     const archived = !!r.archived;
     return {
         item: { name, category, qualityLabel, unit, description, archived },
@@ -567,8 +688,10 @@ function diffCatalogRow(
 }
 
 export async function previewWarehouseCatalogImport(
+    organizationId: string,
     items: unknown,
 ): Promise<WarehouseCatalogImportPreview> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     if (!Array.isArray(items)) throw new Error('items must be an array.');
 
     const invalid: WarehouseCatalogImportPreview['invalid'] = [];
@@ -600,7 +723,7 @@ export async function previewWarehouseCatalogImport(
     const { data: existingRows, error } = await supabase
         .from('warehouse_catalog')
         .select('id, name, category, quality_label, unit, description, archived_at')
-        
+        .eq('organization_id', orgId)
         .in('name', names);
     handleSupabaseError({ error, message: 'Failed to load existing warehouse catalog for import preview' });
 
@@ -631,10 +754,16 @@ export async function previewWarehouseCatalogImport(
     return { newCount, updateCount, skipCount, conflicts, invalid, total: items.length };
 }
 
+// A row the database refused is answered in fixed words and logged: its message is the upstream's own text (the 522 page in
+// front of the project names its host, a constraint names our schema), and this list is drawn as it comes.
+const IMPORT_ROW_NOT_SAVED = 'This row could not be saved.';
+
 export async function bulkUpsertWarehouseCatalog(
+    organizationId: string,
     items: unknown,
     { offset = 0, limit = MAX_WAREHOUSE_IMPORT_BATCH_SIZE }: { offset?: number; limit?: number } = {},
 ): Promise<WarehouseCatalogImportProgress> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     if (!Array.isArray(items)) throw new Error('items must be an array.');
 
     const safeLimit = Math.max(1, Math.min(MAX_WAREHOUSE_IMPORT_BATCH_SIZE, Math.floor(limit) || MAX_WAREHOUSE_IMPORT_BATCH_SIZE));
@@ -671,7 +800,7 @@ export async function bulkUpsertWarehouseCatalog(
         const { data: existingRows, error } = await supabase
             .from('warehouse_catalog')
             .select('id, name, category, quality_label, unit, description, archived_at')
-            
+            .eq('organization_id', orgId)
             .in('name', sliceNames);
         if (error) throw error;
         for (const row of existingRows || []) {
@@ -685,6 +814,8 @@ export async function bulkUpsertWarehouseCatalog(
         try {
             const match = existingByKey.get(catalogIndexKey(item.name, item.qualityLabel));
             if (match) {
+                // An import can archive a line too. A failed close lands in this row's errors, the line unarchived.
+                if (item.archived && !match.archived_at) await closeSupplyAsksOfArchivedLine(orgId, match.id);
                 const { error } = await supabase.from('warehouse_catalog')
                     .update({
                         category: item.category,
@@ -694,15 +825,17 @@ export async function bulkUpsertWarehouseCatalog(
                         updated_at: new Date().toISOString(),
                     })
                     .eq('id', match.id)
-                    ;
+                    .eq('organization_id', orgId);
                 if (error) {
-                    errors.push({ index: absoluteIndex, name: item.name, reason: error.message });
+                    log.error('catalogue import: a row was not saved', { organizationId: orgId, index: absoluteIndex, err: error });
+                    errors.push({ index: absoluteIndex, name: item.name, reason: IMPORT_ROW_NOT_SAVED });
                     continue;
                 }
                 updated += 1;
             } else {
                 const { data, error } = await supabase.from('warehouse_catalog')
                     .insert({
+                        organization_id: orgId,
                         name: item.name,
                         category: item.category,
                         quality_label: item.qualityLabel,
@@ -713,7 +846,8 @@ export async function bulkUpsertWarehouseCatalog(
                     .select('id, name, quality_label')
                     .single();
                 if (error) {
-                    errors.push({ index: absoluteIndex, name: item.name, reason: error.message });
+                    log.error('catalogue import: a row was not saved', { organizationId: orgId, index: absoluteIndex, err: error });
+                    errors.push({ index: absoluteIndex, name: item.name, reason: IMPORT_ROW_NOT_SAVED });
                     continue;
                 }
                 if (data) {
@@ -725,7 +859,8 @@ export async function bulkUpsertWarehouseCatalog(
                 inserted += 1;
             }
         } catch (err) {
-            errors.push({ index: absoluteIndex, name: item.name, reason: err instanceof Error ? err.message : 'unknown error' });
+            log.error('catalogue import: a row was not saved', { organizationId: orgId, index: absoluteIndex, err });
+            errors.push({ index: absoluteIndex, name: item.name, reason: (err instanceof Error && !isOpaqueServerError(err) && err.message) || IMPORT_ROW_NOT_SAVED });
         }
     }
 
@@ -734,7 +869,7 @@ export async function bulkUpsertWarehouseCatalog(
 
     // Broadcast once on the final batch to avoid spamming realtime per slice.
     if (nextOffset === null && (inserted > 0 || updated > 0)) {
-        broadcastToOrg('warehouse:catalog_update', { bulk: true });
+        broadcastToOrg(orgId, 'warehouse:catalog_update', { bulk: true });
     }
 
     return {
@@ -760,21 +895,18 @@ export interface ListWarehouseStockOptions {
 }
 
 export async function listWarehouseStock(
+    organizationId: string,
     opts: ListWarehouseStockOptions = {},
 ): Promise<WarehouseStock[]> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     const limit = Math.min(Math.max(opts.limit ?? 1000, 1), 1000);
-    const offset = clampListOffset(opts.offset);
+    const offset = Math.max(opts.offset ?? 0, 0);
     let q = supabase.from('v_warehouse_stock_with_qty')
-        .select(`
-            id, catalog_id, location_id, notes, created_at, updated_at,
-            quantity_on_hand, quantity_reserved,
-            catalog:warehouse_catalog(id, name, category, quality_label, unit, description, archived_at, created_at, updated_at),
-            location:quartermaster_locations(id, name, type)
-        `)
-        ;
+        .select(WH_STOCK_SELECT)
+        .eq('organization_id', orgId);
     if (opts.catalogId != null) q = q.eq('catalog_id', opts.catalogId);
     if (opts.locationId != null) q = q.eq('location_id', opts.locationId);
-    q = q.order('updated_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + limit - 1);
+    q = q.order('updated_at', { ascending: false }).range(offset, offset + limit - 1);
     const { data, error } = await q;
     if (error && error.code === '42P01') return [];
     handleSupabaseError({ error, message: 'Failed to load warehouse stock' });
@@ -782,9 +914,11 @@ export async function listWarehouseStock(
 }
 
 export async function listWarehouseStockCount(
+    organizationId: string,
     opts: ListWarehouseStockOptions = {},
 ): Promise<number> {
-    let q = supabase.from('warehouse_stock').select('id', { count: 'exact', head: true });
+    const orgId = requireUuid(organizationId, 'organizationId');
+    let q = supabase.from('warehouse_stock').select('id', { count: 'exact', head: true }).eq('organization_id', orgId);
     if (opts.catalogId != null) q = q.eq('catalog_id', opts.catalogId);
     if (opts.locationId != null) q = q.eq('location_id', opts.locationId);
     const { count, error } = await q;
@@ -809,31 +943,53 @@ export interface WarehouseStockInput {
 
 /**
  * Materialise a platform commodity into the tenant warehouse_catalog so the
- * stock row's catalog_id FK is satisfied. Idempotent — if a custom row with
- * the same (name, quality_label) already exists for this org, reuses it
- * instead of inserting.
+ * stock row's catalog_id FK is satisfied. Idempotent.
+ *
+ * A line is looked up by its CATALOGUE KEY first — (org, platform_commodity_id, quality) — and
+ * only then by name, and a line created here carries the key. The name fallback never stamps a
+ * key onto a line the org typed itself: matching org lines to commodities is report-only
+ * (Logistics 21n, "never applied automatically"). The key is FK RESTRICT, so a commodity an org
+ * uses cannot be deleted from the game catalogue.
  */
 async function ensureCatalogFromPlatformCommodity(
+    organizationId: string,
     platformCommodityId: number,
     qualityLabel: string | null,
 ): Promise<number> {
+    if (!organizationId) throw new Error('ensureCatalogFromPlatformCommodity: organizationId is required');
     const { data: pc, error: pcErr } = await supabase
         .from('warehouse_platform_commodities')
         .select('id, name, is_fuel, is_refined, is_extractable, is_raw, is_mineral')
         .eq('id', platformCommodityId)
         .maybeSingle();
     handleSupabaseError({ error: pcErr, message: 'Failed to look up platform commodity' });
-    if (!pc) throw new Error('Platform commodity not found.');
+    if (!pc) throw new Error('That commodity is not in the game catalogue.');
 
     const name = (pc.name || '').trim();
-    if (!name) throw new Error('Platform commodity has no name.');
+    if (!name) throw new Error('That commodity has no name.');
 
-    // The (organization_id, name, COALESCE(quality_label, '')) unique index lets
-    // us reuse a matching row instead of inserting a duplicate.
+    // 1. By key. There is no unique index on (org, key, quality) — two lines may carry one key —
+    //    so take a live line first, then the oldest.
+    let byKey = supabase
+        .from('warehouse_catalog')
+        .select('id')
+        .eq('organization_id', organizationId)
+        .eq('platform_commodity_id', pc.id);
+    byKey = qualityLabel ? byKey.eq('quality_label', qualityLabel) : byKey.is('quality_label', null);
+    const { data: keyed, error: keyErr } = await byKey
+        .order('archived_at', { ascending: true, nullsFirst: true })
+        .order('id', { ascending: true })
+        .limit(1);
+    handleSupabaseError({ error: keyErr, message: 'Failed to look up existing catalog row' });
+    const keyedId = keyed?.[0]?.id;
+    if (keyedId !== undefined) return keyedId;
+
+    // 2. By name. The (organization_id, name, COALESCE(quality_label, '')) unique index lets
+    //    us reuse a matching row instead of inserting a duplicate (which it would refuse).
     const lookup = supabase
         .from('warehouse_catalog')
         .select('id')
-        
+        .eq('organization_id', organizationId)
         .eq('name', name);
     const { data: existing, error: lookupErr } = await (
         qualityLabel ? lookup.eq('quality_label', qualityLabel) : lookup.is('quality_label', null)
@@ -850,63 +1006,130 @@ async function ensureCatalogFromPlatformCommodity(
     const { data: created, error: insErr } = await supabase
         .from('warehouse_catalog')
         .insert({
+            organization_id: organizationId,
             name,
             category,
             quality_label: qualityLabel,
             unit: 'SCU',
             description: null,
+            platform_commodity_id: pc.id,
         })
         .select('id')
         .single();
     handleSupabaseError({ error: insErr, message: 'Failed to materialise platform commodity into catalog' });
-    broadcastToOrg('warehouse:catalog_update', { catalogId: created?.id });
-    return created!.id;
+    if (!created) throw new Error('Failed to materialise platform commodity into catalog');
+    broadcastToOrg(organizationId, 'warehouse:catalog_update', { catalogId: created.id });
+    return created.id;
 }
 
-export async function createWarehouseStock(input: WarehouseStockInput): Promise<WarehouseStock> {
+/** A line's note as sent: trimmed, blank none; anything but text or past STOCK_NOTES_MAX is refused in words, 400. */
+function stockNoteOf(organizationId: string, raw: unknown): string | null {
+    const problem = notesProblem(raw, STOCK_NOTES_MAX);
+    if (problem) throw refusedDenial(problem, { auditEvent: 'warehouse.stock.note_refused', httpStatus: 400, clientCode: 'STOCK_NOTE', fields: { organizationId } });
+    return notesOf(raw);
+}
+
+/**
+ * `warehouse:set_note` {stockId, notes}: a stock line's note written over, blank clearing it (the last one is not kept).
+ * One org-scoped write: a line that is missing or another org's is the ONE 404, and nothing is signalled.
+ */
+export async function setWarehouseStockNote(organizationId: string, stockId: unknown, rawNotes: unknown): Promise<void> {
+    if (!organizationId) throw new Error('setWarehouseStockNote: organizationId is required');
+    // Absent is never read as a clear: only null or a blank text is.
+    if (rawNotes === undefined) throw refusedDenial('Send the note, or a blank one to clear it.', { auditEvent: 'warehouse.stock.note_refused', httpStatus: 400, clientCode: 'STOCK_NOTE', fields: { organizationId } });
+    const notes = stockNoteOf(organizationId, rawNotes);
+    if (typeof stockId !== 'number' || !Number.isSafeInteger(stockId) || stockId <= 0) throw recordGoneDenial(organizationId, { stockId: auditId(stockId) });
+    const { data, error } = await supabase.from('warehouse_stock')
+        .update({ notes })
+        .eq('id', stockId)
+        .eq('organization_id', organizationId)
+        .select('id');
+    handleSupabaseError({ error, message: 'Failed to save the note' });
+    assertWroteRow(data, organizationId, { stockId });
+    broadcastToOrg(organizationId, 'warehouse:stock_update', { stockId });
+}
+
+/**
+ * A new stock line. The org keeps one line a commodity at a place (uq_warehouse_stock_org_catalog_location): where one is
+ * already there it is answered as it stands, its real figures and its own notes untouched, with `consolidated: true`.
+ */
+export async function createWarehouseStock(organizationId: string, input: WarehouseStockInput): Promise<WarehouseStock & { consolidated?: true }> {
+    // The note first: a refusal writes nothing, a materialised catalog line included.
+    const notes = stockNoteOf(organizationId, input.notes);
+    // location_id is a client-supplied single-column FK; the service-role key bypasses RLS, so
+    // confirm it belongs to this org before insert — otherwise a foreign location name leaks
+    // through the embed below. And that it is live — no new stock line at an archived place.
+    // Checked FIRST, so a refusal never leaves a freshly materialised catalog line behind.
+    if (input.locationId === null || input.locationId === undefined) throw new Error('Pick a place for this stock.');
+    await assertPlaceLive(organizationId, input.locationId);
+
     const catalogId = input.source === 'platform'
-        ? await ensureCatalogFromPlatformCommodity(input.catalogId, singleLine(input.qualityLabel) || null)
+        ? await ensureCatalogFromPlatformCommodity(organizationId, input.catalogId, input.qualityLabel?.trim() || null)
         : input.catalogId;
+
+    // catalog_id (custom path) is client-supplied too — same reasoning.
+    if (input.source !== 'platform') {
+        const { data: cat } = await supabase.from('warehouse_catalog').select('id')
+            .eq('id', catalogId).eq('organization_id', organizationId).maybeSingle();
+        if (!cat) throw new SecurityDenial('Catalog item does not belong to this organization.', { auditEvent: 'authz.cross_org.denied', fields: { organizationId, catalogId } });
+    }
 
     const { data, error } = await supabase.from('warehouse_stock')
         .insert({
+            organization_id: organizationId,
             catalog_id: catalogId,
             location_id: input.locationId,
-            notes: singleLine(input.notes) || null,
+            notes,
         })
         .select(`
-            id, catalog_id, location_id, notes, created_at, updated_at,
-            catalog:warehouse_catalog(id, name, category, quality_label, unit, description, archived_at, created_at, updated_at),
+            id, organization_id, catalog_id, location_id, notes, created_at, updated_at,
+            catalog:warehouse_catalog(${WH_CATALOG_COLS}),
             location:quartermaster_locations(id, name, type)
         `)
         .single();
+    if (error?.code === '23505') {
+        const { data: held, error: heldErr } = await supabase.from('v_warehouse_stock_with_qty')
+            .select(WH_STOCK_SELECT)
+            .eq('organization_id', organizationId)
+            .eq('catalog_id', catalogId)
+            .eq('location_id', input.locationId)
+            .maybeSingle();
+        handleSupabaseError({ error: heldErr, message: 'Failed to read the stock line already there' });
+        if (held) return { ...toStock(held as unknown as StockRow), consolidated: true };
+    }
     handleSupabaseError({ error, message: 'Failed to create warehouse stock' });
-    broadcastToOrg('warehouse:stock_update', { stockId: data?.id });
+    broadcastToOrg(organizationId, 'warehouse:stock_update', { stockId: data?.id });
     return toStock({ ...data, quantity_on_hand: 0, quantity_reserved: 0 } as unknown as StockRow);
 }
 
 /**
- * Hard-delete a stock row, its movement ledger, and any historical withdrawal
- * requests. Refuses to delete while the row has reserved quantity (open
- * withdrawals or open marketplace contracts) — the caller should resolve those
- * first. Marketplace listing/contract FKs to warehouse_stock are ON DELETE SET
- * NULL so historical contracts stay intact, just unlinked.
+ * Delete a stock row — only one with no history. The movement ledger and the withdrawal
+ * requests are never deleted, so a row with any movement or request (in any state) is refused;
+ * the way out is adjusting it to zero, which keeps the row and its history. Also refused while
+ * the row has reserved quantity (open withdrawals or marketplace contracts). Marketplace
+ * listing/contract FKs to warehouse_stock are ON DELETE SET NULL, so they only detach.
  */
-export async function deleteWarehouseStock(stockId: number): Promise<void> {
+export async function deleteWarehouseStock(organizationId: string, stockId: number): Promise<void> {
+    if (!organizationId) throw new Error('deleteWarehouseStock: organizationId is required');
     const { data: stockRow, error: lookupErr } = await supabase
         .from('warehouse_stock')
         .select('id')
         .eq('id', stockId)
-        
+        .eq('organization_id', organizationId)
         .maybeSingle();
     handleSupabaseError({ error: lookupErr, message: 'Failed to validate stock row' });
-    if (!stockRow) throw new Error('Stock row not found in this organization.');
+    if (!stockRow) {
+        throw new SecurityDenial('Stock row not found in this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, stockId },
+        });
+    }
 
     const { data: qtyRow, error: qtyErr } = await supabase
         .from('v_warehouse_stock_with_qty')
         .select('quantity_reserved')
         .eq('id', stockId)
-        
+        .eq('organization_id', organizationId)
         .maybeSingle();
     handleSupabaseError({ error: qtyErr, message: 'Failed to read stock reservations' });
     const reserved = Number(qtyRow?.quantity_reserved) || 0;
@@ -914,30 +1137,25 @@ export async function deleteWarehouseStock(stockId: number): Promise<void> {
         throw new Error(`Cannot delete: ${reserved} unit(s) are reserved by open withdrawals or marketplace contracts. Resolve those first.`);
     }
 
-    const { error: reqError } = await supabase.from('warehouse_requests')
-        .delete()
-        
-        .eq('stock_id', stockId);
-    handleSupabaseError({ error: reqError, message: 'Failed to delete withdrawal requests' });
+    if (await stockHasHistory(organizationId, [stockId])) {
+        throw new Error("This stock line has history, so it can't be deleted.");
+    }
 
-    const { error: movError } = await supabase.from('warehouse_movements')
-        .delete()
-        
-        .eq('stock_id', stockId);
-    handleSupabaseError({ error: movError, message: 'Failed to delete movement ledger' });
+    // A supply ask's key CASCADEs: its offers close and their owed rows resolve first, or the delete stops. Loaded here:
+    // logisticsSupply adds stock through this file.
+    const { closeSupplyAsksOfStocks } = await import('./logisticsSupply.js');
+    await closeSupplyAsksOfStocks(organizationId, [stockId]);
 
     const { error } = await supabase.from('warehouse_stock')
         .delete()
         .eq('id', stockId)
-        ;
+        .eq('organization_id', organizationId);
     handleSupabaseError({ error, message: 'Failed to delete warehouse stock' });
-    broadcastToOrg('warehouse:stock_update', { stockId });
-    // Request rows for this stock were cascade-deleted above — emit the
-    // request slice event too so per-slice refetching clients drop them.
-    broadcastToOrg('warehouse:request_update', {});
+    broadcastToOrg(organizationId, 'warehouse:stock_update', { stockId });
 }
 
 export async function adjustWarehouseStock(
+    organizationId: string,
     stockId: number,
     delta: number,
     reason: WarehouseMovementReason,
@@ -947,15 +1165,24 @@ export async function adjustWarehouseStock(
     if (!Number.isFinite(delta) || delta === 0) throw new Error('Delta must be a non-zero integer.');
     const allowed: WarehouseMovementReason[] = ['initial', 'adjust', 'restock', 'loss', 'destruction'];
     if (!allowed.includes(reason)) throw new Error(`Invalid adjustment reason: ${reason}`);
+    assertStockChange(organizationId, delta, { stockId: auditId(stockId) });
 
-    // Existence guard before calling the proc.
+    // Tenant-scope guard before calling the proc.
     const { data: row, error: lookupErr } = await supabase.from('warehouse_stock')
-        .select('id')
+        .select('id, organization_id, location_id')
         .eq('id', stockId)
-
+        .eq('organization_id', organizationId)
         .maybeSingle();
     handleSupabaseError({ error: lookupErr, message: 'Failed to validate stock row' });
-    if (!row) throw new Error('Stock row not found.');
+    if (!row) {
+        throw new SecurityDenial('Stock row not found in this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, stockId },
+        });
+    }
+    // Adding units puts stock at the row's place, which must be live. Taking units away is how
+    // an archived place's leftovers are written off, so a negative adjustment stays open.
+    if (delta > 0) await assertPlaceLive(organizationId, row.location_id);
 
     const { data, error } = await supabase.rpc('warehouse_adjust_stock', {
         p_stock_id: stockId,
@@ -964,59 +1191,63 @@ export async function adjustWarehouseStock(
         p_actor_id: actorUserId,
         p_notes: notes?.trim() || null,
     });
+    // 066's trigger: the place was archived between the check above and the write. Nothing was added; said in words, 409.
+    if (error?.code === 'P0001' && error.message === 'place_archived') {
+        throw new RenderableDenial('That place was archived a moment ago. Nothing was added.', {
+            auditEvent: 'places.archived_refused', outcome: 'refused', clientCode: 'PLACE_ARCHIVED', httpStatus: 409, fields: { organizationId, stockId },
+        });
+    }
+    throwIfLineFull(organizationId, error, { stockId });
     handleSupabaseError({ error, message: 'Failed to adjust warehouse stock' });
-    broadcastToOrg('warehouse:stock_update', { stockId });
+    broadcastToOrg(organizationId, 'warehouse:stock_update', { stockId });
     return data as string;
 }
 
 /**
- * The warehouse twin of setInventoryTotal: set a stock row to an ABSOLUTE on-hand total,
- * with the subtraction done server-side under the row lock rather than in the browser
- * against a frozen snapshot. WhAdjustStockDialog carried the identical stale-delta
- * defect, so shipping only the quartermaster half would have been half a fix.
- *
- * Returns the new movement id, or NULL when the row was ALREADY at the target — the
- * movements table has CHECK (delta <> 0), so a no-op must post nothing. Callers must
- * read null as success, not as a failed write.
+ * A member's supply landing on a stock line, reason `supply`, from lib/db/logisticsSupply.ts only (it holds the claim). A direct insert
+ * because `warehouse_adjust_stock` refuses this reason by name and 044 widened the column's CHECK, not that function;
+ * `warehouse:adjust_stock` keeps its own list, so no client can write this reason. The row's FK takes its key lock, so this waits on an
+ * era's lock on the stock row, and adding can never take a line below zero, the one thing the function's lock guards.
  */
-export async function setWarehouseStockTotal(
-    stockId: number,
-    targetTotal: number,
-    reason: WarehouseMovementReason,
-    actorUserId: number,
-    notes?: string | null,
-): Promise<string | null> {
-    const target = Math.trunc(Number(targetTotal));
-    if (!Number.isFinite(target) || target < 0) throw new Error('Target total must be a non-negative integer.');
-    if (target > MAX_STOCK_TOTAL) {
-        throw new Error(`Target total must not exceed ${MAX_STOCK_TOTAL}.`);
-    }
-    // 'initial' is excluded deliberately: a set-total is a correction to a row that
-    // already exists, never the seeding movement.
-    const allowed: WarehouseMovementReason[] = ['adjust', 'restock', 'loss', 'destruction'];
-    if (!allowed.includes(reason)) throw new Error(`Invalid adjustment reason: ${reason}`);
-
-    // Existence guard before calling the proc (mirrors adjustWarehouseStock).
+export async function addSupplyToStock(organizationId: string, stockId: number, quantity: number, actorUserId: number): Promise<string> {
+    if (!organizationId) throw new Error('addSupplyToStock: organizationId is required');
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error('A supply is a positive whole number.');
     const { data: row, error: lookupErr } = await supabase.from('warehouse_stock')
-        .select('id')
+        .select('id, location_id, catalog_id')
         .eq('id', stockId)
+        .eq('organization_id', organizationId)
         .maybeSingle();
     handleSupabaseError({ error: lookupErr, message: 'Failed to validate stock row' });
-    if (!row) throw new Error('Stock row not found.');
-
-    const { data, error } = await supabase.rpc('warehouse_set_stock_total', {
-        p_stock_id: stockId,
-        p_target_total: target,
-        p_reason: reason,
-        p_actor_id: actorUserId,
-        p_notes: notes?.trim() || null,
-    });
-    handleSupabaseError({ error, message: 'Failed to set warehouse stock total' });
-    broadcastToOrg('warehouse:stock_update', { stockId });
-    return (data as string | null) ?? null;
+    if (!row) {
+        throw new SecurityDenial('Stock row not found in this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, stockId },
+        });
+    }
+    await assertPlaceLive(organizationId, row.location_id);
+    // An archive landing during the receive's claim: nothing more lands on an archived commodity (the claim goes back, in words).
+    const { data: line, error: lineErr } = await supabase.from('warehouse_catalog').select('archived_at')
+        .eq('id', row.catalog_id).eq('organization_id', organizationId).maybeSingle();
+    handleSupabaseError({ error: lineErr, message: 'Failed to load the commodity' });
+    if ((line as { archived_at?: string | null } | null)?.archived_at) throw new Error('addSupplyToStock: the commodity is archived');
+    const { data, error } = await supabase.from('warehouse_movements').insert({
+        organization_id: organizationId,
+        stock_id: stockId,
+        delta: quantity,
+        reason: 'supply',
+        actor_user_id: actorUserId,
+    }).select('id').single();
+    throwIfLineFull(organizationId, error, { stockId });
+    handleSupabaseError({ error, message: 'Failed to add the supply' });
+    const { error: touchErr } = await supabase.from('warehouse_stock').update({ updated_at: new Date().toISOString() })
+        .eq('id', stockId).eq('organization_id', organizationId);
+    if (touchErr) log.warn('a stock line was not stamped after a supply', { organizationId, stockId, code: touchErr.code });
+    broadcastToOrg(organizationId, 'warehouse:stock_update', { stockId });
+    return (data as { id: string }).id;
 }
 
 export async function transferWarehouseStock(
+    organizationId: string,
     fromStockId: number,
     toStockId: number,
     quantity: number,
@@ -1024,14 +1255,24 @@ export async function transferWarehouseStock(
     notes?: string | null,
 ): Promise<string> {
     if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Quantity must be positive.');
+    assertStockChange(organizationId, quantity, { stockId: auditId(fromStockId) });
 
-    // Existence guard on both stocks.
+    // Tenant-scope both stocks.
     const { data: rows, error: lookupErr } = await supabase.from('warehouse_stock')
-        .select('id')
+        .select('id, organization_id, location_id')
         .in('id', [fromStockId, toStockId])
-        ;
+        .eq('organization_id', organizationId);
     handleSupabaseError({ error: lookupErr, message: 'Failed to validate transfer endpoints' });
-    if (!rows || rows.length !== 2) throw new Error('One or both stock rows not found.');
+    const target = rows?.find(r => String(r.id) === String(toStockId));
+    if (!rows || rows.length !== 2 || !target) {
+        throw new SecurityDenial('One or both stock rows not found in this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, fromStockId, toStockId },
+        });
+    }
+    // The units land at the target row's place, which must be live. The source may sit at an
+    // archived place — moving stock OUT is how one is emptied.
+    await assertPlaceLive(organizationId, target.location_id);
 
     const { data, error } = await supabase.rpc('warehouse_transfer_stock', {
         p_from_stock_id: fromStockId,
@@ -1040,8 +1281,9 @@ export async function transferWarehouseStock(
         p_actor_id: actorUserId,
         p_notes: notes?.trim() || null,
     });
+    throwIfLineFull(organizationId, error, { stockId: toStockId });
     handleSupabaseError({ error, message: 'Failed to transfer warehouse stock' });
-    broadcastToOrg('warehouse:stock_update', {});
+    broadcastToOrg(organizationId, 'warehouse:stock_update', {});
     return data as string;
 }
 
@@ -1059,20 +1301,13 @@ export interface MovementFilters {
     offset?: number;
 }
 
-/**
- * `viewerId` scopes the contract-linked fields. Pass undefined to withhold them from
- * everyone — which is what the caller does when the MARKETPLACE module is switched off,
- * since `warehouse:` and `marketplace:` are independently toggleable namespaces and
- * reaching marketplace data through a warehouse action would cross that gate. The gate
- * itself lives in api/actions/warehouse.ts, next to the other feature checks.
- */
-export async function listWarehouseMovements(filters: MovementFilters = {}, viewerId?: number): Promise<WarehouseMovement[]> {
+export async function listWarehouseMovements(organizationId: string, filters: MovementFilters = {}): Promise<WarehouseMovement[]> {
     // Embed the joined stock row (catalog + location) on each movement so the
     // movements tab no longer has to read warehouseStock from DataContext just
     // to resolve stockId → name/quality/location.
     let q = supabase.from('warehouse_movements')
         .select(`
-            id, stock_id, delta, reason, actor_user_id, related_request_id, related_movement_id, related_contract_id, notes, created_at,
+            id, organization_id, stock_id, delta, reason, actor_user_id, related_request_id, related_movement_id, related_contract_id, notes, created_at,
             actor:users!warehouse_movements_actor_user_id_fkey(id, name, avatar_url),
             stock:warehouse_stock(
                 id, catalog_id, location_id,
@@ -1080,7 +1315,7 @@ export async function listWarehouseMovements(filters: MovementFilters = {}, view
                 location:quartermaster_locations(id, name, type)
             )
         `)
-        
+        .eq('organization_id', organizationId)
         .order('created_at', { ascending: false });
 
     if (filters.stockId != null) q = q.eq('stock_id', filters.stockId);
@@ -1088,22 +1323,17 @@ export async function listWarehouseMovements(filters: MovementFilters = {}, view
     if (filters.actorUserId != null) q = q.eq('actor_user_id', filters.actorUserId);
     if (filters.sinceIso) q = q.gte('created_at', filters.sinceIso);
     if (filters.untilIso) q = q.lte('created_at', filters.untilIso);
-    // Clamp the client-supplied limit like the sibling list fns — a
-    // warehouse:view member could otherwise request a huge embedded-join page.
-    const moveLimit = Math.min(Math.max(filters.limit ?? 200, 1), 500);
-    const moveOffset = clampListOffset(filters.offset);
-    q = q.order('id', { ascending: false }).range(moveOffset, moveOffset + moveLimit - 1);
+    // Clamp the client-supplied limit/offset server-side. The legit client sends
+    // limit:200 (WarehouseView), so an uncapped .range() over this 3-table-embed
+    // query is a DoS lever for any warehouse:view member — mirror listWarehouseStock.
+    const limit = Math.min(Math.max(filters.limit ?? 200, 1), 500);
+    const offset = Math.max(filters.offset ?? 0, 0);
+    q = q.range(offset, offset + limit - 1);
 
     const { data, error } = await q;
     if (error && error.code === '42P01') return [];
     handleSupabaseError({ error, message: 'Failed to load warehouse movements' });
-    const rows = (data || []) as unknown as MovementRow[];
-
-    const contractIds = viewerId == null
-        ? []
-        : rows.map((r) => r.related_contract_id).filter((id): id is string => !!id);
-    const visible = await filterContractIdsForParty(contractIds, viewerId as number);
-    return rows.map((r) => toMovement(r, visible));
+    return ((data || []) as unknown as MovementRow[]).map(toMovement);
 }
 
 // ---------------------------------------------------------------------------
@@ -1117,197 +1347,594 @@ export interface WithdrawalRequestInput {
     reasonNotes?: string | null;
 }
 
-export async function createWithdrawalRequest(
-    requesterUserId: number,
-    input: WithdrawalRequestInput,
-): Promise<WarehouseRequest> {
-    if (!Number.isFinite(input.requestedQuantity) || input.requestedQuantity <= 0) {
-        throw new Error('Requested quantity must be positive.');
-    }
-    const requestedQuantity = Math.trunc(input.requestedQuantity);
-    const allowed: WarehouseReasonCategory[] = ['sale', 'craft', 'transport', 'other'];
-    if (!allowed.includes(input.reasonCategory)) throw new Error(`Invalid reason category: ${input.reasonCategory}`);
+/**
+ * An allied org's kit ask (lib/db/alliances/kit.ts only, every field server-derived): the asking org, its label on our
+ * queue and the kit term it asked under (035's key holds the term to one granted by this org to that org).
+ */
+export interface OrgRequester { orgId: string; label: string; termId: string }
 
-    // A pending/approved request's requested_quantity feeds the view-computed
-    // v_warehouse_stock_with_qty.quantity_reserved (schema.sql), which is
-    // consumed server-side — deleteWarehouseStock() refuses to delete while
-    // reserved > 0, and managers see available = on_hand − reserved. An
-    // unbounded requestedQuantity would therefore let any warehouse:request
-    // holder pin ANY stock row against deletion and drive its availability
-    // negative (and could overflow the view's integer SUM). Bound the new
-    // reservation by AVAILABILITY (on_hand − already-reserved), not raw on_hand:
-    // otherwise N rate-limited requests could each individually pass an on-hand
-    // check yet inflate aggregate quantity_reserved well beyond what physically
-    // exists. Read both figures from the same explicit-column qty view BEFORE the
-    // insert and reject a non-existent stock id explicitly (don't rely on the FK).
-    const { data: stockQty, error: stockErr } = await supabase
-        .from('v_warehouse_stock_with_qty')
-        .select('id, quantity_on_hand, quantity_reserved')
-        .eq('id', input.stockId)
-        .maybeSingle();
-    handleSupabaseError({ error: stockErr, message: 'Failed to validate stock row' });
-    if (!stockQty) throw new Error('Stock row not found.');
-    const onHand = Number(stockQty.quantity_on_hand) || 0;
-    const reserved = Number(stockQty.quantity_reserved) || 0;
-    const available = onHand - reserved;
-    if (requestedQuantity > available) {
-        // Keep the plain "only N on hand" wording when nothing is reserved yet
-        // (the availability ceiling reduces to on-hand); surface the breakdown
-        // only once existing reservations are what's constraining the request.
-        throw new Error(
-            reserved > 0
-                ? `Cannot reserve ${requestedQuantity} unit(s): only ${available} available (${onHand} on hand, ${reserved} already reserved).`
-                : `Cannot reserve ${requestedQuantity} unit(s): only ${onHand} on hand.`,
-        );
+/** The words a member's withdrawal ask is refused in. */
+export const WITHDRAWAL_ASK_WORDS = Object.freeze({
+    tooMany: `You have ${MEMBER_OPEN_ASKS_MAX} withdrawal asks waiting. Wait for some to be decided, or withdraw one, before asking again.`,
+    unchecked: "We couldn't check your open asks just now. Try again.",
+    tooMuch: 'That is more than is free right now. Ask for less.',
+});
+
+const askOverCap = (organizationId: string, userId: number) =>
+    refusedDenial(WITHDRAWAL_ASK_WORDS.tooMany, { auditEvent: 'warehouse.withdrawal.open_cap', httpStatus: 409, clientCode: 'WITHDRAWAL_OPEN_CAP', fields: { organizationId, userId } });
+const askNotOurStock = (organizationId: string, stockId: unknown) =>
+    new SecurityDenial('Stock does not belong to this organization.', { auditEvent: 'authz.cross_org.denied', fields: { organizationId, stockId: auditId(stockId) } });
+const askOverFree = (organizationId: string, stockId: number) =>
+    refusedDenial(WITHDRAWAL_ASK_WORDS.tooMuch, { auditEvent: 'warehouse.withdrawal.over_free', httpStatus: 409, clientCode: 'WITHDRAWAL_OVER_FREE', fields: { organizationId, stockId } });
+
+let askRoutineMissingSaid = false;
+
+/**
+ * 075's warehouse_ask_withdrawal: the ask as filed, its refusals in the same words as the path below, or null while the routine is
+ * absent (42883 / PGRST202, logged once). Any other error throws: whether the ask was filed is then unknown, so it is never sent again
+ * by the other path. The row is built from what was sent and what the routine says it wrote.
+ */
+async function askUnderLock(organizationId: string, member: number | null, input: WithdrawalRequestInput, org: OrgRequester | undefined): Promise<RequestRow | null> {
+    if (typeof input.stockId !== 'number' || !Number.isSafeInteger(input.stockId)) throw askNotOurStock(organizationId, input.stockId);
+    const notes = notesOf(input.reasonNotes);
+    const { data, error } = await supabase.rpc('warehouse_ask_withdrawal', {
+        p_org: organizationId, p_stock: input.stockId, p_quantity: input.requestedQuantity, p_category: input.reasonCategory,
+        // A null is SQL's NULL; the generated Args type them as never null.
+        p_notes: notes as string, p_member: member as number, p_member_max: MEMBER_OPEN_ASKS_MAX,
+        p_asking_org: (org?.orgId ?? null) as string, p_asking_label: (org?.label ?? null) as string, p_term: (org?.termId ?? null) as string,
+    });
+    if (error && (error.code === '42883' || error.code === 'PGRST202')) {
+        if (!askRoutineMissingSaid) log.info('withdrawal asks: warehouse_ask_withdrawal is not there yet (075); filed without the lock', { code: error.code });
+        askRoutineMissingSaid = true;
+        return null;
     }
+    handleSupabaseError({ error, message: 'Failed to submit withdrawal request' });
+    const out = (data ?? {}) as { result?: unknown; id?: unknown; status?: unknown; created_at?: unknown; updated_at?: unknown };
+    if (out.result === 'too_many' && member !== null) throw askOverCap(organizationId, member);
+    if (out.result === 'no_stock') throw askNotOurStock(organizationId, input.stockId);
+    if (out.result === 'over_free') throw askOverFree(organizationId, input.stockId);
+    if (out.result !== 'filed' || typeof out.id !== 'string') throw new Error('Failed to submit withdrawal request');
+    return {
+        id: out.id, organization_id: organizationId, stock_id: input.stockId, requested_by_user_id: member,
+        requester_org_id: org?.orgId ?? null, requester_label: org?.label ?? null,
+        requested_quantity: input.requestedQuantity, reason_category: input.reasonCategory, reason_notes: notes,
+        status: String(out.status), created_at: String(out.created_at), updated_at: String(out.updated_at),
+    } as RequestRow;
+}
+
+export async function createWithdrawalRequest(
+    organizationId: string,
+    // Null only with `opts.requesterOrg`: an org asks, never a member of ours (035's CHECK: exactly one of the two).
+    requesterUserId: number | null,
+    input: WithdrawalRequestInput,
+    opts: { requesterOrg?: OrgRequester } = {},
+): Promise<WarehouseRequest> {
+    const org = opts.requesterOrg;
+    if ((requesterUserId === null) !== (org !== undefined)) throw new Error('createWithdrawalRequest: one requester, a member or an org');
+    if (org && org.orgId === organizationId) throw new Error('createWithdrawalRequest: an org asks only another org\'s queue, for itself');
+    // A whole number, bounded above as supply's quantities are (v_warehouse_stock_with_qty sums a line's open asks as an integer).
+    const quantityWrong = supplyQuantityProblem(input.requestedQuantity);
+    if (quantityWrong) throw refusedDenial(quantityWrong, { auditEvent: 'warehouse.withdrawal.quantity_refused', httpStatus: 400, clientCode: 'WITHDRAWAL_QUANTITY', fields: { organizationId } });
+    const allowed: WarehouseReasonCategory[] = ['sale', 'craft', 'transport', 'other'];
+    if (!allowed.includes(input.reasonCategory)) throw new Error('Pick a reason from the list.');
+    // The notes every Withdrawals reader and every manager's queue carry, bounded (never cut) before any read.
+    const notesWrong = notesProblem(input.reasonNotes, WITHDRAWAL_NOTES_MAX);
+    if (notesWrong) throw refusedDenial(notesWrong, { auditEvent: 'warehouse.withdrawal.notes_refused', httpStatus: 400, clientCode: 'WITHDRAWAL_NOTES', fields: { organizationId } });
+    // 075: the open asks counted, the line locked, what is free read and the ask written in one call, so asks made at the same
+    // moment can't over-hold a line. Null while the database has no such routine: the reads and the insert below do it, unlocked.
+    const filed = await askUnderLock(organizationId, requesterUserId, input, org);
+    if (filed) {
+        broadcastToOrg(organizationId, 'warehouse:request_update', { requestId: filed.id });
+        return toRequest(filed);
+    }
+    // A member's open asks are bounded at the source (each owes every manager a notice). An allied org's ask is
+    // bounded by its own door (lib/db/alliances/kit.ts). A count that fails is not "none": refused in words.
+    if (requesterUserId !== null) {
+        const { count, error: countErr } = await supabase.from('warehouse_requests')
+            .select('id', { count: 'exact', head: true })
+            .eq('organization_id', organizationId)
+            .eq('requested_by_user_id', requesterUserId)
+            .in('status', ['pending', 'approved']);
+        if (countErr || typeof count !== 'number') throw new Error(WITHDRAWAL_ASK_WORDS.unchecked);
+        if (count >= MEMBER_OPEN_ASKS_MAX) {
+            throw askOverCap(organizationId, requesterUserId);
+        }
+    }
+
+    // stock_id is a client-supplied single-column FK and the service-role key
+    // bypasses RLS, so confirm the stock row belongs to this org before insert —
+    // mirrors createWarehouseStock above. Otherwise a member can enumerate a
+    // foreign org's sequential stock ids, leaking its catalog/location names
+    // through the FK embeds on read-back (listWithdrawalRequests /
+    // getWithdrawalRequest) and polluting this org's withdrawal queue.
+    const { data: stock, error: stockErr } = await supabase.from('v_warehouse_stock_with_qty').select('id, quantity_on_hand, quantity_reserved')
+        .eq('id', input.stockId).eq('organization_id', organizationId).maybeSingle();
+    handleSupabaseError({ error: stockErr, message: 'Failed to read the stock' });
+    if (!stock) throw askNotOurStock(organizationId, input.stockId);
+    // Never past what is free (on hand less what open asks and agreed sales hold), as the ask dialogs and the kit door hold it: an
+    // ask above it could not be met and would hold the whole line from everyone else. The words give no figure.
+    if (input.requestedQuantity > Number(stock.quantity_on_hand ?? 0) - Number(stock.quantity_reserved ?? 0)) throw askOverFree(organizationId, input.stockId);
 
     const { data, error } = await supabase.from('warehouse_requests')
         .insert({
+            organization_id: organizationId,
             stock_id: input.stockId,
             requested_by_user_id: requesterUserId,
-            requested_quantity: requestedQuantity,
+            ...(org ? { requester_org_id: org.orgId, requester_label: org.label, alliance_term_id: org.termId } : {}),
+            requested_quantity: input.requestedQuantity,
             reason_category: input.reasonCategory,
-            reason_notes: input.reasonNotes?.trim() || null,
+            reason_notes: notesOf(input.reasonNotes),
         })
         .select(`
-            id, stock_id, requested_by_user_id, requested_quantity, reason_category, reason_notes, status, approved_by_user_id, approved_at, fulfilled_movement_id, fulfilled_at, denial_reason, created_at, updated_at,
+            id, organization_id, stock_id, requested_by_user_id, requester_org_id, requester_label, requested_quantity, reason_category, reason_notes, status, approved_by_user_id, approved_at, fulfilled_movement_id, fulfilled_at, denial_reason, created_at, updated_at,
             requested_by:users!warehouse_requests_requested_by_user_id_fkey(id, name, avatar_url)
         `)
         .single();
     handleSupabaseError({ error, message: 'Failed to submit withdrawal request' });
     if (!data) throw new Error('Failed to submit withdrawal request');
-    broadcastToOrg('warehouse:request_update', { requestId: data.id });
-    // A new pending request raises the stock row's view-computed
-    // quantity_reserved — emit the stock slice event so remote clients
-    // (which refetch per-slice) see the new Reserved count.
-    broadcastToOrg('warehouse:stock_update', {});
+    broadcastToOrg(organizationId, 'warehouse:request_update', { requestId: data.id });
     return toRequest(data as unknown as RequestRow);
 }
 
+/**
+ * An allied org's kit ask names its org (id and label) only to a reader that org is not withheld from
+ * (alliances/reads/partners.ts orgsWithheldFrom, our Intelligence's own readers; a reader who cannot be placed is the
+ * narrowest). A withheld asker keeps `orgAsk` and loses its id, and its label is PARTNER_WITHHELD_LABEL (the stored label
+ * is never rewritten): no name and no id that resolves to one through the directory. One sight read for the page; one that
+ * fails draws every asker withheld (fail closed, logged), never a name on a guess. A page with no org ask reads nothing
+ * more.
+ */
+async function withholdAskers(organizationId: string, viewer: IntelReaderSource | null | undefined, rows: WarehouseRequest[]): Promise<WarehouseRequest[]> {
+    const askers = rows.map((r) => r.requesterOrgId).filter((id): id is string => !!id);
+    if (askers.length === 0) return rows;
+    let withheld: Set<string> | null;
+    try {
+        withheld = await orgsWithheldFrom(organizationId, viewer, askers);
+    } catch (err) {
+        log.warn('warehouse: whether the asking orgs are withheld could not be read; each drawn as another org', { organizationId, err });
+        withheld = null;
+    }
+    for (const r of rows) {
+        if (r.requesterOrgId && (withheld === null || withheld.has(r.requesterOrgId.toLowerCase()))) {
+            r.requesterOrgId = null;
+            r.requesterLabel = PARTNER_WITHHELD_LABEL;
+        }
+    }
+    return rows;
+}
+
+/** The statuses a withdrawal ends in (Withdrawals › History's rows, warehouseModel isClosed). */
+const WH_CLOSED_STATUSES: ReadonlyArray<WarehouseRequestStatus> = ['fulfilled', 'denied', 'cancelled'];
+
 export interface RequestFilters {
-    status?: WarehouseRequestStatus | 'open';
+    status?: WarehouseRequestStatus | 'open' | 'closed';
     requesterUserId?: number;
     stockId?: number;
     limit?: number;
 }
 
-export async function listWithdrawalRequests(filters: RequestFilters = {}): Promise<WarehouseRequest[]> {
+/** `viewer`: the reader (the session's member); an allied org withheld from them is not named (withholdAskers). */
+export async function listWithdrawalRequests(organizationId: string, filters: RequestFilters, viewer: IntelReaderSource | null | undefined): Promise<WarehouseRequest[]> {
     // Embed the joined stock row (catalog + location) on each request so the
     // withdrawals tab no longer has to read warehouseStock from DataContext
     // to render a request card. The computed quantity_on_hand isn't available
     // through PostgREST's FK-embed mechanism (the view lacks an FK comment),
     // so we hydrate it in a follow-up bulk query against the qty view.
     let q = supabase.from('warehouse_requests')
-        .select(`
-            id, stock_id, requested_by_user_id, requested_quantity, reason_category, reason_notes, status, approved_by_user_id, approved_at, fulfilled_movement_id, fulfilled_at, denial_reason, created_at, updated_at,
-            requested_by:users!warehouse_requests_requested_by_user_id_fkey(id, name, avatar_url),
-            stock:warehouse_stock!warehouse_requests_stock_id_fkey(
-                id, catalog_id, location_id,
-                catalog:warehouse_catalog(id, name, category, quality_label, unit),
-                location:quartermaster_locations(id, name, type)
-            )
-        `)
-        
+        .select(WH_REQUEST_SELECT)
+        .eq('organization_id', organizationId)
         .order('created_at', { ascending: false });
 
     if (filters.status === 'open') {
         q = q.in('status', ['pending', 'approved']);
+    } else if (filters.status === 'closed') {
+        // History's window is closed asks only, so a busy org's open ones never fill it.
+        q = q.in('status', [...WH_CLOSED_STATUSES]);
     } else if (filters.status) {
         q = q.eq('status', filters.status);
     }
     if (filters.requesterUserId != null) q = q.eq('requested_by_user_id', filters.requesterUserId);
     if (filters.stockId != null) q = q.eq('stock_id', filters.stockId);
-    // Apply the clamped default UNCONDITIONALLY — an absent limit must not return
-    // all rows unbounded (sibling fns clamp to 500).
-    q = q.order('id', { ascending: false }).limit(Math.min(Math.max(filters.limit ?? 200, 1), 500));
+    // Always apply a clamped cap (not only when the client sends a limit) so the list
+    // can't be forced unbounded — previously a missing limit returned every row.
+    q = q.limit(Math.min(Math.max(filters.limit ?? 1000, 1), 1000));
 
     const { data, error } = await q;
     if (error && error.code === '42P01') return [];
     handleSupabaseError({ error, message: 'Failed to load withdrawal requests' });
-    const rows = ((data || []) as unknown as RequestRow[]).map(toRequest);
+    return finishRequests(organizationId, ((data || []) as unknown as RequestRow[]).map(toRequest), viewer);
+}
+
+/** A page of Warehouse History (`warehouse:list_withdrawals` paged): closed asks, newest first, and the key to the next. */
+export interface WithdrawalHistoryPage { rows: WarehouseRequest[]; next: HistoryCursor<string> | null; meta: ListMeta }
+
+/**
+ * The closed asks alone (WH_CLOSED_STATUSES), newest first, keyset on (created_at, id); a term keeps the asks to one of this
+ * org's members who asked or a stock line whose item it names, in SQL (an allied org's label is never searched: it may be
+ * withheld from this reader). `next` is null only when no closed ask lies past the page. The gate (warehouse:view) is the
+ * handler's; the on-hand figures and the withheld askers as on every list read. `requester` keeps the page to one member's own
+ * asks (Withdrawals › Mine: the session's member, set by the handler, never sent).
+ */
+export async function listClosedWithdrawalsPage(
+    organizationId: string,
+    opts: { cursor: HistoryCursor<string> | null; term: string | null; limit?: unknown; requester?: number | null },
+    viewer: IntelReaderSource | null | undefined,
+): Promise<WithdrawalHistoryPage> {
+    if (!organizationId) throw new Error('listClosedWithdrawalsPage: organizationId is required');
+    const size = historyPageSize(opts.limit);
+    let match: string | null = null;
+    if (opts.term) {
+        const like = likeOf(opts.term);
+        const [members, lines] = await Promise.all([
+            membersMatching(organizationId, opts.term),
+            idsMatching([
+                supabase.from('warehouse_stock').select('id, catalog:warehouse_catalog!inner(name)')
+                    .eq('organization_id', organizationId).ilike('catalog.name', like).order('id', { ascending: true }).limit(HISTORY_MATCH_MAX + 1),
+            ], 'Failed to search the stock'),
+        ]);
+        match = matchArms([['requested_by_user_id', members], ['stock_id', lines]]);
+        if (match === null) return { rows: [], next: null, meta: listMetaOf([], size) };
+    }
+    let q = supabase.from('warehouse_requests')
+        .select(WH_REQUEST_SELECT)
+        .eq('organization_id', organizationId)
+        .in('status', [...WH_CLOSED_STATUSES]);
+    if (opts.requester != null) q = q.eq('requested_by_user_id', opts.requester);
+    if (match) q = q.or(match);
+    if (opts.cursor) q = q.or(afterHistoryCursor(opts.cursor));
+    const { data, error } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(size + 1);
+    handleSupabaseError({ error, message: 'Failed to load the withdrawal history' });
+    const read = (data ?? []) as unknown as RequestRow[];
+    const rows = await finishRequests(organizationId, read.slice(0, size).map(toRequest), viewer);
+    return { rows, next: nextHistoryCursor(read, size), meta: listMetaOf(rows, size, (r) => r.createdAt) };
+}
+
+/** The list reads' last step: each row's stock on hand, then the allied askers withheld from this viewer. */
+async function finishRequests(organizationId: string, rows: WarehouseRequest[], viewer: IntelReaderSource | null | undefined): Promise<WarehouseRequest[]> {
     if (rows.length === 0) return rows;
 
-    // Hydrate quantity_on_hand for the unique stocks involved.
     const stockIds = Array.from(new Set(rows.map((r) => r.stockId)));
-    const { data: qtyRows } = await supabase
+    const { data: qtyRows, error: qtyErr } = await supabase
         .from('v_warehouse_stock_with_qty')
         .select('id, quantity_on_hand')
-        
-        .in('id', stockIds);
+        .eq('organization_id', organizationId)
+        .in('id', stockIds)
+        .limit(stockIds.length);
+    handleSupabaseError({ error: qtyErr, message: 'Failed to load stock on hand' });
     const qtyById = new Map<number, number>();
     for (const q of (qtyRows || [])) qtyById.set(q.id, Number(q.quantity_on_hand) || 0);
     for (const r of rows) {
         if (r.stock) r.stock.quantityOnHand = qtyById.get(r.stockId) ?? 0;
     }
-    return rows;
+    return withholdAskers(organizationId, viewer, rows);
 }
 
-export async function approveWithdrawalRequest(requestId: string, actorUserId: number): Promise<void> {
-    const { error } = await supabase.from('warehouse_requests')
+// --- The search's Warehouse leg -------------
+// A commodity is found by its name on a live catalogue line, as the Stock list shows it, and read as ONE statement: every
+// stock line of the org on such a commodity, with the view's own on hand and the line's level (019 logistics_short's floor),
+// grouped into one item with its depots (lib/logistics/stockItems.ts). Warehouse rows carry no per-row gate past
+// warehouse:view, so the org scope is the whole row gate. Every word is matched in SQL, so nothing past the cut is
+// unfiltered; past STOCK_SEARCH_READ_MAX lines a depot's figure could be short, so the read fails, never a floor drawn as a
+// count. A failure throws with the PostgREST code alone (the message can quote the filter, and with it the term).
+
+/** The column a stock search matches in the Warehouse: the commodity's name. */
+export const WAREHOUSE_SEARCH_COLUMNS: readonly string[] = Object.freeze(['warehouse_catalog.name']);
+
+const WH_STOCK_SEARCH_SELECT = 'id, catalog_id, location_id, quantity_on_hand, min_level, updated_at, catalog:warehouse_catalog!inner(id, name, unit, archived_at), location:quartermaster_locations(id, name, archived_at)';
+
+interface WarehouseSearchLine {
+    id: number; catalog_id: number | null; location_id: number | null; quantity_on_hand: number | null; min_level: number | null; updated_at: string | null;
+    catalog: { id: number; name: string; unit: string | null } | null;
+    location: { id: number; name: string; archived_at: string | null } | null;
+}
+
+function warehouseStockItems(rows: readonly WarehouseSearchLine[]): StockItem[] {
+    return stockItemsOf(rows.filter((r) => r.catalog !== null && r.catalog_id !== null).map((r): StockLine => ({
+        item: `wh-${r.catalog_id}`, store: 'warehouse', name: r.catalog?.name ?? '', unit: r.catalog?.unit ?? null,
+        placeId: r.location?.id ?? r.location_id, place: r.location?.name ?? null, placeLive: r.location !== null && r.location.archived_at === null,
+        quantity: Number(r.quantity_on_hand ?? 0), floor: r.min_level ?? null, at: r.updated_at,
+    })));
+}
+
+/** The org's commodities whose name holds every word (live catalogue lines), each with its depots and floors. One statement. */
+export async function searchWarehouseStockItems(organizationId: string, words: readonly string[]): Promise<StockItem[]> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    if (words.length === 0) return [];
+    let q = supabase.from('v_warehouse_stock_with_qty').select(WH_STOCK_SEARCH_SELECT).eq('organization_id', orgId).is('catalog.archived_at', null);
+    for (const w of words) q = q.ilike('catalog.name', `%${escapeLikePattern(w)}%`);
+    return warehouseStockItems(stockSearchRows<WarehouseSearchLine>(await q.order('id', { ascending: true }).limit(STOCK_SEARCH_READ_MAX), 'the stock searched'));
+}
+
+/** The same items by commodity id, for the recents' re-check: the same select and rule, no words. */
+export async function readWarehouseStockItems(organizationId: string, catalogIds: readonly number[]): Promise<StockItem[]> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    if (catalogIds.length === 0) return [];
+    const q = supabase.from('v_warehouse_stock_with_qty').select(WH_STOCK_SEARCH_SELECT).eq('organization_id', orgId).is('catalog.archived_at', null)
+        .in('catalog_id', [...catalogIds]);
+    return warehouseStockItems(stockSearchRows<WarehouseSearchLine>(await q.order('id', { ascending: true }).limit(STOCK_SEARCH_READ_MAX), 'the stock checked'));
+}
+
+// --- Realtime by-id detail fetchers (Phase 4 targeted hydration) -----------
+// Each returns the single list-shaped row with FULL read-parity to its list
+// fetcher (same shared SELECT + org scope). Returns null for a genuine
+// not-found (deleted → client removes locally); THROWS on any other error so
+// the client self-heals via a full refetch. Warehouse rows are org-only with no
+// per-row clearance filter, so .eq(id).eq(organization_id) is exact parity.
+
+export async function getWarehouseCatalogItem(organizationId: string, id: number): Promise<WarehouseCatalogItem | null> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    const { data, error } = await supabase.from('warehouse_catalog')
+        .select(WH_CATALOG_READ)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .maybeSingle();
+    if (error) throw error;
+    return data ? toCatalogItem(data as unknown as CatalogRow) : null;
+}
+
+export async function getWarehouseStockRow(organizationId: string, id: number): Promise<WarehouseStock | null> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    const { data, error } = await supabase.from('v_warehouse_stock_with_qty')
+        .select(WH_STOCK_SELECT)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .maybeSingle();
+    if (error) throw error;
+    return data ? toStock(data as unknown as StockRow) : null;
+}
+
+/** `viewer`: as listWithdrawalRequests (read-parity: the same asker withheld from the same reader). */
+export async function getWithdrawalRequest(organizationId: string, id: string, viewer: IntelReaderSource | null | undefined): Promise<WarehouseRequest | null> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    const { data, error } = await supabase.from('warehouse_requests')
+        .select(WH_REQUEST_SELECT)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        // Read-parity with the slice's load query (listWithdrawalRequests
+        // {status:'open'}): the warehouseRequests slice holds OPEN requests
+        // only, so a deny/cancel/fulfil transition must resolve to null here →
+        // the client REMOVES the row instead of upserting a terminal-status row
+        // the list would never have shown.
+        .in('status', ['pending', 'approved'])
+        .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const row = toRequest(data as unknown as RequestRow);
+    // Hydrate quantity_on_hand for the embedded stock (same as the list path).
+    if (row.stock) {
+        const { data: qty, error: qtyErr } = await supabase
+            .from('v_warehouse_stock_with_qty')
+            .select('id, quantity_on_hand')
+            .eq('organization_id', orgId)
+            .eq('id', row.stockId)
+            .maybeSingle();
+        if (qtyErr) throw qtyErr;
+        row.stock.quantityOnHand = qty ? (Number(qty.quantity_on_hand) || 0) : 0;
+    }
+    return (await withholdAskers(orgId, viewer, [row]))[0];
+}
+
+// The three exits of `pending` return WHETHER A ROW MOVED. Each is a
+// status-guarded UPDATE, so a foreign, unknown or already-moved id matches zero
+// rows and — with a bare `.update()` — returns normally, exactly like success.
+// The action handler resolves every manager's owed-work row for the subject
+// after the call, so a no-op that reads as success let a Member clear another
+// member's still-pending request out of every inbox with two permitted calls
+// (`warehouse:list_withdrawals` + `warehouse:cancel_withdrawal`, both seeded
+// Member defaults) and no audit. `.select('id')` makes the row count visible;
+// the handler gates the resolve (and the emit stays on the true path only).
+/**
+ * What a decision did: whether a row moved, and whom to tell (the requester) — and, on an approval, how much. An
+ * allied org's ask has no member requester (`requestedByUserId` null) and names the asking org instead, which the
+ * handler tells (alliance_kit_decided), never a member id of 0.
+ */
+export type WithdrawalDecision =
+    | { applied: true; requestedByUserId: number | null; requesterOrgId: string | null; requested: number; approved: number }
+    | { applied: false };
+
+const requesterOf = (row: { requested_by_user_id: number | null; requester_org_id?: string | null }): { requestedByUserId: number | null; requesterOrgId: string | null } => ({
+    requestedByUserId: row.requested_by_user_id === null || row.requested_by_user_id === undefined ? null : Number(row.requested_by_user_id),
+    requesterOrgId: row.requester_org_id ?? null,
+});
+
+/**
+ * `warehouse:approve_withdrawal`: all of it, or PART of it, clamped on the SERVER — the amount is a whole number
+ * from 1 to what was asked (`clampApproval`; above is cut to the ask) and must be on the shelf now (on hand − what
+ * OTHER open requests hold); below the ask a reason (1–300) is required and stored as the request's reason. One
+ * conditional UPDATE on `status = 'pending'` AND the requested quantity it read, so a request that moved or changed
+ * in between is not approved.
+ */
+export async function approveWithdrawalRequest(
+    organizationId: string,
+    requestId: string,
+    actorUserId: number,
+    opts: { approvedQuantity?: unknown; reason?: unknown } = {},
+): Promise<WithdrawalDecision> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    const { data: req, error: readErr } = await supabase.from('warehouse_requests')
+        .select('id, stock_id, status, requested_quantity, requested_by_user_id, requester_org_id')
+        .eq('id', requestId)
+        .eq('organization_id', orgId)
+        .maybeSingle();
+    handleSupabaseError({ error: readErr, message: 'Failed to load withdrawal request' });
+    if (!req || req.status !== 'pending') return { applied: false };
+    const requested = Number(req.requested_quantity);
+    const approved = clampApproval(requested, opts.approvedQuantity);
+    if (approved === null) throw new Error('Approve at least 1.');
+    let reason: string | null = null;
+    if (approved < requested) {
+        const problem = reasonProblem(opts.reason, WITHDRAWAL_REASON_MAX);
+        if (problem) throw new Error(`Say why the rest was not approved. ${problem === 'Say why.' ? '' : problem}`.trim());
+        reason = String(opts.reason).trim();
+    }
+    // On the shelf for THIS request: on hand minus what the other open requests and agreed sales hold (the view's
+    // reserved figure counts this request at its ask, so it is added back).
+    const { data: qty, error: qtyErr } = await supabase.from('v_warehouse_stock_with_qty')
+        .select('quantity_on_hand, quantity_reserved')
+        .eq('organization_id', orgId)
+        .eq('id', req.stock_id)
+        .maybeSingle();
+    handleSupabaseError({ error: qtyErr, message: 'Failed to load stock on hand' });
+    if (!qty) throw new Error('That stock line is no longer available.');
+    const free = Number(qty.quantity_on_hand ?? 0) - Number(qty.quantity_reserved ?? 0) + requested;
+    if (approved > free) throw new Error(`Only ${Math.max(free, 0)} can be approved from what is on the shelf now.`);
+    const now = new Date().toISOString();
+    const { data, error } = await supabase.from('warehouse_requests')
         .update({
             status: 'approved',
+            approved_quantity: approved,
+            denial_reason: reason,
             approved_by_user_id: actorUserId,
-            approved_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
+            approved_at: now,
+            updated_at: now,
         })
         .eq('id', requestId)
-        
-        .eq('status', 'pending');
+        .eq('organization_id', orgId)
+        .eq('status', 'pending')
+        .eq('requested_quantity', requested)
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to approve withdrawal request' });
-    broadcastToOrg('warehouse:request_update', { requestId });
+    const applied = (data ?? []).length > 0;
+    if (!applied) return { applied: false };
+    broadcastToOrg(organizationId, 'warehouse:request_update', { requestId });
+    return { applied: true, ...requesterOf(req), requested, approved };
 }
 
-export async function denyWithdrawalRequest(requestId: string, actorUserId: number, denialReason?: string | null): Promise<void> {
-    const { error } = await supabase.from('warehouse_requests')
+/** `warehouse:deny_withdrawal`: a reason is required and the requester reads it. */
+export async function denyWithdrawalRequest(organizationId: string, requestId: string, actorUserId: number, denialReason?: unknown): Promise<WithdrawalDecision> {
+    const problem = reasonProblem(denialReason, WITHDRAWAL_REASON_MAX);
+    if (problem) throw new Error(problem === 'Say why.' ? 'Say why the request is denied.' : problem);
+    const { data, error } = await supabase.from('warehouse_requests')
         .update({
             status: 'denied',
             approved_by_user_id: actorUserId,
             approved_at: new Date().toISOString(),
-            denial_reason: denialReason?.trim() || null,
+            denial_reason: String(denialReason).trim(),
             updated_at: new Date().toISOString(),
         })
         .eq('id', requestId)
-        
-        .in('status', ['pending', 'approved']);
+        .eq('organization_id', organizationId)
+        .in('status', ['pending', 'approved'])
+        .select('id, requested_by_user_id, requester_org_id, requested_quantity');
     handleSupabaseError({ error, message: 'Failed to deny withdrawal request' });
-    broadcastToOrg('warehouse:request_update', { requestId });
-    // pending/approved → denied releases the view-computed reservation.
-    broadcastToOrg('warehouse:stock_update', {});
+    const row = (data ?? [])[0] as { id: string; requested_by_user_id: number | null; requester_org_id: string | null; requested_quantity: number } | undefined;
+    if (!row) return { applied: false };
+    broadcastToOrg(organizationId, 'warehouse:request_update', { requestId });
+    return { applied: true, ...requesterOf(row), requested: Number(row.requested_quantity), approved: 0 };
 }
 
-export async function cancelWithdrawalRequest(requestId: string, requesterUserId: number): Promise<void> {
-    const { error } = await supabase.from('warehouse_requests')
+/** A request's requester and the amount it moved, read BY ID in the org. */
+export async function getWithdrawalRequester(organizationId: string, requestId: string): Promise<{ requestedByUserId: number | null; requesterOrgId: string | null; quantity: number } | null> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    const { data, error } = await supabase.from('warehouse_requests')
+        .select('requested_by_user_id, requester_org_id, requested_quantity, approved_quantity')
+        .eq('id', requestId)
+        .eq('organization_id', orgId)
+        .maybeSingle();
+    handleSupabaseError({ error, message: 'Failed to load withdrawal request' });
+    if (!data) return null;
+    return { ...requesterOf(data), quantity: Number(data.approved_quantity ?? data.requested_quantity) };
+}
+
+/** `warehouse:set_price`: a line's price per unit in aUEC, or null (not priced). Manual only. */
+export async function setWarehousePrice(organizationId: string, catalogId: number, price: unknown): Promise<void> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    const problem = priceProblem(price);
+    if (problem) throw new Error(problem);
+    await assertWarehouseCatalogInOrg(orgId, catalogId);
+    const value = price as number | null;
+    const { error } = await supabase.from('warehouse_catalog')
+        .update({ price_per_unit_uec: value, price_set_at: value === null ? null : new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq('id', catalogId)
+        .eq('organization_id', orgId);
+    handleSupabaseError({ error, message: 'Failed to set the price' });
+    broadcastToOrg(organizationId, 'warehouse:catalog_update', { catalogId });
+}
+
+/**
+ * `warehouse:link_commodity`: pin a line to the game catalogue's commodity, or unpin it (null). Manual only.
+ * The commodity must exist; the line must be this org's.
+ */
+export async function linkWarehouseCommodity(organizationId: string, catalogId: number, platformCommodityId: unknown): Promise<void> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    await assertWarehouseCatalogInOrg(orgId, catalogId);
+    let key: number | null = null;
+    if (platformCommodityId !== null) {
+        if (typeof platformCommodityId !== 'number' || !Number.isSafeInteger(platformCommodityId) || platformCommodityId <= 0) {
+            throw new Error('Choose a commodity from the catalogue.');
+        }
+        const { data, error } = await supabase.from('warehouse_platform_commodities')
+            .select('id')
+            .eq('id', platformCommodityId)
+            .maybeSingle();
+        handleSupabaseError({ error, message: 'Failed to check the commodity' });
+        if (!data) throw new Error('That commodity is not in the catalogue.');
+        key = platformCommodityId;
+    }
+    const { error } = await supabase.from('warehouse_catalog')
+        .update({ platform_commodity_id: key, updated_at: new Date().toISOString() })
+        .eq('id', catalogId)
+        .eq('organization_id', orgId);
+    handleSupabaseError({ error, message: 'Failed to link the commodity' });
+    broadcastToOrg(organizationId, 'warehouse:catalog_update', { catalogId });
+}
+
+/** A client-supplied catalogue line id is this org's, or a SecurityDenial. */
+async function assertWarehouseCatalogInOrg(organizationId: string, catalogId: unknown): Promise<void> {
+    if (typeof catalogId !== 'number' || !Number.isSafeInteger(catalogId) || catalogId <= 0) throw new Error('Choose a catalogue line.');
+    const { data, error } = await supabase.from('warehouse_catalog')
+        .select('id')
+        .eq('id', catalogId)
+        .eq('organization_id', organizationId)
+        .maybeSingle();
+    handleSupabaseError({ error, message: 'Failed to validate catalogue line' });
+    if (!data) {
+        throw new SecurityDenial('Catalogue line does not belong to this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, catalogId },
+        });
+    }
+}
+
+export async function cancelWithdrawalRequest(organizationId: string, requestId: string, requesterUserId: number): Promise<boolean> {
+    const { data, error } = await supabase.from('warehouse_requests')
         .update({
             status: 'cancelled',
             updated_at: new Date().toISOString(),
         })
         .eq('id', requestId)
-        
+        .eq('organization_id', organizationId)
         .eq('requested_by_user_id', requesterUserId)
-        .in('status', ['pending', 'approved']);
+        .in('status', ['pending', 'approved'])
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to cancel withdrawal request' });
-    broadcastToOrg('warehouse:request_update', { requestId });
-    // pending/approved → cancelled releases the view-computed reservation.
-    broadcastToOrg('warehouse:stock_update', {});
+    const applied = (data ?? []).length > 0;
+    if (applied) broadcastToOrg(organizationId, 'warehouse:request_update', { requestId });
+    return applied;
 }
 
-export async function fulfilWithdrawalRequest(requestId: string, actorUserId: number): Promise<string> {
+export async function fulfilWithdrawalRequest(organizationId: string, requestId: string, actorUserId: number): Promise<string> {
     // Tenant-scope guard before calling the proc.
     const { data: row, error: lookupErr } = await supabase.from('warehouse_requests')
         .select('id')
         .eq('id', requestId)
-        
+        .eq('organization_id', organizationId)
         .maybeSingle();
     handleSupabaseError({ error: lookupErr, message: 'Failed to validate request' });
-    if (!row) throw new Error('Request not found in this organization.');
+    if (!row) {
+        throw new SecurityDenial('Request not found in this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, requestId },
+        });
+    }
 
     const { data, error } = await supabase.rpc('warehouse_fulfil_request', {
         p_request_id: requestId,
         p_actor_id: actorUserId,
     });
     handleSupabaseError({ error, message: 'Failed to fulfil withdrawal request' });
-    broadcastToOrg('warehouse:request_update', { requestId });
-    broadcastToOrg('warehouse:stock_update', {});
+    broadcastToOrg(organizationId, 'warehouse:request_update', { requestId });
+    broadcastToOrg(organizationId, 'warehouse:stock_update', {});
     return data as string;
 }
 
@@ -1315,10 +1942,16 @@ export async function fulfilWithdrawalRequest(requestId: string, actorUserId: nu
 // Overview + CSV export
 // ---------------------------------------------------------------------------
 
-export async function getWarehouseOverview(): Promise<WarehouseOverview> {
-    // Single SQL aggregate — no longer fetches every stock row + every open
-    // request just to compute SUMs. ~5 numbers vs potentially hundreds of KB.
-    const { data, error } = await supabase.rpc('warehouse_overview_stats', {});
+export async function getWarehouseOverview(organizationId: string): Promise<WarehouseOverview> {
+    const orgId = requireUuid(organizationId, 'organizationId');
+    // Single SQL aggregate — no longer fetches every stock row + every open request just to compute SUMs. ~5 numbers
+    // vs potentially hundreds of KB. The catalogue's line count (a head count, org-scoped) rides along, so the page
+    // can tell a failed bundle from an empty catalogue; a failed read must never draw the first-run card that invites
+    // duplicates.
+    const [{ data, error }, catalogueCount] = await Promise.all([
+        supabase.rpc('warehouse_overview_stats', { p_org_id: orgId }),
+        listWarehouseCatalogCount(orgId),
+    ]);
     handleSupabaseError({ error, message: 'Failed to load warehouse overview stats' });
     const row: Record<string, unknown> = (data && data[0]) || {};
     return {
@@ -1327,6 +1960,7 @@ export async function getWarehouseOverview(): Promise<WarehouseOverview> {
         totalReserved: Number(row.total_reserved ?? 0),
         lowStockCount: Number(row.low_stock_count ?? 0),
         openRequestCount: Number(row.open_request_count ?? 0),
+        catalogueCount,
     };
 }
 
@@ -1349,46 +1983,30 @@ export interface WarehouseStockExportPage {
     filename?: string;
 }
 
-// Spreadsheet formula-injection neutralization for CSV-export-only string
-// fields. A cell beginning with = + - @ (or a leading TAB/CR that some apps
-// strip before evaluating the next char) is auto-evaluated as a formula by
-// Excel/LibreOffice/Sheets, so an operator who merely opens the export executes
-// the payload. The warehouse stock export ships operator-controlled
-// commodity/quality/category/unit/location/notes to the client, which assembles
-// the CSV (components/views/warehouse/stockCsv.ts), so neutralize at this output
-// boundary by prefixing a literal-text apostrophe (mirrors the formula branch of
-// lib/db/finances.csvEscape). We deliberately prepend ONLY the marker here and
-// do NOT RFC-4180 quote-wrap — the client assembler already quote-wraps, so
-// wrapping here would double-wrap benign delimiter-bearing values.
-// The trigger is also caught BEHIND leading whitespace (' =cmd', '\n=cmd'):
-// importers that trim a cell before evaluating it would otherwise see a bare
-// formula. Rows stored before singleLine() existed can still carry such values.
-function neutralizeCsvFormula(value: string): string {
-    return /^(?:[\t\r]|\s*[=+\-@])/.test(value) ? "'" + value : value;
-}
-
 // Stock CSV export, paginated. Returns raw row objects so the client can
 // assemble the CSV in one Blob at the end of the loop — avoids re-streaming
 // the header on every page and avoids the server holding an unbounded string
 // in memory.
 export async function exportWarehouseCsv(
+    organizationId: string,
     opts: { offset?: number; limit?: number } = {},
 ): Promise<WarehouseStockExportPage> {
+    const orgId = requireUuid(organizationId, 'organizationId');
     const safeLimit = Math.min(Math.max(opts.limit ?? 200, 1), 500);
     const safeOffset = Math.max(opts.offset ?? 0, 0);
 
-    const total = await listWarehouseStockCount();
-    const stocks = await listWarehouseStock({ offset: safeOffset, limit: safeLimit });
+    const total = await listWarehouseStockCount(orgId);
+    const stocks = await listWarehouseStock(orgId, { offset: safeOffset, limit: safeLimit });
 
     const rows: WarehouseStockExportRow[] = stocks.map((s) => ({
-        commodity: neutralizeCsvFormula(s.catalog?.name ?? ''),
-        quality: neutralizeCsvFormula(s.catalog?.qualityLabel ?? ''),
-        category: neutralizeCsvFormula(s.catalog?.category ?? ''),
-        unit: neutralizeCsvFormula(s.catalog?.unit ?? ''),
-        location: neutralizeCsvFormula(s.location?.name ?? ''),
+        commodity: s.catalog?.name ?? '',
+        quality: s.catalog?.qualityLabel ?? '',
+        category: s.catalog?.category ?? '',
+        unit: s.catalog?.unit ?? '',
+        location: s.location?.name ?? '',
         onHand: s.quantityOnHand,
         reserved: s.quantityReserved,
-        notes: neutralizeCsvFormula(s.notes ?? ''),
+        notes: s.notes ?? '',
     }));
 
     const consumedThroughEnd = safeOffset + rows.length;
@@ -1405,9 +2023,9 @@ export async function exportWarehouseCsv(
 // ===========================================================================
 // PLATFORM COMMODITY CATALOG (UEX-sourced, platform-admin only)
 // ===========================================================================
-// Separate from the org's warehouse_catalog. Lives in warehouse_platform_commodities
-// (the shared reference commodity catalog). Managed via the catalog:* admin actions
-// (api/actions/catalog.ts); the org catalog code (listWarehouseCatalog etc.) is untouched.
+// Standalone from tenant warehouse_catalog. Lives in warehouse_platform_commodities.
+// Tenant code (listWarehouseCatalog etc.) is intentionally untouched — this table is
+// only ever read via the platform: RPC actions.
 
 export async function listPlatformCommodityCategories(): Promise<WarehousePlatformCategory[]> {
     const { data, error } = await supabase.from('warehouse_platform_categories')
@@ -1422,26 +2040,27 @@ export async function listPlatformCommodityCategories(): Promise<WarehousePlatfo
 export async function updatePlatformCommodityCategory(id: number, patch: Partial<Tables<'warehouse_platform_categories'>>) {
     if (!Object.keys(patch).length) throw new Error('No updatable fields provided');
     patch.updated_at = new Date().toISOString();
-    const { error } = await supabase.from('warehouse_platform_categories')
+    const { data: wrote, error } = await supabase.from('warehouse_platform_categories')
         .update(patch)
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to update warehouse platform category' });
+    assertPlatformWroteRow(wrote);
 }
 
 export async function deletePlatformCommodityCategory(id: number) {
-    const { count, error: countErr } = await supabase.from('warehouse_platform_commodities')
+    const { count } = await supabase.from('warehouse_platform_commodities')
         .select('id', { count: 'exact', head: true })
         .eq('platform_category_id', id);
-    // Fail closed: an unread count is not "no references". The FK is ON DELETE SET
-    // NULL, so deleting anyway would silently unlink every commodity in the category.
-    handleSupabaseError({ error: countErr, message: 'Failed to check warehouse platform category usage' });
     if (count && count > 0) {
         throw new Error(`Cannot delete: ${count} commodity row(s) reference this category. Reassign first.`);
     }
-    const { error } = await supabase.from('warehouse_platform_categories')
+    const { data: gone, error } = await supabase.from('warehouse_platform_categories')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to delete warehouse platform category' });
+    assertPlatformWroteRow(gone);
 }
 
 export interface ListPlatformCommoditiesOptions {
@@ -1455,16 +2074,16 @@ export interface ListPlatformCommoditiesOptions {
 
 export async function getPlatformCommodityCatalog(opts: ListPlatformCommoditiesOptions = {}): Promise<WarehousePlatformCommodity[]> {
     const limit = Math.min(Math.max(opts.limit ?? 50, 1), 500);
-    const offset = clampListOffset(opts.offset);
+    const offset = Math.max(opts.offset ?? 0, 0);
     let qb = supabase.from('warehouse_platform_commodities').select('id, external_id, external_uuid, slug, name, code, kind, weight_scu, price_buy, price_sell, is_available, is_available_live, is_visible, is_extractable, is_mineral, is_raw, is_pure, is_refined, is_refinable, is_harvestable, is_buyable, is_sellable, is_temporary, is_illegal, is_volatile_qt, is_volatile_time, is_inert, is_explosive, is_buggy, is_fuel, wiki_url, platform_category_id, uex_date_added, uex_date_modified, last_synced_at, created_at, updated_at');
-    if (opts.search && opts.search.trim()) {
-        const safe = safeSearchTerm(opts.search); // allow-list before .or()
-        if (safe) qb = qb.or(`name.ilike.%${safe}%,kind.ilike.%${safe}%,code.ilike.%${safe}%`);
+    const safe = sanitizeOrSearchTerm(opts.search);
+    if (safe) {
+        qb = qb.or(`name.ilike.%${safe}%,kind.ilike.%${safe}%,code.ilike.%${safe}%`);
     }
     if (opts.platformCategoryId != null) qb = qb.eq('platform_category_id', opts.platformCategoryId);
     if (opts.illegalOnly) qb = qb.eq('is_illegal', true);
     if (opts.legalOnly) qb = qb.or('is_illegal.is.null,is_illegal.eq.false');
-    qb = qb.order('name', { ascending: true }).order('id', { ascending: true }).range(offset, offset + limit - 1);
+    qb = qb.order('name', { ascending: true }).range(offset, offset + limit - 1);
     const { data, error } = await qb;
     if (error && error.code === '42P01') return [];
     handleSupabaseError({ error, message: 'Failed to load platform commodity catalog' });
@@ -1472,21 +2091,33 @@ export async function getPlatformCommodityCatalog(opts: ListPlatformCommoditiesO
 }
 
 /**
- * Returns platform commodities with usage counts. NOTE: tenant warehouse_stock
- * still references warehouse_catalog, NOT warehouse_platform_commodities, so
- * this count is always 0 today. When tenant-side wiring lands, stocks will be
- * able to point at platform rows and this count will become meaningful.
+ * Platform commodities with usage counts for the visible page: how many org catalog lines carry
+ * the commodity's key (warehouse_catalog.platform_commodity_id). Display only — past
+ * USAGE_READ_CAP lines on one page the count is a lower bound; the delete path counts exactly.
  */
+const USAGE_READ_CAP = 1000;
 export async function getPlatformCommodityCatalogWithUsage(opts: ListPlatformCommoditiesOptions = {}): Promise<WarehousePlatformCommodityWithUsage[]> {
     const rows = await getPlatformCommodityCatalog(opts);
-    return rows.map(c => ({ ...c, usageCount: 0 }));
+    if (rows.length === 0) return [];
+    const { data: usageRows, error } = await supabase.from('warehouse_catalog')
+        .select('platform_commodity_id')
+        .in('platform_commodity_id', rows.map(c => c.id))
+        .order('id', { ascending: true })
+        .limit(USAGE_READ_CAP);
+    handleSupabaseError({ error, message: 'Failed to count platform commodity usage' });
+    const usage = new Map<number, number>();
+    for (const r of usageRows ?? []) {
+        if (r.platform_commodity_id === null) continue;
+        usage.set(r.platform_commodity_id, (usage.get(r.platform_commodity_id) ?? 0) + 1);
+    }
+    return rows.map(c => ({ ...c, usageCount: usage.get(c.id) ?? 0 }));
 }
 
 export async function getPlatformCommodityCatalogCount(opts: ListPlatformCommoditiesOptions = {}): Promise<number> {
     let qb = supabase.from('warehouse_platform_commodities').select('id', { count: 'exact', head: true });
-    if (opts.search && opts.search.trim()) {
-        const safe = safeSearchTerm(opts.search); // allow-list before .or()
-        if (safe) qb = qb.or(`name.ilike.%${safe}%,kind.ilike.%${safe}%,code.ilike.%${safe}%`);
+    const safe = sanitizeOrSearchTerm(opts.search);
+    if (safe) {
+        qb = qb.or(`name.ilike.%${safe}%,kind.ilike.%${safe}%,code.ilike.%${safe}%`);
     }
     if (opts.platformCategoryId != null) qb = qb.eq('platform_category_id', opts.platformCategoryId);
     if (opts.illegalOnly) qb = qb.eq('is_illegal', true);
@@ -1516,11 +2147,7 @@ export async function syncPlatformCommodityCatalog() {
         if (slug && !distinctKinds.has(slug)) distinctKinds.set(slug, c.kind);
     }
 
-    const { data: existingCats, error: existingCatsErr } = await supabase.from('warehouse_platform_categories').select('id, slug, display_name');
-    // Fail closed BEFORE any write. Without the existing map every category insert
-    // trips UNIQUE(slug), nothing lands in catFkLookup, and pass 2 then upserts
-    // platform_category_id = NULL onto every commodity — wiping all assignments.
-    handleSupabaseError({ error: existingCatsErr, message: 'Failed to load warehouse platform categories for sync' });
+    const { data: existingCats } = await supabase.from('warehouse_platform_categories').select('id, slug, display_name');
     const existingBySlug = new Map<string, { id: number; display_name: string }>();
     for (const r of (existingCats || [])) {
         existingBySlug.set(r.slug, { id: r.id, display_name: r.display_name });
@@ -1569,7 +2196,7 @@ export async function syncPlatformCommodityCatalog() {
                     .upsert(batch[j], { onConflict: 'external_id' });
                 if (rowErr) {
                     errors++;
-                    if (errors <= 5) log.warn('uex commodity upsert failed', { name: names[i + j], reason: rowErr.message });
+                    if (errors <= 5) log.warn('uex commodity upsert failed', { name: names[i + j], code: rowErr.code });
                 } else {
                     updated++;
                 }
@@ -1588,38 +2215,54 @@ export async function syncPlatformCommodityCatalog() {
     };
 }
 
-const PLATFORM_COMMODITY_DELETE_REASON = 'Cannot delete: this is the platform catalog table; tenant warehouses do not reference it yet.';
-
-// Identity/sync-key fields must not be admin-editable — overwriting external_id
-// (the onConflict upsert key) would mis-key the next sync and create
-// duplicate/orphan rows.
-const COMMODITY_PROTECTED_FIELDS = new Set(['id', 'external_id', 'external_uuid', 'slug', 'created_at', 'last_synced_at']);
-
 export async function updatePlatformCommodity(id: number, patch: Partial<Tables<'warehouse_platform_commodities'>>) {
-    const safe: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(patch)) if (!COMMODITY_PROTECTED_FIELDS.has(k)) safe[k] = v;
-    if (!Object.keys(safe).length) throw new Error('No updatable fields provided');
-    safe.updated_at = new Date().toISOString();
-    const { error } = await supabase.from('warehouse_platform_commodities')
-        .update(safe)
-        .eq('id', id);
+    if (!Object.keys(patch).length) throw new Error('No updatable fields provided');
+    patch.updated_at = new Date().toISOString();
+    const { data: wrote, error } = await supabase.from('warehouse_platform_commodities')
+        .update(patch)
+        .eq('id', id)
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to update platform commodity' });
+    assertPlatformWroteRow(wrote);
 }
 
+/**
+ * "A catalogue row an org uses cannot be deleted": refused in words while any org catalog line
+ * carries the commodity's key. The FK (ON DELETE RESTRICT) is the backstop.
+ */
 export async function deletePlatformCommodity(id: number) {
-    // Tenant warehouse_stock doesn't yet reference warehouse_platform_commodities,
-    // so deletes are unconditionally safe today. When tenant wiring lands, add
-    // a usage check here.
-    void PLATFORM_COMMODITY_DELETE_REASON;
-    const { error } = await supabase.from('warehouse_platform_commodities')
+    const { count, error: countErr } = await supabase.from('warehouse_catalog')
+        .select('id', { count: 'exact', head: true })
+        .eq('platform_commodity_id', id);
+    handleSupabaseError({ error: countErr, message: 'Failed to check commodity usage before delete' });
+    const used = count ?? 0;
+    if (used > 0) {
+        throw new Error(`Cannot delete: ${used} org catalog ${used === 1 ? 'line uses' : 'lines use'} this commodity. Merge it into another instead.`);
+    }
+    const { data: gone, error } = await supabase.from('warehouse_platform_commodities')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to delete platform commodity' });
+    assertPlatformWroteRow(gone);
 }
 
+/** Merge: the org lines keyed to the loser are re-keyed to the keeper, then the loser goes. */
 export async function mergePlatformCommodities(keepId: number, deleteId: number) {
     if (keepId === deleteId) throw new Error('Cannot merge a commodity with itself');
-    // No tenant references yet, so merge is just delete-the-loser.
+    const { data: both, error: lookupErr } = await supabase.from('warehouse_platform_commodities')
+        .select('id')
+        .in('id', [keepId, deleteId])
+        .limit(2);
+    handleSupabaseError({ error: lookupErr, message: 'Failed to look up commodities to merge' });
+    if ((both ?? []).length !== 2) throw new Error('Both commodities must exist.');
+
+    const { error: rekeyErr } = await supabase.from('warehouse_catalog')
+        .update({ platform_commodity_id: keepId, updated_at: new Date().toISOString() })
+        .eq('platform_commodity_id', deleteId);
+    handleSupabaseError({ error: rekeyErr, message: 'Failed to re-key catalog lines during merge' });
+
+    await moveNames('commodities', keepId, deleteId);
     await deletePlatformCommodity(deleteId);
     return { merged: true };
 }

@@ -1,5 +1,10 @@
 
-import { supabase, handleSupabaseError, broadcastToOrg } from '../common.js';
+import { supabase, handleSupabaseError, broadcastToOrg, getSystemRoles } from '../common.js';
+import { signalCutOff, signalOrgCheck } from '../commsCutSignal.js';
+import { SecurityDenial, RenderableDenial, clientRoleUnplacedDenial } from '../../errors.js';
+import { isNeverOfficeGrantable } from '../../officeGrants.js';
+import { isRetiredPermission } from '../../retiredPermissions.js';
+import { namesActorRoleLacks, readReleasedNamesStrict } from '../officeDelegation.js';
 import { toUser, toMiniUser } from '../mappers.js';
 import type { Tables, NullToUndefined } from '../rows.js';
 
@@ -11,11 +16,13 @@ import {
     GovernmentLegislation, GovernmentLegislationComment, GovernmentLegislationVote,
     GovernmentMotion,
     GovernmentType, GovernmentBranchType, PositionFillMethod,
-    ElectionType, ElectionStatus, LegislationStatus, MotionStatus
+    ElectionType, ElectionStatus, LegislationStatus, MotionStatus, ElectionCountOutcome, ElectionFlagReason
 } from '../../../types.js';
-import { createHmac } from 'crypto';
-import { IMPORTED_BALLOT_HASH_PREFIX } from '../importedBallot.js';
+import { createHmac, scryptSync } from 'crypto';
 import { log as baseLog } from '../../log.js';
+import { isSeatLive } from '../../governmentReadTime.js';
+import { isJusticeMode } from '../../justice.js';
+import type { GovernmentUpdateKind } from '../../governmentRealtime.js';
 
 export const log = baseLog.child({ module: 'db.government' });
 
@@ -23,18 +30,25 @@ export const log = baseLog.child({ module: 'db.government' });
 // Mappers (snake_case DB rows → camelCase interfaces)
 // ---------------------------------------------------------------------------
 
+// Justice's own reader (lib/db/government/justice/mode.ts) reads justice_mode / justice_hears_removal strictly for every
+// decision; never "off" for a word it could not read).
 export const toGovernmentConfig = (row: NullToUndefined<Tables<'government_configs'>>): GovernmentConfig => ({
     id: row.id,
+    organizationId: row.organization_id,
     governmentType: row.government_type as unknown as GovernmentType,
     name: row.name,
     description: row.description || undefined,
     constitutionContent: row.constitution_content || undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    tabs: Array.isArray(row.tabs) ? row.tabs.filter((t): t is string => typeof t === 'string') : null,
+    justiceMode: isJusticeMode(row.justice_mode) ? row.justice_mode : null,
+    justiceHearsRemoval: typeof row.justice_hears_removal === 'boolean' ? row.justice_hears_removal : null,
 });
 
-export const toGovernmentBranch = (row: NullToUndefined<Tables<'government_branches'>>): GovernmentBranch => ({
+export const toGovernmentBranch = (row: NullToUndefined<Omit<Tables<'government_branches'>, 'archived_at'>>): GovernmentBranch => ({
     id: row.id,
+    organizationId: row.organization_id,
     name: row.name,
     branchType: row.branch_type as unknown as GovernmentBranchType,
     description: row.description || undefined,
@@ -44,8 +58,9 @@ export const toGovernmentBranch = (row: NullToUndefined<Tables<'government_branc
     positions: undefined, // hydrated separately
 });
 
-export const toGovernmentPosition = (row: NullToUndefined<Tables<'government_positions'>>): GovernmentPosition => ({
+export const toGovernmentPosition = (row: NullToUndefined<Omit<Tables<'government_positions'>, 'archived_at' | 'archived_by_id' | 'can_judge'>> & { can_judge?: boolean | null }): GovernmentPosition => ({
     id: row.id,
+    organizationId: row.organization_id,
     branchId: row.branch_id || undefined,
     name: row.name,
     description: row.description || undefined,
@@ -60,15 +75,18 @@ export const toGovernmentPosition = (row: NullToUndefined<Tables<'government_pos
     canVetoLegislation: row.can_veto_legislation,
     canCallElections: row.can_call_elections,
     canIssueOrders: row.can_issue_orders || false,
+    canJudge: row.can_judge === true,
     createdAt: row.created_at,
     currentHolders: undefined, // hydrated separately
 } as GovernmentPosition);
 
-export const toGovernmentPositionHolder = (row: NullToUndefined<Tables<'government_position_holders'>> & {
+// term_warned_at is the terms job's claim stamp — server-only, never selected for a reader.
+export const toGovernmentPositionHolder = (row: NullToUndefined<Omit<Tables<'government_position_holders'>, 'term_warned_at'>> & {
     user?: UserEmbed;
     appointed_by?: UserEmbed;
 }): GovernmentPositionHolder => ({
     id: row.id,
+    organizationId: row.organization_id,
     positionId: row.position_id,
     userId: row.user_id,
     user: row.user ? toMiniUser(row.user) : undefined,
@@ -76,6 +94,7 @@ export const toGovernmentPositionHolder = (row: NullToUndefined<Tables<'governme
     appointedBy: row.appointed_by ? toMiniUser(row.appointed_by) : undefined,
     electionId: row.election_id || undefined,
     startedAt: row.started_at,
+    termEndsAt: row.term_ends_at || undefined,
     endedAt: row.ended_at || undefined,
     endReason: row.end_reason || undefined,
     createdAt: row.created_at,
@@ -85,17 +104,796 @@ export const toGovernmentPositionHolder = (row: NullToUndefined<Tables<'governme
 // Broadcast helper
 // ---------------------------------------------------------------------------
 
-/** Slice discriminators carried on government_update broadcasts so clients
- *  refetch only the affected key-group instead of the full 8-key bundle.
- *  'structure' covers config + branches + positions + holders (cross-row
- *  hydrated together). Discriminator-only payloads, since the db-changes
- *  channel is anon-readable. */
-export type GovernmentSlice = 'structure' | 'elections' | 'legislation' | 'motions';
+/**
+ * Every Government mutation says WHAT changed, id-only: `{ kind, id }` on the staff channel, kind one of structure,
+ * election, bill, motion, order, the id the record's (an office's for a seat or an office change; none for a branch, the
+ * config or the constitution). An election ballot emits nothing; a bill or motion vote emits its record's id.
+ */
+export function broadcastGovernmentUpdate(organizationId: string | undefined, kind: GovernmentUpdateKind, id?: number | string | null) {
+    broadcastToOrg(organizationId, 'government_update', id === undefined || id === null ? { kind } : { kind, id });
+}
 
-/** Omit `slice` for wholesale changes (template apply) — clients fall back
- *  to the full 'government' refetch. */
-export function broadcastGovernmentUpdate(slice?: GovernmentSlice) {
-    broadcastToOrg('government_update', slice ? { slices: [slice] } : {});
+// ---------------------------------------------------------------------------
+// Office grants: the user_update fan-out
+// ---------------------------------------------------------------------------
+//
+// Offices grant permissions (lib/db/officeGrants.ts), and a member's client holds their permissions until it re-reads its
+// own record, which it does on a `user_update` naming them (the existing event, base channel, id-only). So every change
+// that can change a member's office grants tells exactly those members: a seat that starts or ends, an office's named
+// permissions edited, an office or branch abolished. A change of the org's office policy or of Government's switch is ONE
+// admin act that moves every granting office's holders at once: it tells nobody by id (naming them on the base channel,
+// which every member and Client joins, would say who sits in a granting office); every client re-reads itself, once, and
+// only when a live seat's grants moved. The SERVER never waits on any of this: every request resolves the acting member
+// fresh, so a missed signal leaves a stale screen, never a stale gate.
+
+/** The most member ids one chunked `user_update` names (a client reads at most this many off one event). */
+export const USER_UPDATE_CHUNK = 100;
+/** The most live seats one fan-out read walks (an org's offices hold far fewer). Past it: every client re-reads. */
+const FANOUT_SEAT_CAP = 10_000;
+const FANOUT_PAGE = 1000;
+const FANOUT_IN_CHUNK = 100;
+
+const isPositiveId = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
+
+/**
+ * Refresh these members' clients: `user_update { userIds }` in chunks of USER_UPDATE_CHUNK, however few, which only the named
+ * members' clients act on (each re-reads itself; an open record of one re-reads it). Never one `{ userId }` event per member:
+ * that form also has every staff tab re-read the member's roster row by id (DataCoreContext), and an office grant moves no
+ * roster row, only the member's own permissions. Never a bulk event that sends every client of the org back for the roster.
+ */
+export function fanOutUserUpdates(organizationId: string | undefined, userIds: readonly number[]): void {
+    const ids = [...new Set(userIds.filter(isPositiveId))].sort((a, b) => a - b);
+    if (!organizationId || ids.length === 0) return;
+    // Every seat, abolition, election, term and restructure funnels here: an office grant gone can take a net, at once.
+    // The cut judges each member, so one who only gained keeps everything.
+    signalCutOff(organizationId, ids, 'office_grant');
+    for (let i = 0; i < ids.length; i += USER_UPDATE_CHUNK) {
+        broadcastToOrg(organizationId, 'user_update', { userIds: ids.slice(i, i + USER_UPDATE_CHUNK) });
+    }
+}
+
+/**
+ * Every member's client re-reads ITSELF (`user_update { self: true }`: no id, no roster refetch). Said when the members a
+ * change touched could not be read (a stale screen is worse), and for a policy or Government switch change.
+ */
+export function fanOutEveryone(organizationId: string): void {
+    if (!organizationId) return;
+    // The office policy moved, Government went off, or nobody could tell who a change touched.
+    signalOrgCheck(organizationId, 'office_grant');
+    broadcastToOrg(organizationId, 'user_update', { self: true });
+}
+
+/** The members on LIVE seats of these offices in this org (liveSeatFilter's rule), keyset-paged. Throws on a failed read. */
+export async function liveSeatHoldersOf(organizationId: string, positionIds: readonly number[], nowIso: string = new Date().toISOString()): Promise<number[]> {
+    if (!organizationId) throw new Error('liveSeatHoldersOf: organizationId is required');
+    const offices = [...new Set(positionIds.filter(isPositiveId))].sort((a, b) => a - b);
+    const out = new Set<number>();
+    let walked = 0;
+    for (let i = 0; i < offices.length; i += FANOUT_IN_CHUNK) {
+        const chunk = offices.slice(i, i + FANOUT_IN_CHUNK);
+        let cursor = 0;
+        for (;;) {
+            const { data, error } = await liveSeatFilter(supabase.from('government_position_holders')
+                .select('id, user_id')
+                .eq('organization_id', organizationId)
+                .in('position_id', chunk)
+                .gt('id', cursor)
+                .order('id', { ascending: true })
+                .limit(FANOUT_PAGE), nowIso);
+            if (error) throw new Error('Could not read the offices\' holders.');
+            const page = (data ?? []) as Array<{ id: number; user_id: number }>;
+            if (page.length === 0) break;
+            for (const s of page) {
+                if (!isPositiveId(s.id) || s.id <= cursor) throw new Error('Could not read the offices\' holders.');
+                cursor = s.id;
+                if (isPositiveId(s.user_id)) out.add(s.user_id);
+            }
+            walked += page.length;
+            if (walked > FANOUT_SEAT_CAP) throw new Error('Too many seats to read.');
+        }
+    }
+    return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * Tell everyone on a live seat of these offices: the offices' named permissions changed, or the offices were abolished.
+ * Never throws (the change has happened); a holder read that fails tells every member's client to re-read.
+ */
+export async function fanOutOfficeHolders(organizationId: string, positionIds: readonly number[]): Promise<void> {
+    const offices = positionIds.filter(isPositiveId);
+    if (!organizationId || offices.length === 0) return;
+    try {
+        fanOutUserUpdates(organizationId, await liveSeatHoldersOf(organizationId, offices));
+    } catch (err) {
+        log.warn('office grants: the offices\' holders could not be read; every member re-reads', { organizationId, offices: offices.length, err });
+        fanOutEveryone(organizationId);
+    }
+}
+
+/** A seat that started or ended: who, in which office (null when the site does not know). */
+export interface SeatChange { userId: number; positionId: number | null }
+
+/**
+ * Tell the members whose office grants a seat change could have changed: those seated in or unseated from an office that
+ * NAMES a permission an office could confer (officeConfersGrants, judged on the names and never on the org's switch, so a
+ * policy write racing the seat change can never hide it; the policy write tells its own holders). The offices are read
+ * HERE, after the seat write: an edit of the office's names that commits in between is either seen by this read or sees
+ * the new seat when it tells its own holders. A change with no office id, or an office read that fails, tells the member
+ * anyway. Never throws.
+ */
+export async function fanOutSeatChanges(organizationId: string, changes: readonly SeatChange[]): Promise<void> {
+    const valid = changes.filter((c) => isPositiveId(c.userId));
+    if (!organizationId || valid.length === 0) return;
+    const officeIds = [...new Set(valid.map((c) => c.positionId).filter(isPositiveId))].sort((a, b) => a - b);
+    const confers = new Map<number, boolean>();
+    let read = true;
+    try {
+        for (let i = 0; i < officeIds.length; i += FANOUT_IN_CHUNK) {
+            const chunk = officeIds.slice(i, i + FANOUT_IN_CHUNK);
+            const { data, error } = await supabase.from('government_positions')
+                .select('id, permissions_granted')
+                .eq('organization_id', organizationId)
+                .in('id', chunk)
+                .order('id', { ascending: true })
+                .limit(FANOUT_IN_CHUNK);
+            if (error) { read = false; break; }
+            for (const p of (data ?? []) as Array<{ id: number; permissions_granted: string[] | null }>) {
+                confers.set(p.id, officeConfersGrants({ permissions_granted: p.permissions_granted }));
+            }
+        }
+    } catch {
+        read = false;
+    }
+    if (!read) log.warn('office grants: the seat change\'s offices could not be read; the members are told anyway', { organizationId, members: valid.length });
+    fanOutUserUpdates(organizationId, valid
+        .filter((c) => !read || !isPositiveId(c.positionId) || confers.get(c.positionId) !== false)
+        .map((c) => c.userId));
+}
+
+/** What an office gives under one policy: its named permissions → the ones it grants (∩ released − never − retired, or none). */
+export type OfficeGrantsUnder = (named: readonly string[]) => readonly string[];
+
+const sameNames = (a: readonly string[], b: readonly string[]): boolean => {
+    const x = new Set(a);
+    const y = new Set(b);
+    return x.size === y.size && [...x].every((n) => y.has(n));
+};
+
+/**
+ * The org's office policy, or Government's switch, moved from `before` to `after`. When any LIVE seat sits in a live
+ * office whose grants differ between the two, every member's client re-reads itself, once, with no id (fanOutEveryone:
+ * the change is one admin act, and naming the holders of granting offices would tell the base channel who they are).
+ * Nothing is said when no seat's grants moved. A read that fails tells everyone. Never throws.
+ */
+export async function fanOutGrantChange(organizationId: string, before: OfficeGrantsUnder, after: OfficeGrantsUnder): Promise<void> {
+    if (!organizationId) return;
+    try {
+        const changed: number[] = [];
+        let cursor = 0;
+        for (;;) {
+            const { data, error } = await supabase.from('government_positions')
+                .select('id, permissions_granted')
+                .eq('organization_id', organizationId)
+                .is('archived_at', null)
+                .gt('id', cursor)
+                .order('id', { ascending: true })
+                .limit(FANOUT_PAGE);
+            if (error) throw new Error('Could not read the offices.');
+            const page = (data ?? []) as Array<{ id: number; permissions_granted: string[] | null }>;
+            if (page.length === 0) break;
+            for (const p of page) {
+                if (!isPositiveId(p.id) || p.id <= cursor) throw new Error('Could not read the offices.');
+                cursor = p.id;
+                const named = Array.isArray(p.permissions_granted) ? p.permissions_granted.filter((n): n is string => typeof n === 'string') : [];
+                if (named.length > 0 && !sameNames(before(named), after(named))) changed.push(p.id);
+            }
+            if (changed.length > FANOUT_SEAT_CAP) throw new Error('Too many offices to read.');
+        }
+        if (changed.length === 0) return;
+        const nowIso = new Date().toISOString();
+        for (let i = 0; i < changed.length; i += FANOUT_IN_CHUNK) {
+            const { data, error } = await liveSeatFilter(supabase.from('government_position_holders')
+                .select('id')
+                .eq('organization_id', organizationId)
+                .in('position_id', changed.slice(i, i + FANOUT_IN_CHUNK))
+                .order('id', { ascending: true })
+                .limit(1), nowIso);
+            if (error) throw new Error('Could not read the offices\' holders.');
+            if ((data ?? []).length > 0) {
+                fanOutEveryone(organizationId);
+                return;
+            }
+        }
+    } catch (err) {
+        log.warn('office grants: the policy change\'s offices could not be read; every member re-reads', { organizationId, err });
+        fanOutEveryone(organizationId);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Position holders — column list + appointment. Live HERE (the shared base)
+// rather than structure.ts to break the structure.ts ↔ elections.ts import
+// cycle: elections' certification reads seats while structure aggregates
+// elections into getGovernmentState. Both depend only on internal.
+// ---------------------------------------------------------------------------
+
+export const GOV_HOLDER_COLS = 'id, organization_id, position_id, user_id, appointed_by_id, election_id, started_at, term_ends_at, ended_at, end_reason, created_at';
+
+/** The two filter methods the live-seat predicate needs (every PostgREST filter builder has both). */
+interface LiveSeatQuery<Q> {
+    is(column: string, value: null): Q;
+    or(filters: string): Q;
+}
+
+/**
+ * A seat is LIVE while it has not ended and its recorded term has not passed. `term_ends_at` NULL
+ * is open-ended. This is the read-time security boundary: a seat past its term casts no vote,
+ * vetoes nothing, issues no order and fills no capacity, whether or not the terms job has written
+ * its end down yet. Every holder read that decides something applies it
+ * (lib/governmentReadTime.ts `isSeatLive` is the same test in memory).
+ */
+export function liveSeatFilter<Q extends LiveSeatQuery<Q>>(query: Q, nowIso: string): Q {
+    return query.is('ended_at', null).or(`term_ends_at.is.null,term_ends_at.gt."${nowIso}"`);
+}
+
+/** When a term that starts at `startMs` ends, for an office's recorded length (null = open-ended). */
+export function termEndsAtFor(startMs: number, termLengthDays: number | null | undefined): string | null {
+    if (typeof termLengthDays !== 'number' || !Number.isInteger(termLengthDays) || termLengthDays <= 0) return null;
+    return new Date(startMs + termLengthDays * 86_400_000).toISOString();
+}
+
+// Confirm a client-supplied appointee belongs to the caller's org before granting
+// them a government position. data.userId is mapped from the client's targetUserId
+// (gov:appoint_holder) and is NOT dispatcher-forced; without this an arbitrary
+// cross-org account could be appointed — gaining this org's position
+// permissions_granted and leaking its PII via the holder embed. Mirrors
+// assertMembersInOrg (requests.ts) / assertHRUsersInOrg (hr.ts).
+//
+// "In the org" means a LIVE member who is not a Client. A soft-deleted member
+// keeps their users row, so the org filter alone let a departed member be seated.
+// The Client test is the system Client ROLE ID via getSystemRoles, never a role
+// name; the resolver never lets an office grant to a Client, and a Client in
+// office is a seat nobody can use. Certification applies the same rule to an
+// election's winners through unseatableWinners below.
+//
+// A member under an active PERMANENT ban is refused too. The ban gate stops them using
+// the seat, and the terms job's backstop (govClock.ts closeDepartedSeats) would close it
+// within the hour. A temporary or lifted ban does not refuse. The refusal reads like the
+// departed case on purpose: the appointer may not be someone who can see bans.
+async function assertGovUserInOrg(organizationId: string, userId: number | null | undefined): Promise<void> {
+    if (typeof userId !== 'number' || !Number.isFinite(userId)) {
+        throw new SecurityDenial('A valid appointee is required.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, userId: userId ?? null },
+        });
+    }
+    const { data } = await supabase.from('users')
+        .select('id, role_id, deleted_at')
+        .eq('id', userId)
+        .eq('organization_id', organizationId)
+        .maybeSingle();
+    if (!data) {
+        throw new SecurityDenial('Appointee does not belong to this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, userId },
+        });
+    }
+    if (data.deleted_at != null) {
+        throw new SecurityDenial('Appointee does not belong to this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, targetUserId: userId, reason: 'deleted' },
+        });
+    }
+    // A Client role that cannot be placed refuses the appointment (503, in words): nobody is seated on a guess.
+    const clientRoleId = (await getSystemRoles(organizationId))?.client?.id;
+    if (typeof clientRoleId !== 'number') throw clientRoleUnplacedDenial({ organizationId, targetUserId: userId });
+    if (data.role_id === clientRoleId) {
+        throw new SecurityDenial('A client cannot hold a position.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, targetUserId: userId, reason: 'client_role' },
+        });
+    }
+    if ((await permanentlyBannedAmong(organizationId, [userId])).size > 0) {
+        throw new SecurityDenial('Appointee does not belong to this organization.', {
+            auditEvent: 'authz.cross_org.denied',
+            fields: { organizationId, targetUserId: userId, reason: 'banned' },
+        });
+    }
+}
+
+/** An `.in()` list this long at most; a member has at most one un-lifted ban, so a chunk's rows fit its limit. */
+const BAN_CHUNK = 100;
+
+/**
+ * Which of these members are under an active PERMANENT ban in this org (not lifted, no expiry). A
+ * temporary ban is not one: it is a lockout, and lifting it restores access. A read error throws,
+ * so every guard built on it fails closed. Matched on user_id, as the terms job's backstop matches
+ * it.
+ */
+export async function permanentlyBannedAmong(organizationId: string, userIds: readonly number[]): Promise<Set<number>> {
+    if (!organizationId) throw new Error('permanentlyBannedAmong: organizationId is required');
+    const ids = [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+    const out = new Set<number>();
+    for (let i = 0; i < ids.length; i += BAN_CHUNK) {
+        const { data, error } = await supabase.from('organization_bans')
+            .select('user_id')
+            .eq('organization_id', organizationId)
+            .in('user_id', ids.slice(i, i + BAN_CHUNK))
+            .is('lifted_at', null)
+            .is('expires_at', null)
+            .limit(BAN_CHUNK);
+        handleSupabaseError({ error, message: 'Failed to check for bans' });
+        for (const b of (data ?? []) as Array<{ user_id: number | null }>) {
+            if (b.user_id != null) out.add(b.user_id);
+        }
+    }
+    return out;
+}
+
+/**
+ * Which of an election's winners can NOT be seated — gone from the org, soft-deleted, on the
+ * system Client role, or under an active permanent ban (assertGovUserInOrg's rule, for a list).
+ * Certification refuses while any is returned: a winner who left after the count is a result a
+ * person voids with a reason, never a seat quietly skipped. A banned winner would be seated only
+ * for the terms job to close the seat within the hour, after the incumbent had already been ended
+ * to make room. Org-scoped, bounded reads (a winner list is at most max_winners).
+ */
+export async function unseatableWinners(organizationId: string, userIds: readonly number[]): Promise<number[]> {
+    if (!organizationId) throw new Error('unseatableWinners: organizationId is required');
+    const invalid = userIds.filter((id) => !(Number.isSafeInteger(id) && id > 0));
+    if (invalid.length > 0) return invalid;
+    const wanted = [...new Set(userIds)];
+    if (wanted.length === 0) return [];
+    if (wanted.length > 100) throw new Error('unseatableWinners: at most 100 winners');
+    const { data, error } = await supabase.from('users')
+        .select('id, role_id, deleted_at')
+        .eq('organization_id', organizationId)
+        .in('id', wanted)
+        .limit(100);
+    handleSupabaseError({ error, message: 'Failed to check the winners' });
+    // A Client role that cannot be placed throws: certification refuses, and no winner is called seatable on a guess.
+    const clientRoleId = (await getSystemRoles(organizationId))?.client?.id;
+    if (typeof clientRoleId !== 'number') throw new Error('unseatableWinners: the Client role cannot be placed');
+    const banned = await permanentlyBannedAmong(organizationId, wanted);
+    const seatable = new Set(((data ?? []) as Array<{ id: number; role_id: number | null; deleted_at: string | null }>)
+        .filter((u) => u.deleted_at == null && u.role_id !== clientRoleId && !banned.has(u.id))
+        .map((u) => u.id));
+    return wanted.filter((id) => !seatable.has(id));
+}
+
+/**
+ * A position whose holder is chosen by the ELECTORATE, or who holds apex powers.
+ *
+ * Seating or unseating one of these is not an operational act, so it must not sit
+ * behind the operational permission. `gov:manage` ("Manage Governance") is carried
+ * by the seeded DISPATCHER role — not an admin — and the seeded templates create
+ * Elected apex seats: President (fill_method Elected, canVetoLegislation,
+ * canCallElections), Prime Minister, Captain.
+ *
+ * appointPositionHolder read neither `fill_method` nor the apex flags, and
+ * removePositionHolder read nothing but the org. So a Dispatcher could unseat a
+ * duly elected head of state — nullifying a completed election with no
+ * gov:admin, no electoral step and no record of an apex change — and appoint
+ * anyone, including themselves, in their place. `targetUserId` is deliberately not
+ * dispatcher-forced, so "anyone" includes the caller.
+ *
+ * SEATS CARRY THEIR POWERS in every government. A live seat that can vote votes on
+ * bills, one that can propose proposes, and so on (./seatAuthority.ts), so hand-seating
+ * somebody into ANY seat that carries a power is a grant of authority. The ceiling
+ * therefore covers every power a seat can carry: vote, propose, veto, call, issue, and a
+ * seat that NAMES a permission an office could ever grant (not denylisted, not retired).
+ * It is judged on what the office names, never on what the org has released today: a
+ * release, or the switch, flipped later would otherwise turn a seat a Dispatcher filled
+ * into a grant gov:admin never made. A Dispatcher (gov:manage) can then seat anyone,
+ * themselves included, only into a seat that confers a title and nothing else; there is
+ * no separate self-appointment refusal because there is nothing left for one to protect.
+ */
+// can_issue_orders is an authority of the same class as can_veto_legislation: assertCanIssueOrders (./orders.ts) lets any
+// holder of such a seat issue binding org-wide directives. It was missing from the predicate, so seating or unseating an
+// order-issuing office stayed at the operational gov:manage tier. can_judge too. A judge seat sits on the bench that decides
+// cases, so only gov:admin seats or unseats it; People Ops' vacateSeatBySanction reads this same rule (one apex definition,
+// never a Justice copy).
+export const APEX_POSITION_COLS = 'max_holders, fill_method, can_vote_legislation, can_propose_legislation, can_veto_legislation, can_call_elections, can_issue_orders, can_judge, permissions_granted';
+
+/** The office fields the apex predicate reads (APEX_POSITION_COLS). */
+export interface ApexPositionFields {
+    fill_method?: string | null;
+    can_vote_legislation?: boolean | null;
+    can_propose_legislation?: boolean | null;
+    can_veto_legislation?: boolean | null;
+    can_call_elections?: boolean | null;
+    can_issue_orders?: boolean | null;
+    can_judge?: boolean | null;
+    permissions_granted?: readonly string[] | null;
+}
+
+export interface GovActor {
+    id?: number;
+    /** The actor's ROLE id: the delegation rule reads the role's grants by it (never `permissions`, which carries offices'). */
+    roleId?: number | null;
+    permissions?: readonly string[];
+}
+
+const hasGovPerm = (actor: GovActor | undefined, perm: string): boolean =>
+    Array.isArray(actor?.permissions) && actor.permissions.includes(perm);
+
+/**
+ * Does the office NAME a permission an office could ever confer? Shape-valid, not on the never-grantable list, not
+ * retired. Judged on the names alone, never on the org's released list or its switch: what is released can change after
+ * a seat is filled, and a seat a Dispatcher filled must never become a grant by a later release.
+ */
+export function officeConfersGrants(position: ApexPositionFields): boolean {
+    return (Array.isArray(position.permissions_granted) ? position.permissions_granted : []).some((n) =>
+        typeof n === 'string' && !isNeverOfficeGrantable(n) && !isRetiredPermission(n));
+}
+
+// Exported ONLY so lib/db/government/elections.ts can gate election creation on the
+// identical predicate — two copies of an apex definition is how the two halves of a
+// ceiling drift apart. elections.ts already imports from here; nothing here imports
+// from it, so there is no cycle.
+export function isApexPosition(position: ApexPositionFields): boolean {
+    return position.fill_method === 'Elected'
+        || position.can_vote_legislation === true
+        || position.can_propose_legislation === true
+        || position.can_veto_legislation === true
+        || position.can_call_elections === true
+        || position.can_issue_orders === true
+        || position.can_judge === true
+        || officeConfersGrants(position);
+}
+
+/**
+ * Hand-seating or unseating an office that carries power requires `gov:admin` ("Configure
+ * Government Structure"), not the operational `gov:manage`.
+ *
+ * Deliberately a HIGHER PERMISSION rather than an outright refusal: interim
+ * appointments into an elected seat are a real workflow (a resignation before a
+ * by-election), and the codebase's own by-election support implies it. Removing
+ * the capability would break governance; moving it above the operational tier
+ * removes it from the Dispatcher default while leaving it available to an admin.
+ *
+ * Fails CLOSED: an unresolvable actor is denied.
+ */
+/** What a Dispatcher hears when they try to seat or unseat an office that carries power. */
+export const APEX_SEAT_WORDS = 'Only a government administrator may seat or unseat an office that carries power.';
+
+/** What an election for such an office hears: called (a 403) or certified (a 409, the officer's way out named). */
+export const NOT_ELECTABLE_WORDS = 'An election can only fill an office whose fill method is Elected, and this one carries power.';
+export const NOT_ELECTABLE_CERTIFY_WORDS = 'This office carries power and is not filled by election, so this result cannot seat anyone. Void it with a reason.';
+
+export async function assertCanChangeApexHolder(
+    actor: GovActor | undefined,
+    position: ApexPositionFields,
+    organizationId: string,
+    positionId: number | null | undefined,
+    fnName: string,
+): Promise<void> {
+    if (!isApexPosition(position)) return;
+    if (hasGovPerm(actor, 'gov:admin')) return;
+    // In words, as a 403 (never a 500): the officer is told who can.
+    throw new RenderableDenial(APEX_SEAT_WORDS, {
+        auditEvent: 'authz.apex_office.denied',
+        clientCode: 'APEX_OFFICE',
+        httpStatus: 403,
+        fields: {
+            organizationId,
+            actorUserId: actor?.id ?? null,
+            positionId: positionId ?? null,
+            fillMethod: position.fill_method ?? null,
+        },
+    });
+}
+
+/** What an appointer hears when the seat would give a permission their role lacks. */
+export const SEAT_GIVES_UNHELD_WORDS = "This office gives a permission your role doesn't have, so you can't seat anyone in it. An Admin can.";
+/** What a gov:admin hears when switching such an office to Elected would hand its seats to the electorate. */
+export const ELECT_GIVES_UNHELD_WORDS = "This office gives a permission your role doesn't have, so you can't open it to election. An Admin can.";
+/** What an electoral officer hears when certifying a result would seat someone in such an office. */
+export const CERTIFY_GIVES_UNHELD_WORDS = "This office gives a permission your role doesn't have, so you can't certify its result. An Admin can.";
+
+/**
+ * The three doors through which a seat in an office can be handed out: by hand, by making the office one the electorate
+ * fills, and by certifying a result. The delegation rule is the same at each; only the words and the audit reason differ.
+ */
+export type SeatingAct = 'seat' | 'elect' | 'certify';
+const SEATING_ACT_WORDS: Record<SeatingAct, { words: string; reason: string }> = {
+    seat: { words: SEAT_GIVES_UNHELD_WORDS, reason: 'seat_not_held' },
+    elect: { words: ELECT_GIVES_UNHELD_WORDS, reason: 'elect_not_held' },
+    certify: { words: CERTIFY_GIVES_UNHELD_WORDS, reason: 'certify_not_held' },
+};
+
+/**
+ * The delegation rule at every seating (lib/db/officeDelegation.ts). A seat gives what its office names ∩ the org's
+ * released list, read as stored whatever the switch says (turned on later, the seat keeps what it holds), so an actor
+ * whose ROLE lacks a permission the seat would give may not seat anyone in it, themselves included, unless they hold
+ * the org's system Admin role (by id). It is asked at the hand seating (`seat`), when an office is switched to Elected
+ * (`elect`: the electorate then fills it) and when a result is certified (`certify`: the certify is the seating), so no
+ * door hands out through an office what the hand seating would refuse. An office that names nothing grantable asks
+ * nothing, and unseating stays open. Refused in words (403) before any write; a read that fails refuses (throws).
+ */
+export async function assertMaySeatWithGrants(
+    actor: GovActor | undefined,
+    position: ApexPositionFields,
+    organizationId: string,
+    positionId: number | null | undefined,
+    act: SeatingAct = 'seat',
+): Promise<void> {
+    const named = (Array.isArray(position.permissions_granted) ? position.permissions_granted : [])
+        .filter((n): n is string => typeof n === 'string' && !isNeverOfficeGrantable(n) && !isRetiredPermission(n));
+    if (named.length === 0) return;
+    const lacking = await namesActorRoleLacks(organizationId, actor, named);
+    if (lacking.length === 0) return;
+    const released = new Set(await readReleasedNamesStrict(organizationId));
+    if (!lacking.some((n) => released.has(n))) return;
+    const said = SEATING_ACT_WORDS[act];
+    throw new RenderableDenial(said.words, {
+        auditEvent: 'authz.office_grant.denied',
+        clientCode: 'SEAT_GIVES_UNHELD',
+        httpStatus: 403,
+        fields: { organizationId, actorUserId: actor?.id ?? null, positionId: positionId ?? null, reason: said.reason },
+    });
+}
+
+/**
+ * Which seats the ELECTORATE may fill: an office whose fill_method is exactly 'Elected', or one
+ * that carries no apex power at all (an informal ballot for an ordinary post). An apex office
+ * that is NOT Elected is refused whoever certifies (a 409 in words naming the way out: void it),
+ * so it fails CLOSED.
+ *
+ * The clock only counts, and certification (elections.ts certifyElection, one atomic SQL
+ * function) is the only way a result becomes a seat. The rule moved with it, unchanged.
+ *
+ *   - gov:create_election is gated on gov:electoral_officer, a seeded DISPATCHER default, so
+ *     an officer could call a one-candidate election for a vacant APPOINTED apex office (CEO,
+ *     Commander-in-Chief), vote for themselves and be seated with no gov:admin in the chain.
+ *     Keying on "arrived by election" is not enough; the question is WHICH SEAT.
+ *   - The match is `=== 'Elected'` exactly: fill_method is free-form text written straight from
+ *     the client, so 'elected', '' or an unknown value must deny, and NULL never matches.
+ */
+export async function assertElectorateMayFill(
+    position: ApexPositionFields,
+    organizationId: string,
+    positionId: number | null | undefined,
+    fnName: string,
+): Promise<void> {
+    if (position.fill_method === 'Elected' || !isApexPosition(position)) return;
+    // No actor, so fail closed whoever certifies (gov:admin included: a hand seating is the way to fill such a seat).
+    // A 409 in words that names the way out, never the hand-seating ceiling's 403 or a 500.
+    throw new RenderableDenial(NOT_ELECTABLE_CERTIFY_WORDS, {
+        auditEvent: 'authz.apex_office.denied',
+        clientCode: 'NOT_ELECTABLE',
+        httpStatus: 409,
+        fields: { organizationId, positionId: positionId ?? null, fillMethod: position.fill_method ?? null, fn: fnName },
+    });
+}
+
+/** An open seat as the capacity, already-holds and certification reads see it. */
+export interface OpenSeat {
+    id: number;
+    user_id: number;
+    started_at: string;
+    term_ends_at: string | null;
+}
+
+/** More open rows than this for one office means the read cannot be trusted to be whole. */
+const OPEN_SEAT_READ_CAP = 500;
+
+/**
+ * The LIVE seats of one office, oldest first. Read as the open rows (`ended_at IS NULL`) and
+ * filtered by isSeatLive in memory — the same predicate liveSeatFilter applies in SQL — because
+ * the caller needs the rows, not only a count. A full page is refused rather than trusted: a
+ * capacity decision on a trimmed list would over-fill the office.
+ */
+export async function readLiveSeats(organizationId: string, positionId: number, nowMs: number): Promise<OpenSeat[]> {
+    if (!organizationId) throw new Error('readLiveSeats: organizationId is required');
+    const { data, error } = await supabase.from('government_position_holders')
+        .select('id, user_id, started_at, term_ends_at')
+        .eq('position_id', positionId)
+        .eq('organization_id', organizationId)
+        .is('ended_at', null)
+        .order('started_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(OPEN_SEAT_READ_CAP);
+    handleSupabaseError({ error, message: 'Failed to read the office\'s seats' });
+    const rows = (data ?? []) as OpenSeat[];
+    if (rows.length >= OPEN_SEAT_READ_CAP) throw new Error('This office has too many open seats to check. Close the old ones first.');
+    return rows.filter((r) => isSeatLive(r, nowMs));
+}
+
+export async function appointPositionHolder(
+    data: Partial<GovernmentPositionHolder>,
+    organizationId: string,
+    actor?: GovActor,
+): Promise<GovernmentPositionHolder | null> {
+    // BOLA: validate the appointee is a member of THIS org before any write (see
+    // assertGovUserInOrg). Runs first so a forged targetUserId never reaches the insert.
+    await assertGovUserInOrg(organizationId, data.userId);
+
+    // Check current holder count doesn't exceed max_holders
+    const { data: position } = await supabase.from('government_positions')
+        .select(`${APEX_POSITION_COLS}, term_length_days, archived_at`).eq('id', data.positionId).eq('organization_id', organizationId).single();
+    if (!position) throw new Error('Position not found');
+
+    // Apex ceiling, before any write and before the capacity checks — a denial here must not
+    // depend on whether the seat happens to be full. A hand appointment has NO election
+    // exemption: the electorate's seats are filled by certification (assertElectorateMayFill).
+    await assertCanChangeApexHolder(actor, position, organizationId, data.positionId, 'appointPositionHolder');
+    // Nor may the appointer hand out, through the seat, a permission their own role lacks.
+    await assertMaySeatWithGrants(actor, position, organizationId, Number(data.positionId) || null);
+
+    // The seat rules are the DATABASE's. These reads only answer the common cases in words before the write; the
+    // trigger's refusal is mapped to the same words below, so a race lands on the same 409.
+    const fields = { positionId: Number(data.positionId) || null, targetUserId: data.userId ?? null };
+    if (position.archived_at != null) throw seatRuleDenial('office_archived', organizationId, fields);
+    // Capacity and "already holds" count LIVE seats. A seat past its recorded term is not
+    // held, whether or not the terms job has written its end yet.
+    const nowMs = Date.now();
+    const seats = await readLiveSeats(organizationId, Number(data.positionId), nowMs);
+    if (seats.some((s) => s.user_id === data.userId)) throw seatRuleDenial('already_holds', organizationId, fields);
+    if (seats.length >= position.max_holders) throw seatRuleDenial('office_full', organizationId, fields);
+
+    const payload = {
+        organization_id: organizationId,
+        position_id: data.positionId,
+        user_id: data.userId,
+        appointed_by_id: data.appointedById || null,
+        election_id: data.electionId || null,
+        // The term is recorded at seating, from the office's recorded length. Legacy holders
+        // are never back-filled.
+        term_ends_at: termEndsAtFor(nowMs, position.term_length_days),
+    };
+    const { data: result, error } = await supabase.from('government_position_holders')
+        .insert(payload).select(GOV_HOLDER_COLS).single();
+    throwIfSeatRule(error, organizationId, fields);
+    handleSupabaseError({ error, message: 'Failed to appoint position holder' });
+    // A seat in an office that names a grantable permission may give the appointee new permissions; their client
+    // re-reads itself. The office's names are read again AFTER the seat (fanOutSeatChanges): an edit of them that landed
+    // between the read above and the seat would otherwise tell its holders without this one.
+    await fanOutSeatChanges(organizationId, [{ userId: Number(data.userId), positionId: fields.positionId }]);
+    broadcastGovernmentUpdate(organizationId, 'structure', fields.positionId);
+    return result ? toGovernmentPositionHolder(result as unknown as Parameters<typeof toGovernmentPositionHolder>[0]) : null;
+}
+
+// ---------------------------------------------------------------------------
+// The seat rules' refusals, in words, as 409s
+// ---------------------------------------------------------------------------
+
+export type SeatRule = 'office_full' | 'one_seat_per_chamber' | 'office_archived' | 'already_holds'
+    | 'office_over_size' | 'office_in_use' | 'branch_in_use' | 'office_not_found' | 'branch_archived' | 'branch_not_found';
+
+/** What each refusal says, and its code. `certify` words speak to the officer certifying a result. */
+const SEAT_RULES: Readonly<Record<SeatRule, { code: string; words: string; certify?: string }>> = Object.freeze({
+    office_full: {
+        code: 'OFFICE_FULL',
+        words: 'This office is full. End a term or remove a holder first.',
+        // Certify ends the seats it replaces before it seats the winners, so a full office there is a race.
+        certify: 'The office changed while you certified it. Reload and try again.',
+    },
+    one_seat_per_chamber: {
+        code: 'ONE_SEAT_PER_CHAMBER',
+        words: 'They already hold a seat in this chamber. A member holds one seat in each chamber.',
+        certify: 'A winner already holds another seat in this chamber. Void it with a reason, or end that seat first.',
+    },
+    office_archived: {
+        code: 'OFFICE_ARCHIVED',
+        words: 'This office was abolished. Nobody can be seated in it.',
+        certify: 'This office was abolished. Void it with a reason.',
+    },
+    already_holds: {
+        code: 'ALREADY_HOLDS',
+        words: 'They already hold this office.',
+        // A re-elected incumbent is ended and seated again in the one call, so this too is a race.
+        certify: 'The office changed while you certified it. Reload and try again.',
+    },
+    office_over_size: { code: 'OFFICE_OVER_SIZE', words: 'That is fewer seats than this office has holders. End some of their seats first.' },
+    office_in_use: { code: 'OFFICE_IN_USE', words: 'This office still has holders. End their seats first.' },
+    branch_in_use: { code: 'BRANCH_IN_USE', words: 'This branch still has offices. Move or abolish its offices first.' },
+    office_not_found: { code: 'OFFICE_NOT_FOUND', words: 'That office no longer exists.' },
+    branch_archived: { code: 'BRANCH_ARCHIVED', words: 'That branch was abolished. Choose a live branch.' },
+    branch_not_found: { code: 'BRANCH_NOT_FOUND', words: 'That branch no longer exists.' },
+});
+
+/** The seat rule a database error is, or null (P0001 with one of the rule names as its message). */
+export function seatRuleOf(error: { code?: string; message?: string } | null | undefined): SeatRule | null {
+    if (!error || error.code !== 'P0001') return null;
+    const name = (error.message ?? '').trim();
+    return Object.prototype.hasOwnProperty.call(SEAT_RULES, name) ? name as SeatRule : null;
+}
+
+/** A seat rule as a 409 in words (one audit record, ids only). */
+export function seatRuleDenial(rule: SeatRule, organizationId: string, fields: Record<string, unknown> = {}, context?: 'certify'): RenderableDenial {
+    const r = SEAT_RULES[rule];
+    return new RenderableDenial((context === 'certify' && r.certify) || r.words, {
+        auditEvent: 'government.seat_rule.refused',
+        outcome: 'refused',
+        clientCode: r.code,
+        httpStatus: 409,
+        fields: { organizationId, rule, ...fields },
+    });
+}
+
+/** Throws the seat rule's 409 when `error` is one; otherwise returns and the caller's own handling runs. */
+export function throwIfSeatRule(error: { code?: string; message?: string } | null | undefined, organizationId: string, fields: Record<string, unknown> = {}, context?: 'certify'): void {
+    const rule = seatRuleOf(error);
+    if (rule) throw seatRuleDenial(rule, organizationId, fields, context);
+}
+
+/**
+ * Why a departing member's seats ended. GENERIC on purpose: any `hr:view` holder (a
+ * Member default) can read a member's position history, `end_reason` included, so a
+ * reason of 'banned' would tell the whole org about a ban. 'org_left' = the member
+ * deleted their account; 'removed' = a permanent ban OR an ordinary unseat
+ * (gov:remove_holder writes the same token), so the two rows cannot be told apart.
+ */
+export type VacateReason = 'org_left' | 'removed';
+const VACATE_REASONS: readonly VacateReason[] = ['org_left', 'removed'];
+
+/** How many of one member's lapsed-but-unrecorded seats one vacate closes (a member holds few). */
+const VACATE_LAPSED_CAP = 100;
+
+/**
+ * End every open seat a member holds in this org and return how many ended.
+ *
+ * Only a LIVE seat (liveSeatFilter) ends now with the caller's reason. A seat whose recorded term
+ * has already run out, but which the terms job has not written down yet, ended at its
+ * `term_ends_at` as 'term_ended' — so it is closed at that instant with that reason, in the same
+ * call, exactly as the lapse recorder would. Writing 'removed' at now over it would both date the
+ * end wrong and, since a person can no longer unseat a lapsed seat by hand, mark it as a ban to
+ * every hr:view reader.
+ *
+ * Lives HERE, not structure.ts, so lib/db/users.ts (deleteUser) can import it without
+ * pulling the government read graph; structure.ts re-exports it for the lib/db barrel.
+ * Throws on a missing org, a bad member id, an unknown reason or a failed write: the
+ * CALLERS (deleteUser, ban:place) are the ones that make it best-effort. Broadcasts
+ * `government_update` only when something ended.
+ */
+export async function vacateAllPositions(userId: number, organizationId: string, reason: VacateReason): Promise<number> {
+    if (!organizationId) throw new Error('vacateAllPositions: organizationId is required');
+    if (!Number.isSafeInteger(userId) || userId <= 0) throw new Error('vacateAllPositions: a member id is required');
+    if (!VACATE_REASONS.includes(reason)) throw new Error('vacateAllPositions: unknown reason');
+    const nowIso = new Date().toISOString();
+    const { data, error } = await liveSeatFilter(supabase.from('government_position_holders')
+        .update({ ended_at: nowIso, end_reason: reason })
+        .eq('user_id', userId)
+        .eq('organization_id', organizationId), nowIso)
+        .select('id, position_id');
+    handleSupabaseError({ error, message: 'Failed to vacate government positions' });
+    let ended = (data ?? []).length;
+    // The offices the member's seats ended in, for the user_update fan-out below.
+    const changes: SeatChange[] = ((data ?? []) as Array<{ position_id: number | null }>).map((s) => ({ userId, positionId: s.position_id ?? null }));
+
+    // The lapsed seats: the same partition of the open rows at the same instant (live is
+    // `term_ends_at > now`, lapsed is `term_ends_at <= now`), each closed at its own recorded end.
+    // A failure here still tells the org about the live seats that did end.
+    try {
+        const { data: lapsed, error: lapsedErr } = await supabase.from('government_position_holders')
+            .select('id, position_id, term_ends_at')
+            .eq('user_id', userId)
+            .eq('organization_id', organizationId)
+            .is('ended_at', null)
+            .not('term_ends_at', 'is', null)
+            .lte('term_ends_at', nowIso)
+            .order('id', { ascending: true })
+            .limit(VACATE_LAPSED_CAP);
+        handleSupabaseError({ error: lapsedErr, message: 'Failed to vacate government positions' });
+        for (const s of (lapsed ?? []) as Array<{ id: number; position_id: number | null; term_ends_at: string | null }>) {
+            if (!s.term_ends_at) continue;
+            const { data: closed, error: closeErr } = await supabase.from('government_position_holders')
+                .update({ ended_at: s.term_ends_at, end_reason: 'term_ended' })
+                .eq('id', s.id)
+                .eq('organization_id', organizationId)
+                .is('ended_at', null)
+                .select('id');
+            handleSupabaseError({ error: closeErr, message: 'Failed to vacate government positions' });
+            ended += (closed ?? []).length;
+            if ((closed ?? []).length > 0) changes.push({ userId, positionId: s.position_id ?? null });
+        }
+    } finally {
+        if (ended > 0) broadcastGovernmentUpdate(organizationId, 'structure');
+        // The member's office grants ended with the seats (a ban's vacate, leaving the org); never throws.
+        if (changes.length > 0) await fanOutSeatChanges(organizationId, changes);
+    }
+    return ended;
 }
 
 // ---------------------------------------------------------------------------
@@ -105,180 +903,28 @@ export function broadcastGovernmentUpdate(slice?: GovernmentSlice) {
 export const USER_HYDRATE = 'id, name, avatar_url, role_id, rank_id, rsi_handle';
 
 // ---------------------------------------------------------------------------
-// Government Templates (data)
+// Government Templates (data): lib/governmentTemplates.ts since
 // ---------------------------------------------------------------------------
 
-interface TemplateBranch {
-    name: string;
-    branchType: GovernmentBranchType;
-    icon: string;
-    sortOrder: number;
-    positions: {
-        name: string;
-        fillMethod: PositionFillMethod;
-        termLengthDays?: number;
-        maxHolders: number;
-        icon?: string;
-        sortOrder: number;
-        canProposeLegislation?: boolean;
-        canVoteLegislation?: boolean;
-        canVetoLegislation?: boolean;
-        canCallElections?: boolean;
-        permissionsGranted?: string[];
-    }[];
-}
-
-interface GovernmentTemplate {
-    type: GovernmentType;
-    name: string;
-    description: string;
-    branches: TemplateBranch[];
-}
-
-export const GOVERNMENT_TEMPLATES: GovernmentTemplate[] = [
-    {
-        type: GovernmentType.MilitaryJunta,
-        name: 'High Command',
-        description: 'A military junta led by a supreme commander with an appointed advisory council.',
-        branches: [{
-            name: 'High Command', branchType: GovernmentBranchType.Executive, icon: 'fa-solid fa-helmet-battle', sortOrder: 0,
-            positions: [
-                { name: 'Commander-in-Chief', fillMethod: PositionFillMethod.Appointed, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-star', canCallElections: true, permissionsGranted: ['gov:manage'] },
-                { name: 'Advisory Council Member', fillMethod: PositionFillMethod.Appointed, maxHolders: 3, sortOrder: 1, icon: 'fa-solid fa-shield-halved' },
-            ]
-        }]
-    },
-    {
-        type: GovernmentType.CorporateBoard,
-        name: 'Corporate Board',
-        description: 'A corporate governance structure with an appointed CEO and elected board of directors.',
-        branches: [
-            {
-                name: 'Executive', branchType: GovernmentBranchType.Executive, icon: 'fa-solid fa-building', sortOrder: 0,
-                positions: [
-                    { name: 'CEO', fillMethod: PositionFillMethod.Appointed, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-crown', canVetoLegislation: true, canCallElections: true, permissionsGranted: ['gov:manage'] },
-                ]
-            },
-            {
-                name: 'Board of Directors', branchType: GovernmentBranchType.Legislative, icon: 'fa-solid fa-users-rectangle', sortOrder: 1,
-                positions: [
-                    { name: 'Board Director', fillMethod: PositionFillMethod.Elected, termLengthDays: 180, maxHolders: 5, sortOrder: 0, icon: 'fa-solid fa-user-tie', canProposeLegislation: true, canVoteLegislation: true, permissionsGranted: ['gov:elected_official'] },
-                ]
-            }
-        ]
-    },
-    {
-        type: GovernmentType.DemocraticRepublic,
-        name: 'Republic',
-        description: 'A democratic republic with elected executive, legislative senate, and appointed judiciary.',
-        branches: [
-            {
-                name: 'Executive', branchType: GovernmentBranchType.Executive, icon: 'fa-solid fa-landmark-dome', sortOrder: 0,
-                positions: [
-                    { name: 'President', fillMethod: PositionFillMethod.Elected, termLengthDays: 90, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-star', canVetoLegislation: true, canCallElections: true, permissionsGranted: ['gov:manage'] },
-                    { name: 'Vice President', fillMethod: PositionFillMethod.Elected, termLengthDays: 90, maxHolders: 1, sortOrder: 1, icon: 'fa-solid fa-star-half-stroke' },
-                ]
-            },
-            {
-                name: 'Senate', branchType: GovernmentBranchType.Legislative, icon: 'fa-solid fa-landmark', sortOrder: 1,
-                positions: [
-                    { name: 'Senator', fillMethod: PositionFillMethod.Elected, termLengthDays: 120, maxHolders: 10, sortOrder: 0, icon: 'fa-solid fa-scroll', canProposeLegislation: true, canVoteLegislation: true, permissionsGranted: ['gov:elected_official'] },
-                ]
-            },
-            {
-                name: 'Judiciary', branchType: GovernmentBranchType.Judicial, icon: 'fa-solid fa-gavel', sortOrder: 2,
-                positions: [
-                    { name: 'Chief Justice', fillMethod: PositionFillMethod.Appointed, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-scale-balanced' },
-                ]
-            }
-        ]
-    },
-    {
-        type: GovernmentType.ConstitutionalMonarchy,
-        name: 'The Monarchy',
-        description: 'A constitutional monarchy with a hereditary sovereign and an elected parliament.',
-        branches: [
-            {
-                name: 'The Crown', branchType: GovernmentBranchType.Executive, icon: 'fa-solid fa-crown', sortOrder: 0,
-                positions: [
-                    { name: 'Monarch', fillMethod: PositionFillMethod.Hereditary, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-crown', canVetoLegislation: true, canCallElections: true, permissionsGranted: ['gov:manage'] },
-                    { name: 'Royal Advisor', fillMethod: PositionFillMethod.Appointed, maxHolders: 2, sortOrder: 1, icon: 'fa-solid fa-hat-wizard' },
-                ]
-            },
-            {
-                name: 'Parliament', branchType: GovernmentBranchType.Legislative, icon: 'fa-solid fa-landmark', sortOrder: 1,
-                positions: [
-                    { name: 'Member of Parliament', fillMethod: PositionFillMethod.Elected, termLengthDays: 90, maxHolders: 15, sortOrder: 0, icon: 'fa-solid fa-scroll', canProposeLegislation: true, canVoteLegislation: true, permissionsGranted: ['gov:elected_official'] },
-                ]
-            }
-        ]
-    },
-    {
-        type: GovernmentType.Westminster,
-        name: 'Parliament',
-        description: 'A Westminster-style parliamentary system with a bicameral legislature, PM elected by parliament, and proportional representation.',
-        branches: [
-            {
-                name: 'Executive', branchType: GovernmentBranchType.Executive, icon: 'fa-solid fa-landmark-dome', sortOrder: 0,
-                positions: [
-                    { name: 'Prime Minister', fillMethod: PositionFillMethod.Elected, termLengthDays: 120, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-star', canVetoLegislation: false, canCallElections: true, permissionsGranted: ['gov:manage', 'gov:elected_official'] },
-                    { name: 'Deputy Prime Minister', fillMethod: PositionFillMethod.Appointed, maxHolders: 1, sortOrder: 1, icon: 'fa-solid fa-star-half-stroke' },
-                ]
-            },
-            {
-                name: 'House of Representatives', branchType: GovernmentBranchType.Legislative, icon: 'fa-solid fa-landmark', sortOrder: 1,
-                positions: [
-                    { name: 'Speaker of the House', fillMethod: PositionFillMethod.Elected, termLengthDays: 120, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-gavel', canCallElections: true },
-                    { name: 'Representative', fillMethod: PositionFillMethod.Elected, termLengthDays: 120, maxHolders: 15, sortOrder: 1, icon: 'fa-solid fa-scroll', canProposeLegislation: true, canVoteLegislation: true, permissionsGranted: ['gov:elected_official'] },
-                ]
-            },
-            {
-                name: 'Senate', branchType: GovernmentBranchType.Legislative, icon: 'fa-solid fa-building-columns', sortOrder: 2,
-                positions: [
-                    { name: 'Senate President', fillMethod: PositionFillMethod.Elected, termLengthDays: 180, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-gavel' },
-                    { name: 'Senator', fillMethod: PositionFillMethod.Elected, termLengthDays: 180, maxHolders: 10, sortOrder: 1, icon: 'fa-solid fa-scroll', canProposeLegislation: true, canVoteLegislation: true, permissionsGranted: ['gov:elected_official'] },
-                ]
-            }
-        ]
-    },
-    {
-        type: GovernmentType.Technocracy,
-        name: 'Council of Experts',
-        description: 'A merit-based government led by a council of subject-matter experts.',
-        branches: [{
-            name: 'Council of Experts', branchType: GovernmentBranchType.Executive, icon: 'fa-solid fa-microchip', sortOrder: 0,
-            positions: [
-                { name: 'Director', fillMethod: PositionFillMethod.Merit, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-brain', canCallElections: true, canVetoLegislation: true, permissionsGranted: ['gov:manage'] },
-                { name: 'Council Member', fillMethod: PositionFillMethod.Merit, maxHolders: 7, sortOrder: 1, icon: 'fa-solid fa-flask', canProposeLegislation: true, canVoteLegislation: true, permissionsGranted: ['gov:elected_official'] },
-            ]
-        }]
-    },
-    {
-        type: GovernmentType.PirateCode,
-        name: 'The Crew',
-        description: 'A pirate code governance — the Captain is elected by the crew, challenges welcome.',
-        branches: [{
-            name: 'The Crew', branchType: GovernmentBranchType.Executive, icon: 'fa-solid fa-skull-crossbones', sortOrder: 0,
-            positions: [
-                { name: 'Captain', fillMethod: PositionFillMethod.Elected, termLengthDays: 60, maxHolders: 1, sortOrder: 0, icon: 'fa-solid fa-skull-crossbones', canCallElections: true, canVetoLegislation: true, permissionsGranted: ['gov:manage'] },
-                { name: 'Quartermaster', fillMethod: PositionFillMethod.Elected, termLengthDays: 60, maxHolders: 1, sortOrder: 1, icon: 'fa-solid fa-coins', canProposeLegislation: true, canVoteLegislation: true, permissionsGranted: ['gov:elected_official'] },
-                { name: 'First Mate', fillMethod: PositionFillMethod.Appointed, maxHolders: 1, sortOrder: 2, icon: 'fa-solid fa-anchor' },
-            ]
-        }]
-    },
-];
+// The founding list and the restructure plan are pure (lib/governmentTemplates.ts), so the client's wizard and the server
+// read one list. No template office names a permission: the seat flags are the authority.
+export { GOVERNMENT_TEMPLATES } from '../../governmentTemplates.js';
 
 // ---------------------------------------------------------------------------
 // Election Mappers
 // ---------------------------------------------------------------------------
 
-export const toGovernmentElection = (row: NullToUndefined<Tables<'government_elections'>> & {
+// counting_started_at (the count's claim), flag_told_at and certify_told_at (the notice claims) are
+// the clock's bookkeeping — server-only, never selected for a reader.
+export type ElectionServerOnlyColumn = 'counting_started_at' | 'flag_told_at' | 'certify_told_at';
+export const toGovernmentElection = (row: NullToUndefined<Omit<Tables<'government_elections'>, ElectionServerOnlyColumn>> & {
     position?: Parameters<typeof toGovernmentPosition>[0] | null;
     created_by?: UserEmbed;
     candidates?: Parameters<typeof toGovernmentElectionCandidate>[0][] | null;
     has_voted?: boolean;
 }): GovernmentElection => ({
     id: row.id,
+    organizationId: row.organization_id,
     positionId: row.position_id,
     position: row.position ? toGovernmentPosition(row.position) : undefined,
     title: row.title,
@@ -306,6 +952,19 @@ export const toGovernmentElection = (row: NullToUndefined<Tables<'government_ele
     certifiedAt: row.certified_at || undefined,
     eligibleVoterCount: row.eligible_voter_count || undefined,
     totalVotesCast: row.total_votes_cast || undefined,
+    candidacyOpenedAt: row.candidacy_opened_at || undefined,
+    candidacyOpenedBy: row.candidacy_opened_by || undefined,
+    nominationsClosedAt: row.nominations_closed_at || undefined,
+    nominationsClosedBy: row.nominations_closed_by || undefined,
+    votingOpenedAt: row.voting_opened_at || undefined,
+    votingOpenedBy: row.voting_opened_by || undefined,
+    pollsClosedAt: row.polls_closed_at || undefined,
+    pollsClosedBy: row.polls_closed_by || undefined,
+    countedAt: row.counted_at || undefined,
+    countOutcome: (row.count_outcome || undefined) as ElectionCountOutcome | undefined,
+    endedBy: row.ended_by || undefined,
+    flagReason: (row.flag_reason || undefined) as ElectionFlagReason | undefined,
+    flaggedAt: row.flagged_at || undefined,
     candidates: row.candidates?.map(toGovernmentElectionCandidate),
     hasVoted: row.has_voted,
     createdAt: row.created_at,
@@ -316,6 +975,7 @@ export const toGovernmentElectionCandidate = (row: NullToUndefined<Tables<'gover
     user?: UserEmbed;
 }): GovernmentElectionCandidate => ({
     id: row.id,
+    organizationId: row.organization_id,
     electionId: row.election_id,
     userId: row.user_id,
     user: row.user ? toMiniUser(row.user) : undefined,
@@ -328,50 +988,77 @@ export const toGovernmentElectionCandidate = (row: NullToUndefined<Tables<'gover
 });
 
 // ---------------------------------------------------------------------------
-// Voter hash: keyed one-way hash to prevent double-voting without revealing
-// identity.
-//
-// HMAC-SHA256 with a server-held secret (a pepper) — NOT a bare SHA-256. The
-// inputs (electionId/motionId and userId) are small, enumerable integers and
-// userIds are widely visible across the app, so an unkeyed digest of
-// `${id}:${userId}` could be brute-forced from a DB-only leak of voter_hash to
-// re-identify every "secret" ballot. Keying with a secret that never reaches the
-// browser/DB makes that offline brute-force infeasible without also holding the
-// env secret, so the secret-ballot guarantee actually holds.
-//
-// The message stays `${electionId}:${userId}` so the hash is still deterministic
-// per deployment — this preserves the one-vote guards that key off voter_hash
-// (uq_gov_election_vote / uq_gov_motion_vote_hash and the castElectionVote /
-// castMotionVote pre-checks). Migration caveat: keying changes the output, so an
-// in-flight secret-ballot MOTION cast before this change has a legacy unkeyed
-// voter_hash and its caster could vote once more (voter_hash is the motion's
-// only secret-ballot guard); elections are unaffected because the per-user
-// voter_registry is their real one-vote guard.
-//
-// Fail closed: refuse to derive a hash when no server secret is configured
-// rather than silently falling back to an unkeyed (brute-forceable) digest.
-// SECRETS_ENCRYPTION_KEY is required + validated at server boot;
-// JWT_SECRET is an acceptable fallback (also required + validated at boot).
-// Read at call time so a key rotation/restart is picked up without re-import.
+// Voter hash: one-way hash to prevent double-voting without revealing identity
 // ---------------------------------------------------------------------------
 
-// ROTATION CAVEAT, and the reason BALLOT_PEPPER exists.
-// This keys on SECRETS_ENCRYPTION_KEY, so ROTATING that key changes every hash this function
-// produces. For a secret-ballot MOTION mid-vote, voter_hash is the only one-vote guard, so
-// everyone who had already voted could vote a second time — the rotation would silently
-// re-open the ballot. (Elections are unaffected: voter_registry is their real guard.)
-//
-// BALLOT_PEPPER lets an operator pin the OLD value across a rotation so dedup survives it.
-// Unset, the behaviour is byte-identical to before — the same SECRETS_ENCRYPTION_KEY ||
-// JWT_SECRET chain — so this changes nothing for a deployment that never rotates. The admin
-// health check warns when a rotation is in flight while a secret ballot is in 'Voting'.
-export function computeVoterHash(electionId: number, userId: number): string {
-    const secret = process.env.BALLOT_PEPPER || process.env.SECRETS_ENCRYPTION_KEY || process.env.JWT_SECRET;
-    if (!secret) {
-        throw new Error('Cannot compute voter hash: BALLOT_PEPPER / SECRETS_ENCRYPTION_KEY (or JWT_SECRET) is not configured — secret ballots require a server-held key to stay non-de-anonymizable.');
+/**
+ * Scrypt-derived key for the ballot pseudonym. Cached per raw env value, like
+ * lib/crypto.ts's, so rotation in a long-lived process is picked up.
+ *
+ * A DIFFERENT scrypt salt from lib/crypto.ts's KEY_SALT on purpose: this key and the
+ * secrets-encryption key share a source secret, and domain-separating them means a
+ * compromise of one derived key is not a compromise of the other.
+ */
+const BALLOT_KEY_SALT = 'myrsi-ballot-voter-hash';
+let _ballotKey: Buffer | null = null;
+let _ballotKeySource: string | undefined;
+function ballotHashKey(): Buffer {
+    const raw = process.env.SECRETS_ENCRYPTION_KEY;
+    if (!raw) {
+        // Fail CLOSED, mirroring encryptSecret. An unkeyed fallback would silently
+        // reinstate the enumerable hash this function exists to replace, and it would
+        // do so at the moment the deployment is least well configured.
+        // TWO AUDIENCES, TWO MESSAGES. The operator needs the variable name; the member
+        // who just tried to vote must not be told the server's configuration state.
+        // lib/errors.ts deliberately treats a plain Error as the codebase's
+        // user-facing-copy idiom and forwards its message verbatim, so this string —
+        // operator copy — was being handed to any member who voted. `status` makes it
+        // opaque to isOpaqueServerError; the detail goes to the log instead.
+        log.error('SECRETS_ENCRYPTION_KEY is not configured — refusing to record a ballot with an unkeyed voter hash');
+        const err = new Error('Voting is temporarily unavailable. Please contact an administrator.') as Error & { status: number };
+        err.status = 503;
+        throw err;
     }
-    return createHmac('sha256', secret)
-        .update(`${electionId}:${userId}`)
+    if (_ballotKey === null || _ballotKeySource !== raw) {
+        _ballotKey = scryptSync(raw, BALLOT_KEY_SALT, 32);
+        _ballotKeySource = raw;
+    }
+    return _ballotKey;
+}
+
+/**
+ * The ballot pseudonym: proves "this member already voted" without recording WHO.
+ *
+ * KEYED HMAC, not a bare hash. The election id is in the URL, the org id is served on
+ * the unauthenticated boot payload, and userId is a small integer. So anyone with row
+ * access and the roster could hash every member id in milliseconds and read straight
+ * off who voted for whom. The unlinkability the secret-ballot design implies was not
+ * there at all. Nothing exposes the column today (RLS holds and no read path returns
+ * it), which is why this is a LOW and not an incident — but "the table is not readable"
+ * is not the property a secret ballot is supposed to rest on.
+ *
+ * THE DOMAIN TAG IS LOAD-BEARING, and is a second defect this closes. The same
+ * function serves secret MOTION ballots (castMotionVote) with the motion id in the
+ * same position as the election id — so election 7 and motion 7 in the same org
+ * produced the SAME hash for the same member. Since both write to differently-named
+ * tables nothing collided in practice, but a shared pseudonym across two ballots is
+ * exactly the linkage a secret ballot must not have: it lets anyone holding both
+ * tables prove the same person cast both votes.
+ *
+ * ROTATION: changing SECRETS_ENCRYPTION_KEY changes every future hash. Elections are
+ * unaffected — government_election_voter_registry's UNIQUE (election_id, user_id) is
+ * the real double-vote guard, and every tally either counts rows or groups by
+ * voter_hash WITHIN one election — so a rotation mid-election could at worst let one
+ * member's second ballot through the hash check, where the registry still refuses it.
+ */
+export function computeVoterHash(
+    domain: 'election' | 'motion',
+    subjectId: number,
+    userId: number,
+    orgId: string,
+): string {
+    return createHmac('sha256', ballotHashKey())
+        .update(`${domain}:${subjectId}:${userId}:${orgId}`)
         .digest('hex');
 }
 
@@ -386,118 +1073,27 @@ export interface TallyResult {
     isConclusive: boolean;
     reason?: string;
     /**
-     * Set when the count itself ends on a tie that decides who is seated (the
-     * ranked-choice count reports it here; concludeElection detects a seat-cutoff tie
-     * in the other methods with findSeatCutoffTie). concludeElection sends either
-     * through its tie path: a runoff if allowed, otherwise no clear winner.
+     * Candidate ids whose claim on the last filled seat this tally could not
+     * separate, set ONLY by tallies that resolve exclusions internally and would
+     * otherwise hide the coin flip: tallyPreferentialBallots' eliminations and
+     * tallyProportional's quotient comparisons. The count-based tallies leave it
+     * undefined — the count derives their tie from the cut line in allResults,
+     * which is visible to it.
      */
-    tie?: SeatTie;
-}
-
-/** A tie that decides a seat: who is tied, and how the conclusion should describe it. */
-export interface SeatTie {
-    candidateIds: number[];
-    label: string;
+    seatTie?: number[];
 }
 
 /**
- * A TIE THAT STRADDLES THE SEAT CUTOFF decides nothing on the ballots — only on the
- * order the rows happened to be sorted in.
+ * One ballot row as the tallies read it. `voter_hash` groups a preferential ballot; the
+ * count-based tallies ignore it.
  *
- * The old check only looked for a tie at the TOP of the table (more candidates tied
- * for first than there are seats). A tie for the LAST seat slipped through: with
- * A 5, B 3, C 3 for two seats, A is clearly in, but B against C is a dead heat, and the
- * stable sort seated whichever candidate's first ballot came first. So: if the last
- * candidate inside the seats has the same count as the first candidate outside them,
- * every candidate on that count is tied, and the result is not decided.
- *
- * Expects allResults sorted by voteCount, descending (every tally returns it so).
+ * The tallies take ROWS. The count (electionClock.ts countElection) now reads every row through
+ * readExactly (lib/db/exactReads.ts): org-scoped, paged, checked against an exact head count.
  */
-export function findSeatCutoffTie(allResults: TallyResult['allResults'], maxWinners: number): SeatTie | null {
-    if (maxWinners < 1 || allResults.length <= maxWinners) return null;
-    const cutoff = allResults[maxWinners - 1].voteCount;
-    if (allResults[maxWinners].voteCount !== cutoff) return null;
-    const candidateIds = allResults.filter((r) => r.voteCount === cutoff).map((r) => r.candidateId);
-    return { candidateIds, label: `Tie between ${candidateIds.length} candidates` };
-}
-
-// Shape of a single ballot row used by the tally algorithms.
-interface ElectionVoteRow {
+export interface ElectionVoteRow {
     candidate_id: number;
     rank_order: number | null;
-}
-
-/**
- * EVERY BALLOT, or none — a tally is the one read in this codebase where a partial
- * result is worse than an error.
- *
- * This was a single unbounded, unordered select. PostgREST answers an unbounded
- * select with its server-side maximum and a 200, so on an election larger than that
- * cap the tally silently ran over a SUBSET of ballots and returned a winner. Not a
- * degraded read — a wrong result, presented with the same confidence as a right one,
- * in the one module whose entire purpose is that the count can be trusted. This build
- * is deliberately ahead of hosted on election integrity (HMAC voter hashing, enforced
- * quorum, ballot dedup); none of it survives counting the wrong rows.
- *
- * So: page to exhaustion on a total order, then VERIFY the total against an exact
- * count and refuse if they disagree. Neither check alone catches every ballot cast
- * mid-read. A ballot id is a random uuid, so a new ballot sorts anywhere in the order:
- * one that lands after the read position is an extra row, and the count (taken after
- * the pages) refuses on the mismatch. One that lands inside a page already read pushes
- * that page's last row across the boundary instead — the row is read twice, the new
- * ballot is never read, and the totals still agree. So a repeated id refuses as well,
- * the same guard tallyPreferentialFull carries. concludeElection surfaces the throw; a
- * refused tally is re-runnable, a wrong one is not.
- */
-const BALLOT_PAGE = 1000;
-const BALLOT_MAX_PAGES = 500;   // 500k ballots, far past any org, then refuse
-const BALLOT_READ_REFUSAL = 'The ballot count changed while tallying — re-run the count.';
-
-export async function getVotesForElection(electionId: number) {
-    const out: Array<{ candidate_id: number; rank_order: number | null }> = [];
-    const seenIds = new Set<string>();
-    for (let page = 0; page < BALLOT_MAX_PAGES; page++) {
-        const from = page * BALLOT_PAGE;
-        const { data, error } = await supabase.from('government_election_votes')
-            .select('candidate_id, rank_order, id')
-            .eq('election_id', electionId)
-            .order('id', { ascending: true })
-            .range(from, from + BALLOT_PAGE - 1);
-        handleSupabaseError({ error, message: 'Failed to fetch votes' });
-        const rows = (data || []) as Array<{ candidate_id: number; rank_order: number | null; id: string }>;
-        for (const row of rows) {
-            if (seenIds.has(row.id)) throw new Error(BALLOT_READ_REFUSAL);
-            seenIds.add(row.id);
-            out.push(row);
-        }
-        if (rows.length < BALLOT_PAGE) break;
-        if (page === BALLOT_MAX_PAGES - 1) throw new Error('Too many ballots to tally safely — refusing to report a partial count.');
-    }
-
-    const { count, error: countErr } = await supabase.from('government_election_votes')
-        .select('id', { count: 'exact', head: true })
-        .eq('election_id', electionId);
-    handleSupabaseError({ error: countErr, message: 'Failed to verify the ballot count' });
-    if (count == null || count !== out.length) {
-        throw new Error(BALLOT_READ_REFUSAL);
-    }
-    return out;
-}
-
-/**
- * The turnout-quorum DENOMINATOR. The error was discarded and `count || 0` turned any
- * read fault into "nobody was eligible to vote", which makes the min_voter_turnout_pct
- * check compare against zero — the branch either divides by nothing or passes
- * trivially, and an election is certified on a quorum that was never actually tested.
- * Fails closed instead.
- */
-export async function getVoterCount(electionId: number): Promise<number> {
-    const { count, error } = await supabase.from('government_election_voter_registry')
-        .select('id', { count: 'exact', head: true })
-        .eq('election_id', electionId);
-    handleSupabaseError({ error, message: 'Failed to count the electorate' });
-    if (count == null) throw new Error('Could not determine the electorate size — refusing to judge turnout.');
-    return count;
+    voter_hash?: string;
 }
 
 export function tallySimpleMajority(votes: ElectionVoteRow[], maxWinners: number): TallyResult {
@@ -519,10 +1115,35 @@ export function tallySimpleMajority(votes: ElectionVoteRow[], maxWinners: number
         allResults: results,
         totalVotes,
         isConclusive: results.length > 0,
-        // Nothing to count is not a NORMAL conclusion — concludeElection keys off
-        // `reason` to record WHY instead of "Election concluded normally".
-        ...(results.length === 0 ? { reason: 'No votes cast' } : {}),
     };
+}
+
+/**
+ * The candidates tied ACROSS THE CUT LINE, or null if the seats are cleanly filled.
+ *
+ * A tie only matters when it decides who is seated. [10, 5, 5] for one seat is not
+ * a tie — 10 wins outright; the 5s are tied for a seat that does not exist. But
+ * [10, 5, 5, 5] for THREE seats is: two of those 5s are seated and one is not, and
+ * nothing in the ballots says which. So the test is whether the vote count at the
+ * last filled seat equals the count at the first unfilled one.
+ *
+ * This is why the obvious predicate — comparing the size of the tied group against
+ * maxWinners — is wrong: it asks how many candidates are tied rather than whether
+ * the tie straddles the cut, and it misses exactly the [10, 5, 5, 5] case.
+ *
+ * Returns the WHOLE equal-vote group at the cut, including the members already
+ * inside the winner set: a runoff has to contain all of them, or it re-runs a
+ * contest that some of the tied candidates were arbitrarily excluded from.
+ *
+ * Precondition: allResults is sorted by voteCount descending — true of every tally
+ * in this file.
+ */
+export function findSeatTie(allResults: TallyResult['allResults'], maxWinners: number): number[] | null {
+    const seats = Math.min(Math.max(maxWinners, 0), allResults.length);
+    if (seats === 0 || seats >= allResults.length) return null;
+    const cutoff = allResults[seats - 1].voteCount;
+    if (allResults[seats].voteCount !== cutoff) return null;
+    return allResults.filter(r => r.voteCount === cutoff).map(r => r.candidateId);
 }
 
 export function tallyPlurality(votes: ElectionVoteRow[], maxWinners: number): TallyResult {
@@ -535,221 +1156,105 @@ export function tallyApproval(votes: ElectionVoteRow[], maxWinners: number): Tal
     return tallySimpleMajority(votes, maxWinners);
 }
 
-export function tallyPreferential(votes: ElectionVoteRow[], maxWinners: number): TallyResult {
-    // True IRV needs voter_hash to group ballots, which isn't in this row shape —
-    // see tallyPreferentialFull. This fallback tallies first-preference votes only.
-    const firstPreferences = votes.filter(v => v.rank_order === 1 || v.rank_order === null);
-    return tallySimpleMajority(firstPreferences, maxWinners);
-}
-
-const RANKED_READ_REFUSAL = 'Could not read every ranked ballot — refusing to report a partial count.';
-
-export async function tallyPreferentialFull(electionId: number, maxWinners: number): Promise<TallyResult> {
-    // Full IRV: fetch votes with voter_hash for proper ballot reconstruction.
-    //
-    // Fail closed, as getVotesForElection does. A discarded error read as "No votes
-    // cast", which concludeElection files as a terminal Cancelled. The read used to be
-    // ONE unbounded select, which PostgREST silently caps at its max-rows — and the
-    // count check below then refused every ranked election larger than that cap, so a
-    // big election could never conclude at all. It now pages to exhaustion on a TOTAL
-    // order, (rank_order, id): rank order is what rebuilds each voter's ballot in
-    // preference order, and the id tiebreak makes the paging deterministic.
-    //
-    // A ballot cast mid-read can sort INTO a page already read (its rank puts it inside
-    // that rank's span, and its random uuid id anywhere within it) and shift a row
-    // across the page boundary, so the same row would be read twice while the total
-    // still matched. A repeated id therefore refuses as well; a ballot that lands after
-    // the read position is caught by the exact count. A refused tally is re-runnable, a
-    // wrong one is not.
-    const allVotes: Array<{ voter_hash: string; candidate_id: number; rank_order: number | null; id: number }> = [];
-    const seenIds = new Set<number>();
-    for (let page = 0; page < BALLOT_MAX_PAGES; page++) {
-        const from = page * BALLOT_PAGE;
-        const { data, error: votesErr } = await supabase.from('government_election_votes')
-            .select('voter_hash, candidate_id, rank_order, id')
-            .eq('election_id', electionId)
-            .order('rank_order', { ascending: true })
-            .order('id', { ascending: true })
-            .range(from, from + BALLOT_PAGE - 1);
-        handleSupabaseError({ error: votesErr, message: 'Failed to fetch votes' });
-        const rows = (data || []) as typeof allVotes;
-        for (const row of rows) {
-            if (seenIds.has(row.id)) throw new Error(RANKED_READ_REFUSAL);
-            seenIds.add(row.id);
-            allVotes.push(row);
-        }
-        if (rows.length < BALLOT_PAGE) break;
-        if (page === BALLOT_MAX_PAGES - 1) throw new Error('Too many ballots to tally safely — refusing to report a partial count.');
-    }
-    const { count: ballotCount, error: countErr } = await supabase.from('government_election_votes')
-        .select('id', { count: 'exact', head: true })
-        .eq('election_id', electionId);
-    handleSupabaseError({ error: countErr, message: 'Failed to verify the ballot count' });
-    if (ballotCount == null || ballotCount !== allVotes.length) {
-        throw new Error(RANKED_READ_REFUSAL);
-    }
-
-    if (allVotes.length === 0) {
+/**
+ * Instant-runoff over the ballot ROWS (the count reads them exactly and hands them in). Rows
+ * are grouped by `voter_hash` and each ballot is ordered by `rank_order` here — the input
+ * order is not trusted (an unranked row sorts last).
+ *
+ * @param withdrawn candidate ids that have stood down. They are seeded straight
+ * into the IRV elimination set, so a ballot whose first preference withdrew flows
+ * to its next surviving preference instead of being discarded - the redistribution
+ * IRV already does, applied one round earlier. Defaults to empty for callers that
+ * have no withdrawals to exclude.
+ */
+export function tallyPreferentialBallots(rows: readonly ElectionVoteRow[], maxWinners: number, withdrawn: ReadonlySet<number> = new Set()): TallyResult {
+    if (rows.length === 0) {
         return { winners: [], allResults: [], totalVotes: 0, isConclusive: false, reason: 'No votes cast' };
     }
 
-    // Fail CLOSED on imported ballots. The importer stamps a UNIQUE
-    // IMPORTED_BALLOT_HASH_PREFIX hash on every ballot whose per-voter linkage the
-    // source export withheld, so each row would otherwise read as its own
-    // single-preference ballot: a rank-3 row would count as a FIRST preference and
-    // totalVotes would be the ROW count, not the voter count. There is no correct
-    // grouping left to recover (see SYNTHESIZED_NOT_NULL in ../importer.ts), and no
-    // number of ballots cast HERE afterwards repairs the imported ones — so refuse,
-    // rather than crown a wrong winner into a government office.
-    if (allVotes.some((v) => typeof v.voter_hash === 'string' && v.voter_hash.startsWith(IMPORTED_BALLOT_HASH_PREFIX))) {
-        return {
-            winners: [], allResults: [], totalVotes: 0, isConclusive: false,
-            reason: 'Ranked-choice ballots imported from another deployment cannot be re-tallied here — an org export withholds the per-voter grouping, and ballots cast here afterwards do not repair it. Record the result from the source deployment.',
-        };
+    // Build ballots grouped by voter, each in rank order.
+    const ballotMap = new Map<string, ElectionVoteRow[]>();
+    for (const v of rows) {
+        const key = v.voter_hash ?? '';
+        const ballot = ballotMap.get(key);
+        if (ballot) ballot.push(v);
+        else ballotMap.set(key, [v]);
     }
-
-    // Build ballots grouped by voter (rows arrive in rank order, so each voter's list
-    // is in preference order).
-    const ballotMap = new Map<string, number[]>();
-    for (const v of allVotes) {
-        if (!ballotMap.has(v.voter_hash)) ballotMap.set(v.voter_hash, []);
-        ballotMap.get(v.voter_hash)!.push(v.candidate_id);
-    }
-    return instantRunoff(Array.from(ballotMap.values()), maxWinners);
-}
-
-// Distinct elimination states the tie search below may visit before it gives up.
-// Zero-vote ties (the common case: candidates who only appear as later preferences)
-// are eliminated together without searching, so a real election never comes close.
-const IRV_STATE_BUDGET = 10_000;
-
-type IrvOutcome =
-    | { kind: 'won'; results: TallyResult['allResults'] }
-    | { kind: 'exhausted' }
-    | { kind: 'tie'; results: TallyResult['allResults']; tie: SeatTie };
-
-/**
- * Instant-runoff over grouped ballots (each a candidate list in preference order).
- * Round by round: count each ballot for its highest-ranked continuing candidate; stop
- * when the leader holds a majority of ALL ballots, or the field is no larger than the
- * seats; otherwise eliminate the last-placed candidate.
- *
- * A TIE FOR LAST PLACE used to be broken by sort order — the candidate whose first
- * ballot happened to come last was eliminated, and that arbitrary choice could decide
- * who took office (a 5–5 final round "won" by whoever sorted first). Now every way of
- * breaking the tie is followed. If they all lead to the same seats, the tie did not
- * matter and the count goes on (reporting the rounds of the branch that eliminates the
- * lowest candidate id, so the numbers do not depend on ballot order); if they do not,
- * the ELECTION is tied and comes back
- * inconclusive with `tie` set, for concludeElection's tie path. Elimination states are
- * memoised (an outcome depends only on WHICH candidates are out), and a search that
- * outgrows IRV_STATE_BUDGET fails closed as a tie rather than guessing.
- */
-export function instantRunoff(ballots: number[][], maxWinners: number): TallyResult {
+    const rankOf = (r: ElectionVoteRow) => (r.rank_order == null ? Number.MAX_SAFE_INTEGER : r.rank_order);
+    const ballots = Array.from(ballotMap.values())
+        .map((b) => [...b].sort((x, y) => rankOf(x) - rankOf(y)).map((r) => r.candidate_id));
     const totalVoters = ballots.length;
+
+    // Get all candidate IDs
     const allCandidateIds = new Set<number>();
     for (const b of ballots) for (const c of b) allCandidateIds.add(c);
 
-    const memo = new Map<string, IrvOutcome>();
-    const BUDGET_LABEL = 'Ranked-choice count has too many tied eliminations to resolve safely';
-    let budgetHit = false;
-    const sortedIds = (ids: number[]) => [...ids].sort((a, b) => a - b).join(',');
-    // What an outcome decides: the seated set, a tie (which one, and how described), or nothing.
-    // A 'won' never carries a seat-cutoff tie (outcomeFrom turns one into a 'tie'), so
-    // its sliced seats are a real decision, not an artefact of the sort.
-    const decisionOf = (o: IrvOutcome): string => (o.kind === 'won'
-        ? `won:${sortedIds(o.results.slice(0, maxWinners).map((r) => r.candidateId))}`
-        : o.kind === 'tie' ? `tie:${sortedIds(o.tie.candidateIds)}:${o.tie.label}` : o.kind);
-    const tieLabel = (n: number, remaining: number): string => {
-        if (n < remaining) return `Ranked-choice elimination tie between ${n} candidates decides the result`;
-        if (remaining === maxWinners + 1) return `Ranked-choice tie between ${n} candidates in the final round`;
-        return `Ranked-choice tie between ${n} candidates for ${maxWinners} seat${maxWinners === 1 ? '' : 's'}`;
-    };
+    // Withdrawn candidates start eliminated. Also removed from allCandidateIds so
+    // a withdrawal cannot be the "lowest" candidate a later round eliminates
+    // instead of a live one.
+    const eliminated = new Set<number>(withdrawn);
+    for (const cid of withdrawn) allCandidateIds.delete(cid);
+    if (allCandidateIds.size === 0) {
+        return { winners: [], allResults: [], totalVotes: totalVoters, isConclusive: false, reason: 'All candidates withdrew' };
+    }
+    const roundResults: Map<number, number>[] = [];
+    // An equal-lowest elimination is a coin flip resolved by row order. It only
+    // MATTERS when the field is about to collapse onto the seats, because then
+    // whoever survived the flip is simply seated. Recorded rather than resolved:
+    // the count turns it into a runoff.
+    let eliminationTie: number[] | null = null;
 
-    function outcomeFrom(eliminated: ReadonlySet<number>): IrvOutcome {
-        const key = [...eliminated].sort((a, b) => a - b).join(',');
-        const cached = memo.get(key);
-        if (cached) return cached;
-
+    // Run IRV rounds
+    while (true) {
         const counts = new Map<number, number>();
-        for (const cid of allCandidateIds) if (!eliminated.has(cid)) counts.set(cid, 0);
-        for (const ballot of ballots) {
-            const first = ballot.find((c) => !eliminated.has(c));
-            if (first !== undefined) counts.set(first, (counts.get(first) || 0) + 1);
+        for (const cid of allCandidateIds) {
+            if (!eliminated.has(cid)) counts.set(cid, 0);
         }
-        const results = Array.from(counts.entries())
-            .sort((a, b) => b[1] - a[1])
-            .map(([candidateId, voteCount]) => ({
+
+        // Count first valid preference for each ballot
+        for (const ballot of ballots) {
+            for (const candidateId of ballot) {
+                if (!eliminated.has(candidateId)) {
+                    counts.set(candidateId, (counts.get(candidateId) || 0) + 1);
+                    break;
+                }
+            }
+        }
+
+        roundResults.push(new Map(counts));
+
+        // Check if anyone has majority
+        const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        if (sorted.length === 0) break;
+
+        const leader = sorted[0];
+        if (leader[1] > totalVoters / 2 || sorted.length <= maxWinners) {
+            // Winner found
+            const results = sorted.map(([candidateId, voteCount]) => ({
                 candidateId,
                 voteCount,
                 percentage: totalVoters > 0 ? (voteCount / totalVoters) * 100 : 0,
             }));
-
-        let outcome: IrvOutcome;
-        if (results.length === 0) {
-            outcome = { kind: 'exhausted' };
-        } else if (results[0].voteCount > totalVoters / 2 || results.length <= maxWinners) {
-            // A majority with more than one seat fills the remaining seats by count, so a
-            // dead heat for the LAST seat must be a tie HERE, inside the search. Left as a
-            // 'won', decisionOf compared only the sliced seats: branches that each sliced
-            // the same set "agreed" even when one of them only got that set by sort order
-            // (A 6, B 2, C 2 for two seats), the search returned branches[0], and which
-            // branch came first — ballot order, i.e. random uuids — decided the result.
-            const cut = findSeatCutoffTie(results, maxWinners);
-            outcome = cut ? { kind: 'tie', results, tie: cut } : { kind: 'won', results };
-        } else if (memo.size >= IRV_STATE_BUDGET) {
-            budgetHit = true;
-            outcome = { kind: 'tie', results, tie: { candidateIds: results.map((r) => r.candidateId), label: BUDGET_LABEL } };
-        } else {
-            const lowest = results[results.length - 1].voteCount;
-            // Ascending candidate id, NOT result order. Candidates level on a count sit in
-            // the order their first ballot was read, and ballot ids are random uuids; when
-            // every branch below agrees, the count reports branches[0]'s rounds, and
-            // concludeElection stores each candidate's vote_count from them. Following the
-            // branches in read order let the same ballots store different numbers.
-            const tied = results.filter((r) => r.voteCount === lowest).map((r) => r.candidateId)
-                .sort((a, b) => a - b);
-            const without = (ids: number[]) => new Set([...eliminated, ...ids]);
-            if (tied.length === 1) {
-                outcome = outcomeFrom(without(tied));
-            } else if (lowest === 0 && results.length - tied.length >= maxWinners) {
-                // Nobody's ballot sits with a zero-vote candidate, so removing them moves
-                // no ballot and the order cannot matter — as long as enough candidates
-                // remain to fill the seats without them.
-                outcome = outcomeFrom(without(tied));
-            } else {
-                const branches = tied.map((cid) => outcomeFrom(without([cid])));
-                const first = branches[0];
-                if (branches.every((b) => decisionOf(b) === decisionOf(first))) {
-                    // Every way of breaking this tie ends the same: the same seats (the tie
-                    // did not matter), or the same later tie (that one is what decides it).
-                    outcome = first;
-                } else {
-                    outcome = { kind: 'tie', results, tie: { candidateIds: tied, label: tieLabel(tied.length, results.length) } };
-                }
-            }
+            return {
+                winners: results.slice(0, maxWinners),
+                allResults: results,
+                totalVotes: totalVoters,
+                isConclusive: true,
+                seatTie: eliminationTie ?? undefined,
+            };
         }
-        memo.set(key, outcome);
-        return outcome;
+
+        // Eliminate lowest. IRV resolves the tie by row order DURING elimination,
+        // so the tied loser is gone from allResults before any cut-line test could
+        // see it — which is why this tally has to report the tie itself.
+        const lowest = sorted[sorted.length - 1];
+        const lowestCount = lowest[1];
+        const tiedLowest = sorted.filter(([, c]) => c === lowestCount).map(([cid]) => cid);
+        if (tiedLowest.length > 1 && sorted.length - 1 <= maxWinners) eliminationTie = tiedLowest;
+        eliminated.add(lowest[0]);
     }
 
-    const outcome = outcomeFrom(new Set());
-    if (outcome.kind === 'exhausted') {
-        return { winners: [], allResults: [], totalVotes: totalVoters, isConclusive: false, reason: 'IRV inconclusive' };
-    }
-    if (outcome.kind === 'tie') {
-        // A search cut short anywhere surfaces as a tie at the top (an undecided branch
-        // makes every branch point above it undecided), so say why rather than name a
-        // tie the truncated search may only have imagined.
-        const tie = budgetHit ? { candidateIds: outcome.tie.candidateIds, label: BUDGET_LABEL } : outcome.tie;
-        return { winners: [], allResults: outcome.results, totalVotes: totalVoters, isConclusive: false, tie };
-    }
-    return {
-        winners: outcome.results.slice(0, maxWinners),
-        allResults: outcome.results,
-        totalVotes: totalVoters,
-        isConclusive: true,
-    };
+    return { winners: [], allResults: [], totalVotes: totalVoters, isConclusive: false, reason: 'IRV inconclusive' };
 }
 
 export function tallyProportional(votes: ElectionVoteRow[], maxWinners: number): TallyResult {
@@ -766,22 +1271,28 @@ export function tallyProportional(votes: ElectionVoteRow[], maxWinners: number):
     for (const cid of counts.keys()) seatsWon.set(cid, 0);
 
     const winners: number[] = [];
+    // Quotient ties recorded per seat. D'Hondt's `>` comparison silently awarded a
+    // tied seat to whichever candidate Map iteration reached first — insertion
+    // order, i.e. ballot arrival order — and the float division could also make two
+    // genuinely equal quotients compare unequal. Both are fixed here: the exact
+    // integer cross-multiplication (a/b vs c/d as a*d vs c*b) removes the float,
+    // and an equal comparison is collected instead of being resolved by luck.
+    const tieGroups: number[][] = [];
     for (let seat = 0; seat < maxWinners; seat++) {
-        let bestCandidate = -1;
-        let bestQuotient = -1;
+        let best = -1, bestVotes = 0, bestSeats = 0;
+        let contenders: number[] = [];
 
         for (const [cid, voteCount] of counts) {
-            const quotient = voteCount / ((seatsWon.get(cid) || 0) + 1);
-            if (quotient > bestQuotient) {
-                bestQuotient = quotient;
-                bestCandidate = cid;
-            }
+            const s = seatsWon.get(cid) || 0;
+            const cmp = best < 0 ? 1 : voteCount * (bestSeats + 1) - bestVotes * (s + 1);
+            if (cmp > 0) { best = cid; bestVotes = voteCount; bestSeats = s; contenders = [cid]; }
+            else if (cmp === 0) contenders.push(cid);
         }
 
-        if (bestCandidate >= 0) {
-            winners.push(bestCandidate);
-            seatsWon.set(bestCandidate, (seatsWon.get(bestCandidate) || 0) + 1);
-        }
+        if (best < 0) break;
+        winners.push(best);
+        seatsWon.set(best, bestSeats + 1);
+        if (contenders.length > 1) tieGroups.push(contenders);
     }
 
     const uniqueWinners = [...new Set(winners)];
@@ -793,12 +1304,17 @@ export function tallyProportional(votes: ElectionVoteRow[], maxWinners: number):
         }))
         .sort((a, b) => b.voteCount - a.voteCount);
 
+    // Only a tie that actually EXCLUDED someone matters. If every contender in a
+    // tied group ended up seated anyway (a multi-seat round where they all fit),
+    // nothing was decided by luck and there is nothing to run off.
+    const arbitrary = tieGroups.find(g => g.some(c => !uniqueWinners.includes(c)));
+
     return {
         winners: results.filter(r => uniqueWinners.includes(r.candidateId)),
         allResults: results,
         totalVotes,
         isConclusive: uniqueWinners.length > 0,
-        ...(totalVotes === 0 ? { reason: 'No votes cast' } : {}),
+        seatTie: arbitrary ?? undefined,
     };
 }
 
@@ -806,7 +1322,7 @@ export function tallyProportional(votes: ElectionVoteRow[], maxWinners: number):
 // Legislation Mappers
 // ---------------------------------------------------------------------------
 
-export const toGovernmentLegislation = (row: NullToUndefined<Tables<'government_legislation'>> & {
+export const toGovernmentLegislation = (row: NullToUndefined<Omit<Tables<'government_legislation'>, 'parent_action' | 'repeal_reason'>> & {
     author?: UserEmbed;
     sponsor_position?: Parameters<typeof toGovernmentPosition>[0] | null;
     vetoed_by?: UserEmbed;
@@ -814,6 +1330,7 @@ export const toGovernmentLegislation = (row: NullToUndefined<Tables<'government_
     legislation_votes?: Parameters<typeof toGovernmentLegislationVote>[0][] | null;
 }): GovernmentLegislation => ({
     id: row.id,
+    organizationId: row.organization_id,
     title: row.title,
     body: row.body,
     summary: row.summary || undefined,
@@ -836,6 +1353,7 @@ export const toGovernmentLegislation = (row: NullToUndefined<Tables<'government_
     vetoReason: row.veto_reason || undefined,
     repealedAt: row.repealed_at || undefined,
     repealedByLegislationId: row.repealed_by_legislation_id || undefined,
+    stalledFlaggedAt: row.stalled_flagged_at || undefined,
     comments: row.comments?.map(toGovernmentLegislationComment),
     votes: row.legislation_votes?.map(toGovernmentLegislationVote),
     createdAt: row.created_at,
@@ -882,10 +1400,12 @@ const parseMotionDescription = (raw: unknown): unknown => {
     return raw;
 };
 
-export const toGovernmentMotion = (row: NullToUndefined<Tables<'government_motions'>> & {
+// flag_told_at is the notice claim — server-only, never selected for a reader.
+export const toGovernmentMotion = (row: NullToUndefined<Omit<Tables<'government_motions'>, 'flag_told_at'>> & {
     created_by?: UserEmbed;
 }): GovernmentMotion => ({
     id: row.id,
+    organizationId: row.organization_id,
     title: row.title,
     description: parseMotionDescription(row.description) || undefined,
     status: row.status as unknown as MotionStatus,
@@ -899,6 +1419,9 @@ export const toGovernmentMotion = (row: NullToUndefined<Tables<'government_motio
     votesAbstain: row.votes_abstain,
     isSecretBallot: row.is_secret_ballot,
     concludedAt: row.concluded_at || undefined,
+    closesAt: row.closes_at || undefined,
+    concludedBy: row.concluded_by || undefined,
+    flaggedAt: row.flagged_at || undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
 });

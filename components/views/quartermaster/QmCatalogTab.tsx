@@ -1,51 +1,73 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ActionButton, Chip, FilterBar, ImageField, Pager, usePagedRows, usePageSize } from '../../shared/ui';
+import Field, { Select, TextInput } from '../../shared/ui/surface/Field';
+import { cx } from '../../shared/ui/surface/cx';
 import { useData } from '../../../contexts/DataContext';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { withViewTransition } from '../../../lib/motion';
+import { safeExternalHref } from '../../../lib/linkUrl';
 import type { QmCatalogItem, QmCatalogCategory } from '../../../types';
 import { useNotification } from '../../../contexts/NotificationContext';
+import type { QmCatalogStatus } from '../../../contexts/QuartermasterContext';
+import { PanelLoading, PanelUnavailable } from '../logistics/HubPanel';
+import { TOOL_BUTTON } from '../logistics/LogisticsFrame';
+import { platformFacet } from '../logistics/platformFacet';
+import { CATEGORY_LABEL } from './qmModel';
+import KitItemEditor, { KIT_ITEM_NAME_MAX } from './KitItemEditor';
 
 const CATEGORY_OPTIONS: QmCatalogCategory[] = ['weapon', 'armor', 'component', 'consumable', 'misc'];
+// The acts track holds Edit and Delete (qm:admin) side by side.
+const ROW_GRID = '@min-[48rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,1fr)_6rem_4.75rem]';
 
 interface Props {
-    /** Org-custom rows only (per the lazy-load redesign — listCatalog no longer
-     *  returns platform rows). Platform rows are reached via search. */
+    /** The org's own items (listCatalog returns no platform rows); the platform's are reached by the search. */
     catalog: QmCatalogItem[];
+    /** Whether that list has landed: an empty one is "none yet", and nothing matches, only then. */
+    status: QmCatalogStatus;
     canAdmin: boolean;
     onRefresh: () => void;
+    /** Read the list again after a read that failed. */
+    onRetry: () => void;
+    /** The add form is open (the header's Add an item, qm:admin). */
+    adding: boolean;
+    onAdding: (open: boolean) => void;
 }
 
-export default function QmCatalogTab({ catalog, canAdmin, onRefresh }: Props) {
+const categoryWord = (c: string) => CATEGORY_LABEL[c as QmCatalogCategory] ?? c;
+
+/**
+ * Quartermaster › Catalogue: the org's own kit items on the kit FilterBar (the search, the Platform facet that both
+ * catalogues wear), one divided panel of rows, and the platform's matches under it when the search reaches there. qm:admin
+ * adds (the header's Add an item), edits in the row and deletes the org's items; platform rows are read-only here.
+ */
+export default function QmCatalogTab({ catalog, status, canAdmin, onRefresh, onRetry, adding, onAdding }: Props) {
     const { rpcAction } = useData();
     const { addToast, confirm } = useNotification();
 
-    const [showAddForm, setShowAddForm] = useState(false);
     const [newName, setNewName] = useState('');
     const [newCategory, setNewCategory] = useState<QmCatalogCategory>('weapon');
     const [newSubcategory, setNewSubcategory] = useState('');
+    const [newThumbnailUrl, setNewThumbnailUrl] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    // The org row open in its editor (one at a time).
+    const [editingId, setEditingId] = useState<number | null>(null);
 
     const [search, setSearch] = useState('');
     const [includePlatform, setIncludePlatform] = useState(false);
     const debouncedSearch = useDebouncedValue(search.trim(), 300);
 
-    // Server-side platform results (only fetched when checkbox is on AND query is non-empty).
+    // The platform's matches, read only while the facet is set AND something is typed.
     const [platformResults, setPlatformResults] = useState<QmCatalogItem[]>([]);
     const [searchLoading, setSearchLoading] = useState(false);
     const [searchError, setSearchError] = useState<string | null>(null);
     const requestSeqRef = useRef(0);
 
-    // Drive the synchronous parts of the platform search during render with a
-    // previous-key tracker (the React-documented "adjust state during render"
-    // pattern; React re-renders before paint, so it is equivalent to the old
-    // synchronous effect sets without firing the set-state-in-effect rule):
-    //   - search switched off / query cleared -> clear stale results, loading, error
-    //   - new query -> begin loading, clear prior error
-    // The effect below keeps only the async fetch and its async result sets.
-    const platformSearchActive = includePlatform && debouncedSearch ? debouncedSearch : null;
-    const [prevPlatformSearchActive, setPrevPlatformSearchActive] = useState<string | null>(platformSearchActive);
-    if (platformSearchActive !== prevPlatformSearchActive) {
-        setPrevPlatformSearchActive(platformSearchActive);
-        if (platformSearchActive === null) {
+    // A new scope or query moves the request state during render, so the effect below never sets state in its body.
+    const searchKey = `${String(includePlatform)}|${debouncedSearch}`;
+    const [prevSearchKey, setPrevSearchKey] = useState(searchKey);
+    if (searchKey !== prevSearchKey) {
+        setPrevSearchKey(searchKey);
+        if (!includePlatform || !debouncedSearch) {
             setPlatformResults([]);
             setSearchLoading(false);
             setSearchError(null);
@@ -59,13 +81,13 @@ export default function QmCatalogTab({ catalog, canAdmin, onRefresh }: Props) {
         if (!includePlatform || !debouncedSearch) return;
         const seq = ++requestSeqRef.current;
         rpcAction('qm:search_catalog', { query: debouncedSearch, source: 'platform', limit: 100 })
-            .then((rows: any) => {
+            .then((rows: unknown) => {
                 if (seq !== requestSeqRef.current) return;
-                setPlatformResults(Array.isArray(rows) ? rows : []);
+                setPlatformResults(Array.isArray(rows) ? rows as QmCatalogItem[] : []);
             })
-            .catch((err: any) => {
+            .catch((err: unknown) => {
                 if (seq !== requestSeqRef.current) return;
-                setSearchError(err?.message || 'Search failed');
+                setSearchError(err instanceof Error ? err.message : "The search didn't run.");
                 setPlatformResults([]);
             })
             .finally(() => {
@@ -73,34 +95,33 @@ export default function QmCatalogTab({ catalog, canAdmin, onRefresh }: Props) {
             });
     }, [debouncedSearch, includePlatform, rpcAction]);
 
-    const customFiltered = useMemo(() => {
+    const shown = useMemo(() => {
         const q = debouncedSearch.toLowerCase();
         const rows = q
             ? catalog.filter((c) => c.name.toLowerCase().includes(q) || (c.subcategory || '').toLowerCase().includes(q))
             : catalog;
-        return [...rows].sort((a, b) => {
-            const cat = a.category.localeCompare(b.category);
-            if (cat !== 0) return cat;
-            return a.name.localeCompare(b.name);
-        });
+        return [...rows].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
     }, [catalog, debouncedSearch]);
 
     const createItem = async () => {
-        if (!newName.trim() || submitting) return;
+        const name = newName.trim();
+        if (!name || submitting) return;
         setSubmitting(true);
         try {
             await rpcAction('qm:create_catalog_item', {
-                name: newName.trim(),
+                name,
                 category: newCategory,
                 subcategory: newSubcategory.trim() || undefined,
+                thumbnailUrl: newThumbnailUrl || undefined,
             });
+            addToast('Item added', null, '', { variant: 'success', description: name });
             setNewName('');
             setNewSubcategory('');
-            setShowAddForm(false);
-            addToast('Catalog item added', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
+            setNewThumbnailUrl(null);
+            onAdding(false);
             onRefresh();
-        } catch (err: any) {
-            addToast('Create failed', <i className="fa-solid fa-xmark" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err?.message });
+        } catch (err) {
+            addToast("Couldn't add the item", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         } finally {
             setSubmitting(false);
         }
@@ -108,194 +129,158 @@ export default function QmCatalogTab({ catalog, canAdmin, onRefresh }: Props) {
 
     const removeItem = async (item: QmCatalogItem) => {
         const ok = await confirm({
-            title: `Delete "${item.name}"?`,
-            message: 'Existing inventory rows referencing this item will have their catalog link cleared but will keep their custom name and history.',
+            title: `Delete ${item.name}?`,
+            message: 'Kit lines that use this item lose the link but keep their own name and history.',
             confirmText: 'Delete',
             variant: 'warning',
         });
         if (!ok) return;
         try {
             await rpcAction('qm:delete_catalog_item', { catalogId: item.id });
-            addToast('Catalog item deleted', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
+            addToast('Item deleted', null, '', { variant: 'success', description: item.name });
             onRefresh();
-        } catch (err: any) {
-            addToast('Delete failed', <i className="fa-solid fa-xmark" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err?.message });
+        } catch (err) {
+            addToast("Couldn't delete the item", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         }
     };
 
-    const customCount = catalog.length;
+    const [per, setPer] = usePageSize('quartermaster.catalogue');
+    const paged = usePagedRows(shown, per, debouncedSearch);
+    const listRef = useRef<HTMLHeadingElement>(null);
+    const searching = includePlatform && debouncedSearch !== '';
+    const clearAll = () => withViewTransition(() => { setSearch(''); setIncludePlatform(false); });
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                    <h2 className="text-sm font-bold text-white uppercase tracking-widest">Catalog</h2>
-                    <p className="text-[11px] text-slate-500 font-mono uppercase tracking-widest mt-0.5">
-                        {customCount} custom · platform: search to browse
-                    </p>
+        <>
+            {adding && canAdmin && (
+                <section aria-label="Add an item" className="lg-panel lg-rise flex flex-col gap-4 rounded-[13px] border border-accent-line bg-panel px-5 py-5" data-testid="qm-catalogue-add">
+                    <div className="grid grid-cols-1 gap-4 @min-[36rem]:grid-cols-3">
+                        <Field label="Name" required className="@min-[36rem]:col-span-2">
+                            <TextInput value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="P4-AR rifle" maxLength={KIT_ITEM_NAME_MAX} />
+                        </Field>
+                        <Field label="Category">
+                            <Select value={newCategory} onChange={(e) => setNewCategory(e.target.value as QmCatalogCategory)}>
+                                {CATEGORY_OPTIONS.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+                            </Select>
+                        </Field>
+                    </div>
+                    <Field label="Type" hint="Optional: Rifle, Heavy armour">
+                        <TextInput value={newSubcategory} onChange={(e) => setNewSubcategory(e.target.value)} maxLength={80} />
+                    </Field>
+                    <ImageField label="Picture" hint="Optional" feature="quartermaster" preview="square" value={newThumbnailUrl} onChange={setNewThumbnailUrl} />
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <ActionButton variant="ghost" size="sm" onClick={() => onAdding(false)} className={TOOL_BUTTON}>Cancel</ActionButton>
+                        <ActionButton variant="primary" size="sm" loading={submitting} disabled={!newName.trim()} onClick={() => { void createItem(); }} className={TOOL_BUTTON}>Add the item</ActionButton>
+                    </div>
+                </section>
+            )}
+            <FilterBar
+                label="Filter the catalogue"
+                search={{ value: search, onChange: setSearch, placeholder: 'Search by name or type', label: 'Search the catalogue' }}
+                facets={[platformFacet(includePlatform, setIncludePlatform)]}
+                count={status === 'ready' && debouncedSearch && (paged.pages > 1 || shown.length !== catalog.length) ? { shown: shown.length, total: catalog.length, noun: 'items', nounOne: 'item' } : undefined}
+                onClearAll={clearAll}
+            />
+            <div className="flex min-w-0 flex-col">
+            <section aria-label="The org's items" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" data-testid="qm-catalogue-table">
+                <h2 ref={listRef} tabIndex={-1} className="sr-only">The org&apos;s items</h2>
+                <div aria-hidden="true" className={cx('hidden @min-[48rem]:grid gap-4 px-5 py-2.5 border-b border-line-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint', ROW_GRID)}>
+                    <span>Item</span><span>Category</span><span>Type</span><span>Source</span><span />
                 </div>
-                {canAdmin && (
-                    <button
-                        onClick={() => setShowAddForm((v) => !v)}
-                        className="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-500 text-white px-4 py-2 rounded-lg font-bold uppercase tracking-widest text-[11px] transition-all"
-                    >
-                        <i className={`fa-solid ${showAddForm ? 'fa-xmark' : 'fa-plus'}`} /> {showAddForm ? 'Cancel' : 'New Item'}
+                {status === 'loading' ? (
+                    <PanelLoading label="Reading the org's items" />
+                ) : status === 'error' ? (
+                    <PanelUnavailable what="the org's items" onRetry={onRetry} />
+                ) : catalog.length === 0 && !debouncedSearch ? (
+                    <div className="flex flex-wrap items-center gap-3 px-5 py-5">
+                        <p className="text-[13px] text-mute">No items of the org&apos;s own yet.</p>
+                        {canAdmin && <ActionButton variant="link" size="sm" onClick={() => onAdding(true)}>Add an item</ActionButton>}
+                    </div>
+                ) : shown.length === 0 ? (
+                    <div className="flex flex-wrap items-center gap-3 px-5 py-5">
+                        <p className="text-[13px] text-mute">None of the org&apos;s items match.</p>
+                        {!includePlatform && <ActionButton variant="link" size="sm" onClick={() => withViewTransition(() => setIncludePlatform(true))}>Search the game catalogue too</ActionButton>}
+                    </div>
+                ) : (
+                    <ul className="divide-y divide-line-2">
+                        {paged.rows.map((item, i) => (
+                            <ItemRow key={`org-${item.id}`} item={item} index={i} source="org" onDelete={canAdmin ? () => { void removeItem(item); } : undefined}
+                                editing={canAdmin && editingId === item.id}
+                                onEdit={canAdmin ? () => withViewTransition(() => setEditingId((id) => (id === item.id ? null : item.id))) : undefined}
+                                editor={<KitItemEditor item={item} onChanged={onRefresh} onClose={() => withViewTransition(() => setEditingId(null))} />} />
+                        ))}
+                    </ul>
+                )}
+            </section>
+            {status === 'ready' && shown.length > 0 && (
+                <Pager className="mt-3" page={paged.page} pages={paged.pages} total={paged.total} noun="items" nounOne="item" order="by category" focusRef={listRef}
+                    size={per} onSize={setPer} label="Catalogue pages" onPage={(n) => withViewTransition(() => paged.setPage(n))} />
+            )}
+            </div>
+            {searching && (
+                <section aria-label="From the game catalogue" className="lg-panel rounded-[13px] border border-line bg-panel overflow-hidden" data-testid="qm-catalogue-platform">
+                    <p className="flex items-center gap-2 border-b border-line-2 px-5 py-2.5 text-[12.5px] font-medium text-ink-2">
+                        <i aria-hidden="true" className="fa-solid fa-globe text-[11px] text-dim" />
+                        From the game catalogue
+                        {searchLoading && <i aria-hidden="true" className="fa-solid fa-spinner animate-spin text-[11px] text-dim" />}
+                    </p>
+                    {searchError && <p role="alert" className="px-5 py-4 text-[13px] text-risk">{searchError}</p>}
+                    {!searchLoading && !searchError && platformResults.length === 0 && <p className="px-5 py-4 text-[13px] text-mute">Nothing in the game catalogue matches.</p>}
+                    {platformResults.length > 0 && (
+                        <ul className="divide-y divide-line-2">
+                            {platformResults.map((item, i) => <ItemRow key={`platform-${item.id}`} item={item} index={i} source="platform" />)}
+                        </ul>
+                    )}
+                </section>
+            )}
+        </>
+    );
+}
+
+function ItemRow({ item, index, source, onDelete, onEdit, editing = false, editor }: {
+    item: QmCatalogItem;
+    index: number;
+    source: 'org' | 'platform';
+    onDelete?: () => void;
+    /** Opens the row's editor (an org row, qm:admin); a platform row has none. */
+    onEdit?: () => void;
+    editing?: boolean;
+    editor?: React.ReactNode;
+}) {
+    const maker = [item.companyName, item.sizeLabel].filter(Boolean).join(' · ');
+    const wiki = safeExternalHref(item.wikiUrl);
+    const narrow = [categoryWord(item.category), item.subcategory].filter(Boolean).join(' · ');
+    return (
+        <li className={cx('lg-rise grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-5 py-3 items-center transition-colors hover:bg-well/40', ROW_GRID)}
+            style={{ '--i': Math.min(index, 12) } as React.CSSProperties}>
+            <div className="min-w-0">
+                <p className="text-[13.5px] font-semibold text-ink break-words">{item.name}</p>
+                {(narrow || maker) && (
+                    <p className="text-[11.5px] text-dim break-words">
+                        <span className="@min-[48rem]:hidden">{narrow}{narrow && maker ? ' · ' : ''}</span>
+                        {maker}
+                    </p>
+                )}
+                {wiki && <ActionButton variant="link" size="sm" href={wiki} target="_blank" aria-label={`Open the wiki for ${item.name}`}>Open the wiki</ActionButton>}
+            </div>
+            <span className="hidden @min-[48rem]:block text-[12.5px] text-ink-2">{categoryWord(item.category)}</span>
+            <span className="hidden @min-[48rem]:block min-w-0 text-[12.5px] text-dim break-words">{item.subcategory || 'No type'}</span>
+            <span className="hidden @min-[48rem]:block"><Chip tone="neutral" size="sm">{source === 'org' ? 'Org' : 'Game'}</Chip></span>
+            <span className="flex justify-end gap-1">
+                {onEdit && (
+                    <button type="button" onClick={onEdit} aria-label={`Edit ${item.name}`} aria-expanded={editing}
+                        className={cx('inline-flex size-[34px] max-md:size-11 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-ghost hover:text-ink outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line', editing ? 'text-accent' : 'text-dim')}>
+                        <i aria-hidden="true" className="fa-solid fa-pen text-[12px]" />
                     </button>
                 )}
-            </div>
-
-            {showAddForm && canAdmin && (
-                <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4 space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input
-                            type="text"
-                            value={newName}
-                            onChange={(e) => setNewName(e.target.value)}
-                            placeholder="Item name (e.g. P4-AR Rifle)"
-                            maxLength={100}
-                            className="bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white sm:col-span-2"
-                        />
-                        <select
-                            value={newCategory}
-                            onChange={(e) => setNewCategory(e.target.value as QmCatalogCategory)}
-                            className="bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
-                        >
-                            {CATEGORY_OPTIONS.map((c) => (
-                                <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>
-                            ))}
-                        </select>
-                    </div>
-                    <input
-                        type="text"
-                        value={newSubcategory}
-                        onChange={(e) => setNewSubcategory(e.target.value)}
-                        placeholder="Subcategory (optional, e.g. Rifle, Heavy Armor)"
-                        maxLength={80}
-                        className="w-full bg-slate-900 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
-                    />
-                    <div className="flex justify-end">
-                        <button
-                            onClick={createItem}
-                            disabled={!newName.trim() || submitting}
-                            className="px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-widest bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-40 disabled:cursor-not-allowed"
-                        >
-                            {submitting ? 'Adding…' : 'Add to Catalog'}
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            <div className="rounded-xl border border-white/10 bg-slate-900/30 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="relative flex-1">
-                    <input
-                        type="text"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search catalog by name or subcategory…"
-                        className="w-full bg-slate-900 border border-white/10 rounded-lg pl-9 pr-3 py-2 text-sm text-white focus:outline-hidden focus:border-orange-500/40"
-                    />
-                    <i className="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs" />
-                </div>
-                <label className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-slate-400 cursor-pointer select-none whitespace-nowrap">
-                    <input
-                        type="checkbox"
-                        checked={includePlatform}
-                        onChange={(e) => setIncludePlatform(e.target.checked)}
-                        className="accent-orange-500"
-                    />
-                    Include platform catalog
-                </label>
-            </div>
-
-            {catalog.length === 0 && !debouncedSearch ? (
-                <div className="rounded-xl border border-white/5 bg-slate-900/30 p-10 text-center text-slate-500 text-sm">
-                    No org-custom catalog items yet. {canAdmin && 'Click "New Item" to add one, or use the search above with "Include platform catalog" to browse the platform-wide catalog.'}
-                </div>
-            ) : (
-                <div className="rounded-xl border border-white/10 bg-slate-900/40 overflow-hidden">
-                    <table className="w-full text-left text-sm">
-                        <thead className="bg-black/30 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                            <tr>
-                                <th className="px-3 py-2">Name</th>
-                                <th className="px-3 py-2">Category</th>
-                                <th className="px-3 py-2">Subcategory</th>
-                                <th className="px-3 py-2">Source</th>
-                                <th className="px-3 py-2 w-16 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/5">
-                            {customFiltered.length === 0 && debouncedSearch && (
-                                <tr><td colSpan={5} className="px-3 py-4 text-center text-xs text-slate-500 italic">
-                                    No org-custom matches{includePlatform ? ' — see platform results below.' : '. Tick "Include platform catalog" to also search the platform-wide catalog.'}
-                                </td></tr>
-                            )}
-                            {customFiltered.length === 0 && !debouncedSearch && catalog.length === 0 && (
-                                <tr><td colSpan={5} className="px-3 py-4 text-center text-xs text-slate-500 italic">
-                                    No org-custom items.
-                                </td></tr>
-                            )}
-                            {customFiltered.map((item) => (
-                                <tr key={`custom-${item.id}`} className="hover:bg-white/5">
-                                    <td className="px-3 py-2 text-white truncate max-w-xs">{item.name}</td>
-                                    <td className="px-3 py-2 text-slate-400 text-xs uppercase">{item.category}</td>
-                                    <td className="px-3 py-2 text-slate-500 text-xs truncate max-w-xs">{item.subcategory || '—'}</td>
-                                    <td className="px-3 py-2">
-                                        <span className="text-[9px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded-sm border bg-orange-500/10 text-orange-300 border-orange-500/30">
-                                            custom
-                                        </span>
-                                    </td>
-                                    <td className="px-3 py-2 text-right">
-                                        {canAdmin && (
-                                            <button
-                                                onClick={() => removeItem(item)}
-                                                className="text-slate-500 hover:text-rose-400 text-xs"
-                                                aria-label="Delete"
-                                            >
-                                                <i className="fa-solid fa-trash" />
-                                            </button>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-
-                    {includePlatform && debouncedSearch && (
-                        <>
-                            <div className="px-3 py-2 bg-black/20 border-t border-white/5 text-[10px] font-mono uppercase tracking-widest text-slate-500 flex items-center gap-2">
-                                <i className="fa-solid fa-globe text-slate-600" />
-                                From platform catalog
-                                {searchLoading && <i className="fa-solid fa-spinner animate-spin text-slate-500" />}
-                            </div>
-                            <table className="w-full text-left text-sm">
-                                <tbody className="divide-y divide-white/5">
-                                    {searchError && (
-                                        <tr><td colSpan={5} className="px-3 py-4 text-center text-xs text-rose-400">{searchError}</td></tr>
-                                    )}
-                                    {!searchLoading && !searchError && platformResults.length === 0 && (
-                                        <tr><td colSpan={5} className="px-3 py-4 text-center text-xs text-slate-500 italic">No platform matches.</td></tr>
-                                    )}
-                                    {platformResults.map((item) => (
-                                        <tr key={`platform-${item.id}`} className="hover:bg-white/5">
-                                            <td className="px-3 py-2 text-white truncate max-w-xs">{item.name}</td>
-                                            <td className="px-3 py-2 text-slate-400 text-xs uppercase">{item.category}</td>
-                                            <td className="px-3 py-2 text-slate-500 text-xs truncate max-w-xs">{item.subcategory || '—'}</td>
-                                            <td className="px-3 py-2">
-                                                <span className="text-[9px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded-sm border bg-slate-700/40 text-slate-300 border-slate-500/30">
-                                                    platform
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-2 text-right text-slate-700">
-                                                {/* Platform (catalog reference) rows are read-only. */}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </>
-                    )}
-                </div>
-            )}
-        </div>
+                {onDelete && (
+                    <button type="button" onClick={onDelete} aria-label={`Delete ${item.name}`}
+                        className="inline-flex size-[34px] max-md:size-11 items-center justify-center rounded-lg text-dim transition-colors duration-150 hover:bg-risk/10 hover:text-risk outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line">
+                        <i aria-hidden="true" className="fa-solid fa-trash text-[12px]" />
+                    </button>
+                )}
+            </span>
+            {editing && editor && <div className="col-span-full">{editor}</div>}
+        </li>
     );
 }

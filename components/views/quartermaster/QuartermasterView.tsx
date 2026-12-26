@@ -1,487 +1,325 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { ReactNode, useCallback, useEffect, useState } from 'react';
+import { ActionButton, type HeaderAct } from '../../shared/ui';
 import { useData } from '../../../contexts/DataContext';
 import { useMembers } from '../../../contexts/MembersContext';
 import { useAuth } from '../../../contexts/AuthContext';
-
-import { mergeRowSlice, byCreatedAtDesc } from '../../../lib/sliceMerge';
-import HeroShell from '../../shared/ui/HeroShell';
-import HeroActionButton from '../../shared/ui/HeroActionButton';
-import EmptyState from '../../shared/ui/EmptyState';
-import type {
-    QmCatalogItem,
-    QmLocation,
-    QmInventoryItem,
-    QmIssuance,
-    QmLowStockRow,
-    QmMemberRecord,
-    QmOverview,
-    QmUserRef,
-} from '../../../types';
-import { Skeleton } from '../../shared/ui/Skeleton';
-import QmOverviewTab from './QmOverviewTab';
-import QmArmoryTab from './QmArmoryTab';
-import QmIssuancesTab from './QmIssuancesTab';
-import QmCatalogTab from './QmCatalogTab';
-import QmSettingsTab from './QmSettingsTab';
+import { useNotification } from '../../../contexts/NotificationContext';
+import { useQuartermaster } from '../../../contexts/QuartermasterContext';
+import { useWatchSubset } from '../../../contexts/useWatchSubset';
+import { canOpenView } from '../../../lib/viewGates';
+import { useViewGateContext } from '../../../hooks/useJumpTo';
+import { REALTIME_RECONNECTED_EVENT } from '../../../contexts/DataCoreContext';
+import type { QmInventoryItem, QmIssuance, QmMine, QmUserRef } from '../../../types';
+import { LogisticsFrame, PageNotAvailable, TOOL_BUTTON } from '../logistics/LogisticsFrame';
+import LogisticsHeader, { StorePageTabs } from '../logistics/LogisticsHeader';
+import type { PageCounts } from '../logistics/storeNav';
+import { fetchMine, fetchQmFigures } from '../logistics/logisticsReads';
+import { useRead, useWindowSignals, type Read } from '../logistics/useRead';
+import { usePublishStoreCount, viewerKey } from '../../../hooks/useStoreCounts';
+import PlaceFormModal from '../places/PlaceFormModal';
 import CreateInventoryModal from './CreateInventoryModal';
-import CreateLocationModal from './CreateLocationModal';
 import IssueKitModal from './IssueKitModal';
 import ReturnIssuanceModal from './ReturnIssuanceModal';
 import ReturnManyModal from './ReturnManyModal';
 import WriteOffIssuanceModal from './WriteOffIssuanceModal';
-import { useNotification } from '../../../contexts/NotificationContext';
+import AdjustStockDialog from './AdjustStockDialog';
+import DeclineDialog from './dialogs/DeclineDialog';
+import AskKitDialog from './dialogs/AskKitDialog';
+import EditLineDialog from './dialogs/EditLineDialog';
+import MovePartDialog from './dialogs/MovePartDialog';
+import ArmouryPage from './armoury/ArmouryPage';
+import RequestsPage from './requests/RequestsPage';
+import CataloguePage from './CataloguePage';
+import QRecordPage from './record/QRecordPage';
+import { QM_PAGE_VIEW, type QmPage, type ShelfItem } from './qmModel';
 
-interface IssueKitTarget {
-    seedItem?: QmInventoryItem;
-    seedMember?: QmUserRef;
-    lockMember?: boolean;
+/** What each control stands on: hidden, never greyed, without it (the server checks every one again). */
+export interface QmCan {
+    view: boolean;
+    request: boolean;
+    manage: boolean;
+    admin: boolean;
+    viewPlaces: boolean;
+    managePlaces: boolean;
 }
 
-interface ReturnManyTarget {
-    member: QmUserRef;
-    issuances: QmIssuance[];
+/** What a page may open: the dialogs live here, once, whichever page asked. */
+export interface QmActions {
+    issue: (seed?: { item?: QmInventoryItem; member?: QmUserRef }) => void;
+    returnOne: (i: QmIssuance) => void;
+    /** Several lines back at once (qm:return_bulk): one member's (the Q-Record), or null for lines across members (On issue). */
+    returnMany: (member: QmUserRef | null, active: QmIssuance[]) => void;
+    writeOff: (i: QmIssuance) => void;
+    decline: (i: QmIssuance, preset?: string) => void;
+    adjust: (line: QmInventoryItem) => void;
+    remove: (line: QmInventoryItem, name: string) => void;
+    /** A line's place, condition, notes and a custom line's name (qm:update_inventory). */
+    editLine: (line: QmInventoryItem, name: string) => void;
+    /** Part of a line to another place or condition (qm:transfer_inventory). */
+    movePart: (line: QmInventoryItem, name: string) => void;
+    ask: (line: QmInventoryItem, name: string) => void;
+    /** Lane 7: the level kept of an item at its place, written from the opened row (qm:set_level); the pages read again once it lands. */
+    setLevel: (item: ShelfItem, minLevel: number | null) => Promise<unknown>;
+    createStock: () => void;
+    addPlace: () => void;
 }
 
-type Tab = 'overview' | 'armory' | 'issuances' | 'catalog' | 'settings';
+/** A Quartermaster page's header: its fact, its own buttons, its other acts (a phone's More menu), whom Issue kit is for. */
+export interface QmHeaderOpts {
+    meta?: ReactNode;
+    actions?: ReactNode;
+    more?: readonly HeaderAct[];
+    issueTo?: QmUserRef | null;
+}
 
-const TABS: readonly { key: Tab; label: string; icon: string; permission?: string }[] = [
-    { key: 'overview',  label: 'Overview',  icon: 'fa-gauge-high' },
-    { key: 'armory',    label: 'Armory',    icon: 'fa-boxes-stacked' },
-    { key: 'issuances', label: 'Issuances', icon: 'fa-clipboard-list' },
-    { key: 'catalog',   label: 'Catalog',   icon: 'fa-book' },
-    { key: 'settings',  label: 'Settings',  icon: 'fa-gear', permission: 'qm:manage' },
-];
+/** The page's view of the shared state: what the viewer may do, the dialogs, and a counter that bumps after a write. */
+export interface QmPageProps {
+    can: QmCan;
+    actions: QmActions;
+    /** Bumps after every write here, so the page reads again. */
+    rev: number;
+    /** Kit requests waiting (the bundle's overview, qm:manage); null when unknown. */
+    waiting: number | null;
+    /** The viewer's own kit (qm_mine, always the caller's): My record's count, the armoury's asks, your record's asks. */
+    mine: Read<QmMine>;
+    /**
+     * The page's header: the Logistics module header with Quartermaster lit, this page's `meta` and `actions`, then
+     * Issue kit (qm:manage, the primary, on every Quartermaster page).
+     */
+    header: (view: string, opts?: QmHeaderOpts) => ReactNode;
+    /**
+     * Quartermaster's page tabs (Armoury · Requests · Catalogue · My record), each with what waits there. A page holding a
+     * livelier figure passes it (`live`: the Requests page's own queue total), so its tab and its pill never disagree.
+     */
+    tabs: (view: string, live?: PageCounts) => ReactNode;
+}
 
-// Stable keys for the fixed-length loading-skeleton placeholders. The lists are
-// static (never reordered/filtered/inserted), so these module-scope identifiers
-// give each placeholder a stable, unique key without leaning on the array index.
-const SKELETON_CARD_KEYS = ['sk-card-0', 'sk-card-1', 'sk-card-2', 'sk-card-3'] as const;
-const SKELETON_ROW_KEYS = ['sk-row-0', 'sk-row-1', 'sk-row-2', 'sk-row-3'] as const;
+/**
+ * Quartermaster under the Logistics roof: Armoury, Requests, Catalogue and a member's Q-Record, a view key each
+ * (`?view=quartermaster`, `quartermaster-requests`, …), under the Logistics module header. The page's own gate is asked
+ * again here (lib/navManifest.ts LOGISTICS_PAGES): a page the viewer cannot open draws one line and no chrome. Every
+ * control below is hidden, never greyed, without its permission; the server gates every read and action again (and refuses
+ * a Client by the Client ROLE ID).
+ */
+export default function QuartermasterView({ page = 'armoury' }: { page?: QmPage }) {
+    const gate = useViewGateContext();
+    if (!canOpenView(QM_PAGE_VIEW[page], gate)) return <PageNotAvailable />;
+    return (
+        <LogisticsFrame testId="quartermaster-view">
+            <QuartermasterPages page={page} />
+        </LogisticsFrame>
+    );
+}
 
-export default function QuartermasterView() {
+interface IssueTarget { item?: QmInventoryItem; member?: QmUserRef }
+
+const QM_SIGNAL = 'app:realtime:qm-armory-refresh';
+const MY_NOTICES = 'app:realtime:notification-update';
+
+function QuartermasterPages({ page }: { page: QmPage }) {
+    const gate = useViewGateContext();
     const { rpcAction } = useData();
     const { allUsers } = useMembers();
     const { hasPermission, currentUser } = useAuth();
-    const { addToast } = useNotification();
-
-    const [tab, setTab] = useState<Tab>('overview');
-    const [overview, setOverview] = useState<QmOverview | null>(null);
-    const [catalog, setCatalog] = useState<QmCatalogItem[]>([]);
-    const [locations, setLocations] = useState<QmLocation[]>([]);
-    const [issuances, setIssuances] = useState<QmIssuance[]>([]);
-    const [memberRecords, setMemberRecords] = useState<QmMemberRecord[]>([]);
-    const [lowStock, setLowStock] = useState<QmLowStockRow[]>([]);
-    const [lowStockLoading, setLowStockLoading] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
-    // Bumped after sibling actions that mutate inventory/stock so the
-    // self-fetching tabs (QmArmoryTab, IssueKitModal) re-pull. Keeps the
-    // parent free of having to hold the full inventory list.
-    const [armoryRefreshKey, setArmoryRefreshKey] = useState(0);
-
-    const [createInventoryOpen, setCreateInventoryOpen] = useState(false);
-    const [createLocationOpen, setCreateLocationOpen] = useState(false);
-    const [issueTarget, setIssueTarget] = useState<IssueKitTarget | null>(null);
+    const { addToast, confirm } = useNotification();
+    const { qmOverview, qmCatalog, qmCatalogStatus, refreshQuartermaster, places, placesStatus, refreshPlaces } = useQuartermaster();
+    const can: QmCan = {
+        view: hasPermission('qm:view'),
+        request: hasPermission('qm:request'),
+        manage: hasPermission('qm:manage'),
+        admin: hasPermission('qm:admin'),
+        viewPlaces: hasPermission('org:places:view'),
+        managePlaces: hasPermission('org:places:manage'),
+    };
+    const [rev, setRev] = useState(0);
+    const [issueTarget, setIssueTarget] = useState<IssueTarget | null>(null);
     const [returnTarget, setReturnTarget] = useState<QmIssuance | null>(null);
-    const [returnManyTarget, setReturnManyTarget] = useState<ReturnManyTarget | null>(null);
+    const [returnMany, setReturnMany] = useState<{ member: QmUserRef | null; issuances: QmIssuance[] } | null>(null);
     const [writeOffTarget, setWriteOffTarget] = useState<QmIssuance | null>(null);
+    const [declineTarget, setDeclineTarget] = useState<{ issuance: QmIssuance; preset: string } | null>(null);
+    const [adjustTarget, setAdjustTarget] = useState<QmInventoryItem | null>(null);
+    const [askTarget, setAskTarget] = useState<{ line: QmInventoryItem; name: string } | null>(null);
+    const [editLineTarget, setEditLineTarget] = useState<{ line: QmInventoryItem; name: string } | null>(null);
+    const [movePartTarget, setMovePartTarget] = useState<{ line: QmInventoryItem; name: string } | null>(null);
+    const [createOpen, setCreateOpen] = useState(false);
+    const [placeOpen, setPlaceOpen] = useState(false);
 
-    const canView    = hasPermission('qm:view');
-    const canRequest = hasPermission('qm:request');
-    const canManage  = hasPermission('qm:manage');
-    const canAdmin   = hasPermission('qm:admin');
-
-    const visibleTabs = useMemo(
-        () => TABS.filter((t) => !t.permission || hasPermission(t.permission)),
-        [hasPermission],
-    );
-
-    // Per-slice refreshers — each broadcast event refreshes only the slice it
-    // affects, instead of re-fetching all 6 datasets every time. Mount loads
-    // overview + the slices the active tab needs; other slices lazy-load on
-    // tab switch.
-    const errToast = useCallback((label: string, err: any) => {
-        addToast(`Failed to load ${label}`, <i className="fa-solid fa-xmark" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err?.message });
-    }, [addToast]);
-
-    const refreshOverview = useCallback(async () => {
-        if (!canView) return;
-        try { setOverview(await rpcAction('qm:get_overview', {})); }
-        catch (err: any) { errToast('overview', err); }
-    }, [rpcAction, canView, errToast]);
-
-    // Bounded low-stock list for the overview card. The threshold defaults to
-    // 2 server-side; we only request the top 12 rows so the payload stays in
-    // the kilobyte range even on orgs with hundreds of SKUs.
-    const refreshLowStock = useCallback(async () => {
-        if (!canView) return;
-        setLowStockLoading(true);
-        try { setLowStock((await rpcAction('qm:list_low_stock', { limit: 12 })) || []); }
-        catch (err: any) { errToast('low stock', err); }
-        finally { setLowStockLoading(false); }
-    }, [rpcAction, canView, errToast]);
-
-    const refreshCatalog = useCallback(async () => {
-        if (!canView) return;
-        try { setCatalog((await rpcAction('qm:list_catalog', {})) || []); }
-        catch (err: any) { errToast('catalog', err); }
-    }, [rpcAction, canView, errToast]);
-
-    const refreshLocations = useCallback(async () => {
-        if (!canView) return;
-        try { setLocations((await rpcAction('qm:list_locations', {})) || []); }
-        catch (err: any) { errToast('locations', err); }
-    }, [rpcAction, canView, errToast]);
-
-    // QmArmoryTab self-fetches its own paginated/filtered inventory. The
-    // parent only signals via a refresh key when sibling actions (issue,
-    // return, write-off) mutate inventory so the tab knows to re-pull.
-    const bumpArmoryRefresh = useCallback(() => { setArmoryRefreshKey((k) => k + 1); }, []);
-    const refreshInventory = bumpArmoryRefresh;
-
-    const refreshIssuances = useCallback(async () => {
-        if (!canView) return;
-        try { setIssuances((await rpcAction('qm:list_issuances', { limit: 200 })) || []); }
-        catch (err: any) { errToast('issuances', err); }
-    }, [rpcAction, canView, errToast]);
-
-    const refreshMemberRecords = useCallback(async () => {
-        if (!canView) return;
-        try { setMemberRecords((await rpcAction('qm:list_member_records', {})) || []); }
-        catch (err: any) { errToast('member records', err); }
-    }, [rpcAction, canView, errToast]);
-
-    // Composite refresh — used by mutation flows where multiple slices may
-    // change (e.g. issue-direct decrements stock AND creates an issuance).
-    const refresh = useCallback(async () => {
-        await Promise.all([refreshOverview(), refreshInventory(), refreshIssuances(), refreshMemberRecords()]);
-    }, [refreshOverview, refreshInventory, refreshIssuances, refreshMemberRecords]);
-
-    // Mount: load overview + locations always (cheap, used in headers),
-    // then defer the heavy slices to the per-tab effect below.
+    const { view: canView, viewPlaces, managePlaces } = can;
+    useWatchSubset('quartermaster', canView);
+    useWatchSubset('places', viewPlaces);
+    // The bundle (overview, catalogue) on qm:view; the org's places beside it (a places manager's read carries the
+    // archived ones, for the first-run rule). No usage: only Logistics › Places asks for that scan.
+    const loadPlaces = useCallback(() => refreshPlaces({ includeArchived: managePlaces, withUsage: false }), [refreshPlaces, managePlaces]);
     useEffect(() => {
-        if (!canView) return;
-        let cancelled = false;
-        (async () => {
-            setIsLoading(true);
-            try {
-                await Promise.all([refreshOverview(), refreshLocations(), refreshCatalog(), refreshLowStock()]);
-            } finally {
-                if (!cancelled) setIsLoading(false);
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [canView, refreshOverview, refreshLocations, refreshCatalog, refreshLowStock]);
+        if (canView) void refreshQuartermaster();
+        if (viewPlaces) void loadPlaces();
+    }, [canView, viewPlaces, refreshQuartermaster, loadPlaces]);
 
-    // Tab-aware lazy load for issuances. Inventory is self-fetched by
-    // QmArmoryTab (and IssueKitModal) so the parent never holds it.
-    const loadedSlicesRef = useRef<{ issuances: boolean; memberRecords: boolean }>({
-        issuances: false, memberRecords: false,
-    });
-    useEffect(() => {
-        if (!canView) return;
-        if (tab === 'issuances') {
-            if (!loadedSlicesRef.current.issuances) { loadedSlicesRef.current.issuances = true; refreshIssuances(); }
-            if (!loadedSlicesRef.current.memberRecords) { loadedSlicesRef.current.memberRecords = true; refreshMemberRecords(); }
+    const wrote = useCallback(() => {
+        setRev((n) => n + 1);
+        if (canView) void refreshQuartermaster();
+    }, [canView, refreshQuartermaster]);
+
+    const remove = useCallback(async (line: QmInventoryItem, name: string) => {
+        const ok = await confirm({
+            title: `Remove ${name}?`,
+            message: `${line.quantityOnHand} on hand. An identical line at the same place and condition takes them; otherwise the line is archived. Its history stays.`,
+            confirmText: 'Remove',
+            variant: 'danger',
+        });
+        if (!ok) return;
+        try {
+            const res = await rpcAction('qm:remove_inventory', { inventoryId: line.id }) as { merged?: boolean; movedQuantity?: number } | null;
+            addToast(res?.merged ? 'Merged and removed' : 'Line removed', null, '', {
+                variant: 'success',
+                description: res?.merged ? `${res.movedQuantity ?? 0} moved into the other line.` : name,
+            });
+            wrote();
+        } catch (err) {
+            addToast("Couldn't remove the line", null, '', { variant: 'error', description: err instanceof Error ? err.message : undefined });
         }
-    }, [tab, canView, refreshIssuances, refreshMemberRecords]);
+    }, [confirm, rpcAction, addToast, wrote]);
 
-    // Live updates: refresh only the slice(s) an event changed; when the emit
-    // carries row id(s), fetch ONLY those rows and splice them into local state
-    // (null = row gone → removed). Id-less payloads or slice-fetch errors fall
-    // back to the per-slice list refresh; aggregates stay full refetches.
-    // Accepted race (no generation guard here): a local mutation's own list
-    // refresh can resolve after the splice and briefly re-apply the old list;
-    // self-heals on the next broadcast.
-    useEffect(() => {
-        const onCatalogUpdate = async (payload: { payload?: { catalogId?: number; bulk?: boolean } }) => {
-            const catalogId = payload.payload?.catalogId;
-            if (typeof catalogId !== 'number') { void refreshCatalog(); return; }
-            try {
-                const item: QmCatalogItem | null = await rpcAction('qm:get_catalog_item', { catalogId });
-                setCatalog(prev => mergeRowSlice(prev, item ?? null, catalogId));
-            } catch (err) {
-                console.error('qm catalog slice failed; falling back to list refresh:', err);
-                void refreshCatalog();
-            }
-        };
-        const onLocationUpdate = async (payload: { payload?: { locationId?: number } }) => {
-            const locationId = payload.payload?.locationId;
-            if (typeof locationId !== 'number') { void refreshLocations(); return; }
-            try {
-                const loc: QmLocation | null = await rpcAction('qm:get_location', { locationId });
-                setLocations(prev => mergeRowSlice(prev, loc ?? null, locationId));
-            } catch (err) {
-                console.error('qm location slice failed; falling back to list refresh:', err);
-                void refreshLocations();
-            }
-        };
-        const onIssuanceUpdate = async (payload: { payload?: { issuanceId?: number; issuanceIds?: number[] } }) => {
-            const p = payload.payload ?? {};
-            const ids = Array.isArray(p.issuanceIds)
-                ? p.issuanceIds.filter((n): n is number => typeof n === 'number')
-                : (typeof p.issuanceId === 'number' ? [p.issuanceId] : []);
-            if (ids.length === 0) void refreshIssuances();
-            else {
-                try {
-                    const fetched: (QmIssuance | null)[] = await Promise.all(
-                        ids.map((issuanceId) => rpcAction('qm:get_issuance', { issuanceId })),
-                    );
-                    setIssuances(prev => {
-                        let next = prev;
-                        fetched.forEach((issuance, i) => {
-                            next = mergeRowSlice(next, issuance ?? null, ids[i], byCreatedAtDesc);
-                        });
-                        return next;
-                    });
-                } catch (err) {
-                    console.error('qm issuance slice failed; falling back to list refresh:', err);
-                    void refreshIssuances();
-                }
-            }
-            // Aggregates + the per-user rollup recompute regardless.
-            void refreshMemberRecords();
-            bumpArmoryRefresh();   // issue/return mutates qty on hand
-            void refreshOverview();
-            void refreshLowStock();
-        };
-        // Don't wire handlers when the viewer can't read QM — the locked view
-        // otherwise fires a denied RPC on every org mutation.
-        if (!canView) return;
-        // The qm:* broadcasts arrive via DataCore's single PRIVATE 'db-changes'
-        // channel and are relayed as window CustomEvents (handler attachment is
-        // qm:view-gated there). Never subscribe to the 'db-changes' topic from a
-        // view: supabase-js dedupes channels by topic, so a view-owned channel
-        // object IS DataCore's channel and removeChannel() on unmount would kill
-        // all org realtime app-wide.
-        const catalog = (e: Event) => { void onCatalogUpdate({ payload: (e as CustomEvent).detail }); };
-        const location = (e: Event) => { void onLocationUpdate({ payload: (e as CustomEvent).detail }); };
-        const inventory = () => {
-            bumpArmoryRefresh();   // QmArmoryTab self-fetches on key bump
-            refreshOverview();     // overview totals come from SQL aggregate now
-            refreshLowStock();     // low-stock card may have changed
-        };
-        const issuance = (e: Event) => { void onIssuanceUpdate({ payload: (e as CustomEvent).detail }); };
-        const reset = () => { void refresh(); }; // post-admin-reset: module is empty — full refresh
-        window.addEventListener('app:realtime:qm:catalog_update', catalog);
-        window.addEventListener('app:realtime:qm:location_update', location);
-        window.addEventListener('app:realtime:qm:inventory_update', inventory);
-        window.addEventListener('app:realtime:qm:issuance_update', issuance);
-        window.addEventListener('app:realtime:qm:reset', reset);
-        return () => {
-            window.removeEventListener('app:realtime:qm:catalog_update', catalog);
-            window.removeEventListener('app:realtime:qm:location_update', location);
-            window.removeEventListener('app:realtime:qm:inventory_update', inventory);
-            window.removeEventListener('app:realtime:qm:issuance_update', issuance);
-            window.removeEventListener('app:realtime:qm:reset', reset);
-        };
-    }, [rpcAction, refreshCatalog, refreshLocations, bumpArmoryRefresh, refreshIssuances, refreshMemberRecords, refreshOverview, refreshLowStock, canView, refresh]);
-
-    if (!canView) {
-        return (
-            <div className="p-8">
-                <EmptyState
-                    icon="fa-lock"
-                    accent="orange"
-                    heading="You don't have access to Quartermaster"
-                    description="Ask an admin to grant you the qm:view permission."
-                />
-            </div>
-        );
-    }
-
-    // First-run = a brand new org with no locations defined yet. Once locations
-    // exist the user is past the bootstrap phase. Inventory presence is no
-    // longer checked here (the parent doesn't load it).
-    const firstRun = !isLoading && locations.length === 0;
-    const pendingRequestsCount = overview?.pendingRequests ?? 0;
-    const overdueCount = overview?.overdueCount ?? 0;
+    const actions: QmActions = {
+        issue: (seed) => setIssueTarget(seed ?? {}),
+        returnOne: setReturnTarget,
+        returnMany: (member, issuances) => setReturnMany({ member, issuances }),
+        writeOff: setWriteOffTarget,
+        decline: (issuance, preset = '') => setDeclineTarget({ issuance, preset }),
+        adjust: setAdjustTarget,
+        remove: (line, name) => { void remove(line, name); },
+        editLine: (line, name) => setEditLineTarget({ line, name }),
+        movePart: (line, name) => setMovePartTarget({ line, name }),
+        ask: (line, name) => setAskTarget({ line, name }),
+        setLevel: async (item, minLevel) => {
+            if (item.placeId === null) return null;
+            const res = await rpcAction('qm:set_level', {
+                placeId: item.placeId,
+                ...(item.catalogId !== null ? { catalogId: item.catalogId } : { customName: item.customName }),
+                minLevel,
+            });
+            wrote();
+            return res;
+        },
+        createStock: () => setCreateOpen(true),
+        addPlace: () => setPlaceOpen(true),
+    };
+    const waiting = can.manage && qmOverview ? qmOverview.pendingRequests : null;
+    // Your own kit, read once for every Quartermaster page: My record's count (what you hold that is overdue,
+    // amber), and the asks the armoury and your record list. Read only where My record opens (never a Client).
+    const recordOpen = canOpenView(QM_PAGE_VIEW.record, gate);
+    const mine = useRead(fetchMine, recordOpen, `mine:${rev}`);
+    useWindowSignals(mine.reload, [QM_SIGNAL, REALTIME_RECONNECTED_EVENT, MY_NOTICES]);
+    const myCounts = mine.state.status === 'ok' && mine.state.data.counts.state === 'ok' ? mine.state.data.counts.data.lifetime : null;
+    // The request queue for a quartermaster, anyone else's overdue kit (My record's figure, red). The queue comes from
+    // the kit figures' own read (qm:get_overview, one SQL aggregate, a failure is a failure), never the shared bundle,
+    // whose fetch swallows a failure and would leave an old figure to be published again; a read that failed takes the
+    // count out (never a 0).
+    const queueFigures = useRead(() => fetchQmFigures(rpcAction), can.manage && canView, `fig:${rev}`);
+    useWindowSignals(() => { if (can.manage && canView) queueFigures.reload(); }, [QM_SIGNAL, REALTIME_RECONNECTED_EVENT]);
+    const mineFailed = mine.state.status === 'unavailable' || (mine.state.status === 'ok' && mine.state.data.counts.state === 'unavailable');
+    const queueCount = queueFigures.state.status === 'ok' ? { n: queueFigures.state.data.pendingRequests, urgent: true }
+        : queueFigures.state.status === 'unavailable' ? null : undefined;
+    usePublishStoreCount(viewerKey(currentUser?.id), 'quartermaster', can.manage
+        ? queueCount
+        : myCounts ? { n: myCounts.overdue, urgent: true, word: 'overdue', tone: 'risk' } : mineFailed ? null : undefined,
+    (can.manage && canView) || (!can.manage && recordOpen));
+    const header = (view: string, { meta, actions: pageActions, more, issueTo }: QmHeaderOpts = {}) => (
+        <LogisticsHeader
+            view={view}
+            meta={meta}
+            more={more}
+            actions={pageActions || can.manage ? (
+                <>
+                    {pageActions}
+                    {can.manage && (
+                        <ActionButton variant="primary" size="sm" icon={<i className="fa-solid fa-people-carry-box" />} onClick={() => actions.issue(issueTo ? { member: issueTo } : undefined)} className={TOOL_BUTTON} data-testid="qm-issue-kit">
+                            Issue kit
+                        </ActionButton>
+                    )}
+                </>
+            ) : undefined}
+        />
+    );
+    // My record wears a count only while something you hold is overdue (the work waiting on you), never what you hold.
+    const tabs = (view: string, live?: PageCounts) => (
+        <StorePageTabs
+            view={view}
+            counts={{
+                [QM_PAGE_VIEW.requests]: { n: waiting, urgent: true },
+                [QM_PAGE_VIEW.record]: { n: myCounts ? myCounts.overdue : null, urgent: true, word: 'overdue', tone: 'risk' },
+                ...live,
+            }}
+        />
+    );
+    const props: QmPageProps = { can, actions, rev, waiting, mine, header, tabs };
 
     return (
-        <div className="h-full flex flex-col overflow-hidden bg-slate-950 text-white animate-fade-in">
-            <HeroShell
-                chipLabel="MODULE · QUARTERMASTER"
-                chipIcon="fa-warehouse"
-                chipAccent="orange"
-                title="Org Armoury"
-                subtitle="Track physical in-game assets across your locations. Issue kit to members for operations and log returns with outcomes — the movement ledger keeps the stock totals honest."
-                actions={canManage && !firstRun && (
-                    <HeroActionButton onClick={() => setCreateInventoryOpen(true)} accent="orange" icon="fa-plus">
-                        Add Stock
-                    </HeroActionButton>
-                )}
-                tabs={!firstRun ? visibleTabs.map((t) => {
-                    const active = tab === t.key;
-                    const badgeCount = t.key === 'issuances' ? pendingRequestsCount + overdueCount : 0;
-                    return (
-                        <button
-                            key={t.key}
-                            onClick={() => setTab(t.key)}
-                            className={`px-4 py-3 text-xs font-bold uppercase tracking-widest border-b-2 transition-colors whitespace-nowrap flex items-center gap-2 ${
-                                active ? 'border-orange-400 text-orange-300' : 'border-transparent text-slate-500 hover:text-slate-300'
-                            }`}
-                        >
-                            <i className={`fa-solid ${t.icon}`} /> {t.label}
-                            {badgeCount > 0 && (
-                                <span className="ml-1 inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full bg-orange-500/20 text-orange-300 text-[10px] font-bold px-1.5">
-                                    {badgeCount}
-                                </span>
-                            )}
-                        </button>
-                    );
-                }) : undefined}
-            />
+        <>
+            {page === 'armoury' && <ArmouryPage {...props} />}
+            {page === 'requests' && <RequestsPage {...props} />}
+            {page === 'catalogue' && <CataloguePage {...props} catalog={qmCatalog} status={qmCatalogStatus} onRefresh={wrote} onRetry={() => { void refreshQuartermaster(); }} />}
+            {page === 'record' && <QRecordPage {...props} />}
 
-            <div className="flex-1 overflow-y-auto">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-                {isLoading && (
-                    // Skeleton mimics the metric-card row + content slot so the
-                    // page layout doesn't jump when data lands.
-                    <div className="space-y-8" aria-busy="true" aria-live="polite">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                            {SKELETON_CARD_KEYS.map((k) => (
-                                <div key={k} className="rounded-xl border border-white/5 bg-slate-900/40 p-5 space-y-3 animate-pulse">
-                                    <Skeleton className="h-3 w-16" />
-                                    <Skeleton className="h-8 w-24" />
-                                    <Skeleton className="h-3 w-32" />
-                                </div>
-                            ))}
-                        </div>
-                        <div className="space-y-2">
-                            {SKELETON_ROW_KEYS.map((k) => (
-                                <Skeleton key={k} className="h-12 w-full" />
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {!isLoading && firstRun && (
-                    <div className="rounded-2xl border border-white/10 bg-slate-900/40 p-10 space-y-6">
-                        <EmptyState
-                            icon="fa-warehouse"
-                            accent="orange"
-                            heading="Set up your armoury"
-                            description="Start by creating a storage location (e.g. 'Main Hangar'), then add your first stock entry. Catalog items are optional — you can also use free-text custom names."
-                        />
-                        {canManage && (
-                            <div className="flex flex-wrap items-center justify-center gap-3">
-                                <button
-                                    onClick={() => setCreateLocationOpen(true)}
-                                    className="inline-flex items-center gap-2 bg-orange-600 hover:bg-orange-500 text-white px-5 py-2.5 rounded-lg font-bold uppercase tracking-widest text-xs transition-all"
-                                >
-                                    <i className="fa-solid fa-map-location-dot" /> Create first location
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {!isLoading && !firstRun && tab === 'overview' && overview && (
-                    <QmOverviewTab
-                        overview={overview}
-                        lowStock={lowStock}
-                        lowStockLoading={lowStockLoading}
-                        onOpenArmory={() => setTab('armory')}
-                        onOpenIssuances={() => setTab('issuances')}
-                    />
-                )}
-
-                {!isLoading && !firstRun && tab === 'armory' && (
-                    <QmArmoryTab
-                        locations={locations}
-                        canManage={canManage}
-                        canRequest={canRequest}
-                        onIssue={canManage ? (item) => setIssueTarget({ seedItem: item }) : undefined}
-                        refreshKey={armoryRefreshKey}
-                    />
-                )}
-
-                {!isLoading && !firstRun && tab === 'issuances' && (
-                    <QmIssuancesTab
-                        issuances={issuances}
-                        memberRecords={memberRecords}
-                        canManage={canManage}
-                        onFulfil={async (issuanceId) => {
-                            try {
-                                await rpcAction('qm:fulfil_issuance', { issuanceId });
-                                addToast('Issuance fulfilled', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
-                                refresh();
-                            } catch (err: any) {
-                                addToast('Fulfilment failed', <i className="fa-solid fa-xmark" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err?.message });
-                            }
-                        }}
-                        onReturn={(iss) => setReturnTarget(iss)}
-                        onWriteOff={(iss) => setWriteOffTarget(iss)}
-                        onIssueKit={canManage ? () => setIssueTarget({}) : undefined}
-                        onIssueToMember={canManage ? (member) => setIssueTarget({ seedMember: member, lockMember: true }) : undefined}
-                        onReturnFromMember={canManage ? (member, active) => setReturnManyTarget({ member, issuances: active }) : undefined}
-                    />
-                )}
-
-                {!isLoading && !firstRun && tab === 'catalog' && (
-                    <QmCatalogTab
-                        catalog={catalog}
-                        canAdmin={canAdmin}
-                        onRefresh={refresh}
-                    />
-                )}
-
-                {!isLoading && !firstRun && tab === 'settings' && canManage && (
-                    <QmSettingsTab
-                        locations={locations}
-                        onCreateLocation={() => setCreateLocationOpen(true)}
-                        onRefresh={refresh}
-                    />
-                )}
-                </div>
-            </div>
-
-            {createInventoryOpen && (
+            {createOpen && (
                 <CreateInventoryModal
-                    hasOrgCatalogItems={catalog.length > 0}
-                    locations={locations}
-                    onClose={() => setCreateInventoryOpen(false)}
-                    onSubmitted={() => { setCreateInventoryOpen(false); refresh(); }}
+                    // Not read is not "none of its own": the form opens on the search.
+                    hasOrgCatalogItems={qmCatalogStatus !== 'ready' || qmCatalog.length > 0}
+                    locations={places}
+                    // A viewer who cannot read places never loads them: nothing to wait for.
+                    placesStatus={viewPlaces ? placesStatus : 'ready'}
+                    onRetryPlaces={() => { void loadPlaces(); }}
+                    onClose={() => setCreateOpen(false)}
+                    onSubmitted={() => { setCreateOpen(false); wrote(); }}
                 />
             )}
-            {createLocationOpen && (
-                <CreateLocationModal
-                    locations={locations}
-                    onClose={() => setCreateLocationOpen(false)}
-                    onSubmitted={() => { setCreateLocationOpen(false); refresh(); }}
-                />
-            )}
+            {placeOpen && <PlaceFormModal places={places} onClose={() => setPlaceOpen(false)} onSaved={() => { void loadPlaces(); }} />}
             {issueTarget && (
                 <IssueKitModal
                     members={allUsers}
-                    seedItem={issueTarget.seedItem}
-                    seedMember={issueTarget.seedMember}
-                    lockMember={issueTarget.lockMember}
+                    seedItem={issueTarget.item}
+                    seedMember={issueTarget.member}
+                    lockMember={!!issueTarget.member}
                     onClose={() => setIssueTarget(null)}
-                    onSubmitted={() => { setIssueTarget(null); refresh(); }}
+                    onSubmitted={() => { setIssueTarget(null); wrote(); }}
+                    onIssuedSome={wrote}
                 />
             )}
-            {returnTarget && (
-                <ReturnIssuanceModal
-                    issuance={returnTarget}
-                    onClose={() => setReturnTarget(null)}
-                    onSubmitted={() => { setReturnTarget(null); refresh(); }}
-                />
-            )}
-            {returnManyTarget && (
+            {returnTarget && <ReturnIssuanceModal issuance={returnTarget} onClose={() => setReturnTarget(null)} onSubmitted={() => { setReturnTarget(null); wrote(); }} />}
+            {returnMany && (
                 <ReturnManyModal
-                    member={returnManyTarget.member}
-                    issuances={returnManyTarget.issuances}
-                    onClose={() => setReturnManyTarget(null)}
-                    onSubmitted={() => { setReturnManyTarget(null); refresh(); }}
+                    member={returnMany.member}
+                    issuances={returnMany.issuances}
+                    onClose={() => setReturnMany(null)}
+                    onSubmitted={() => { setReturnMany(null); wrote(); }}
                 />
             )}
-            {writeOffTarget && (
-                <WriteOffIssuanceModal
-                    issuance={writeOffTarget}
-                    onClose={() => setWriteOffTarget(null)}
-                    onSubmitted={() => { setWriteOffTarget(null); refresh(); }}
+            {writeOffTarget && <WriteOffIssuanceModal issuance={writeOffTarget} onClose={() => setWriteOffTarget(null)} onSubmitted={() => { setWriteOffTarget(null); wrote(); }} />}
+            {declineTarget && <DeclineDialog issuance={declineTarget.issuance} preset={declineTarget.preset} onClose={() => setDeclineTarget(null)} onDone={wrote} />}
+            {askTarget && <AskKitDialog line={askTarget.line} name={askTarget.name} onClose={() => setAskTarget(null)} onDone={wrote} />}
+            {editLineTarget && (
+                <EditLineDialog
+                    line={editLineTarget.line}
+                    name={editLineTarget.name}
+                    places={places}
+                    // A viewer who cannot read places is offered no Place (never a list that is not the org's).
+                    placesStatus={viewPlaces ? placesStatus : 'idle'}
+                    onClose={() => setEditLineTarget(null)}
+                    onDone={wrote}
                 />
             )}
-        </div>
+            {movePartTarget && (
+                <MovePartDialog
+                    line={movePartTarget.line}
+                    name={movePartTarget.name}
+                    places={places}
+                    // As Edit line: a viewer who cannot read places is offered no place (a regrade where the line is).
+                    placesStatus={viewPlaces ? placesStatus : 'idle'}
+                    onClose={() => setMovePartTarget(null)}
+                    onDone={wrote}
+                />
+            )}
+            <AdjustStockDialog isOpen={adjustTarget !== null} inventory={adjustTarget} onClose={() => setAdjustTarget(null)} onSubmitted={() => { setAdjustTarget(null); wrote(); }} />
+        </>
     );
 }

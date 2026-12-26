@@ -20,13 +20,10 @@ interface AwardIconProps {
 const AwardIcon: React.FC<AwardIconProps> = ({ imageUrl, icon, fallbackIcon, className, alt }) => {
     const [failed, setFailed] = useState(false);
 
-    // Reset the "failed to load" flag when the source URL changes, computed
-    // during render (the React-recommended "adjust state when a prop changes"
-    // pattern) so the new image gets a fresh chance to load. Replaces an effect
-    // that called setFailed(false) on imageUrl change.
-    const [lastImageUrl, setLastImageUrl] = useState(imageUrl);
-    if (imageUrl !== lastImageUrl) {
-        setLastImageUrl(imageUrl);
+    // Reset the failed state when the source image changes (during-render sync).
+    const [prevImageUrl, setPrevImageUrl] = useState(imageUrl);
+    if (imageUrl !== prevImageUrl) {
+        setPrevImageUrl(imageUrl);
         setFailed(false);
     }
 

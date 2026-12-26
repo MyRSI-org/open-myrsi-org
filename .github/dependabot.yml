@@ -1,12 +1,10 @@
 # Dependabot version updates for My RSI Org.
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-#
-# Set on 17 Aug 26 - Jenko
 
 version: 2
 updates:
   # ---------------------------------------------------------------------------
-  # npm — the whole app (client + server share one manifest at the repo root).
+  # npm: the whole app (client + server share one manifest at the repo root).
   # Updates are grouped so a routine week lands a couple of reviewable PRs
   # instead of ~40. Majors are deliberately left ungrouped: they arrive as
   # individual PRs so a breaking upgrade is never buried in a batch.
@@ -17,7 +15,7 @@ updates:
       interval: "weekly"
       day: "monday"
       time: "06:00"
-      timezone: "Australia/Brisbane"
+      timezone: "Etc/UTC"
     open-pull-requests-limit: 10
     # Matches min-release-age=3 in .npmrc, so Dependabot never proposes a version that the
     # local policy would refuse to resolve. CI's `npm ci` does not apply that policy, so for
@@ -29,7 +27,7 @@ updates:
       prefix-development: "chore(deps-dev)"
       include: "scope"
     groups:
-      # Families that must move in lockstep — a partial bump breaks the build.
+      # Families that must move in lockstep: a partial bump breaks the build.
       tiptap:
         patterns:
           - "@tiptap/*"
@@ -71,7 +69,7 @@ updates:
           - "patch"
 
   # ---------------------------------------------------------------------------
-  # GitHub Actions — the workflows pin each action to a commit SHA with its
+  # GitHub Actions: the workflows pin each action to a commit SHA with its
   # version in a trailing comment; this bumps the SHA and the comment together.
   # ---------------------------------------------------------------------------
   - package-ecosystem: "github-actions"
@@ -80,7 +78,7 @@ updates:
       interval: "weekly"
       day: "monday"
       time: "06:00"
-      timezone: "Australia/Brisbane"
+      timezone: "Etc/UTC"
     commit-message:
       prefix: "chore(ci)"
       include: "scope"

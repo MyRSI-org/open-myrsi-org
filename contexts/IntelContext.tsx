@@ -1,69 +1,87 @@
-// IntelContext owns the Intel slices (intelTargetIndex, intelHubStats,
-// intelDataVersion, activeBulletins) and the bulletin/report CRUD methods.
+// IntelContext owns the live bulletins the interim adapter (lib/intelLegacyFeed.ts) lands (Intelligence's header count, the
+// toast, the action list), plus the bulletin delete and refreshIntel. useData() re-exposes them under the same names. The
+// Index's figures are Intelligence's own read (components/views/intel/shell/useIndexFigures.ts).
 //
-// Mounts OUTSIDE DataProvider so DataContext can call useIntel() inside its
-// body and re-expose the Intel fields on its own context value, keeping the
-// useData() surface unchanged.
+// Provider order: DataCoreProvider > MembersProvider > ConfigProvider >
+// OperationsProvider > IntelProvider > DataProvider. Intel must mount OUTSIDE
+// Data so DataContext can call useIntel() inside its body and re-expose the
+// Intel fields on its own context value.
 //
-// - intelTargetIndex is a Map keyed by lowercase targetId; its slice setter
-//   builds the Map from the data.intelTargetIndex array of { targetId, threatLevel }.
-// - intelDataVersion is a client-side cache buster (no server-driven setter);
-//   it bumps every time the 'intel' subset is fetched.
-//
-// refreshIntel is defined in DataContext (which owns fetchDataSubset) and
-// registered here via registerRefreshIntel; the bulletin CRUD methods call it
-// after their RPC completes.
+// DataContext owns fetchDataSubset('intel') and writes through the setters here; it registers its refreshIntel via
+// registerRefreshIntel so the bulletin delete can chain a refresh. The v15 target index, the data version, the bulletin
+// create and the report delete had no reader left and went in.
 
-import React, { createContext, useCallback, use, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDataCore } from './DataCoreContext';
-import {
-    IntelBulletin, IntelHubStats, IntelThreatLevel,
-} from '../types';
+import type { IntelBulletin } from '../types';
 
-// Re-exports so domain consumers can import either from
-// '../contexts/IntelContext' or '../types/intel' interchangeably.
+// Re-exports — see types/intel.ts for the canonical list. Mirrors the
+// MembersContext / ConfigContext / OperationsContext convention so domain
+// consumers can import either from '../contexts/IntelContext' or
+// '../types/intel' interchangeably during the migration.
 export type {
     IntelBulletin,
-    IntelHubStats,
     HydratedIntelligenceReport,
 } from '../types';
 export { IntelThreatLevel } from '../types';
 
 export interface IntelContextValue {
-    intelTargetIndex: Map<string, IntelThreatLevel>;
-    intelHubStats: IntelHubStats;
-    intelDataVersion: number;
+    // --- State slices ---
     activeBulletins: IntelBulletin[];
 
-    // Exposed for DataContext's fetchDataSubset('intel') branch, which writes
-    // through these setters so the fetched payload lands in canonical state.
-    setIntelTargetIndex: React.Dispatch<React.SetStateAction<Map<string, IntelThreatLevel>>>;
-    setIntelHubStats: React.Dispatch<React.SetStateAction<IntelHubStats>>;
-    setIntelDataVersion: React.Dispatch<React.SetStateAction<number>>;
+    // --- State setter (exposed for DataContext's fetchDataSubset('intel')
+    //     branch which still owns the subset-fetch dispatch table; it writes
+    //     through this setter so the fetched payload lands in canonical
+    //     state. Same approach as Operations.setOpsOperations. ---
     setActiveBulletins: React.Dispatch<React.SetStateAction<IntelBulletin[]>>;
 
-    createBulletin: (data: any) => Promise<void>;
+    // --- The bulletin delete: no screen calls it since the action list's bulletin opens the Bulletins page; it goes
+    //     with the interim feed (lib/intelLegacyFeed.ts). ---
     deleteBulletin: (id: string) => Promise<void>;
-    deleteIntelReport: (id: string) => Promise<void>;
     refreshIntel: () => Promise<void> | void;
 
-    /** DataContext registers its refreshIntel callback here once defined; the
-     *  bulletin CRUD methods invoke it after their RPC completes. */
+    // --- Refresh registration ---
+    /** DataContext calls this in a useEffect once its `refreshIntel` callback
+     *  is defined. Intel's bulletin CRUD methods invoke the registered fn after
+     *  their RPC completes so consumers see the new state without waiting for a
+     *  realtime broadcast (websocket-reconnect fallback, same intent as the
+     *  existing chained fetchDataSubset('intel') pattern). */
     registerRefreshIntel: (fn: () => Promise<void> | void) => () => void;
 }
+
+/**
+ * The live bulletins before the server has sent any: an empty list that is not a reading, told from a real "none live"
+ * by identity, so a board never says "all channels clear" for a read that has not landed or failed.
+ */
+export const ACTIVE_BULLETINS_UNREAD: IntelBulletin[] = Object.freeze([]) as unknown as IntelBulletin[];
 
 const IntelContext = createContext<IntelContextValue | null>(null);
 
 export const IntelProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { rpcAction, registerSliceSetter } = useDataCore();
 
-    const [intelTargetIndex, setIntelTargetIndex] = useState<Map<string, IntelThreatLevel>>(() => new Map());
-    const [intelHubStats, setIntelHubStats] = useState<IntelHubStats>({ totalReports: 0, criticalCount: 0, recentCount7d: 0 });
-    const [intelDataVersion, setIntelDataVersion] = useState<number>(0);
-    const [activeBulletins, setActiveBulletins] = useState<IntelBulletin[]>([]);
+    // --- State slices ---
+    const [activeBulletins, setActiveBulletins] = useState<IntelBulletin[]>(ACTIVE_BULLETINS_UNREAD);
 
-    // DataContext registers refreshIntel here on mount; held in a ref so the
-    // bulletin CRUD methods can call it without re-creating callbacks per render.
+    // --- Bulletin expiry sweep (Phase 4) --- Bulletin expiry: a bulletin passes its expires_at before the server's
+    // intel_tick files it (every five minutes; it never deletes one). Indefinite bulletins carry a year-9999
+    // expires_at and never match.
+    useEffect(() => {
+        const timer = setInterval(() => {
+            const now = Date.now();
+            setActiveBulletins(prev => {
+                const next = prev.filter(b => !b.expiresAt || new Date(b.expiresAt).getTime() > now);
+                return next.length === prev.length ? prev : next;
+            });
+        }, 60_000);
+        return () => clearInterval(timer);
+    }, []);
+
+    // --- Refresh-callback registration plumbing ---
+    // DataContext defines refreshIntel and registers it here on mount;
+    // Intel's bulletin CRUD methods call the registered fn via ref to avoid
+    // re-creating callbacks on every Data render. Same pattern as
+    // MembersContext / ConfigContext / OperationsContext.
     const refreshIntelRef = useRef<(() => Promise<void> | void) | null>(null);
 
     const registerRefreshIntel = useCallback((fn: () => Promise<void> | void) => {
@@ -78,51 +96,46 @@ export const IntelProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (fn) await fn();
     }, []);
 
-    // Each setter applies its slice when applyStateData(data) runs. intelTargetIndex
-    // is converted from an array of { targetId, threatLevel } to a Map keyed by
-    // lowercase targetId. intelDataVersion is not registered (client-side cache buster).
+    // --- Slice-setter registration (Phase 0b plumbing) --- Each setter applies
+    // its slice of a bulk-state payload. When DataContext (or any caller)
+    // invokes applyStateData(data) on DataCore, every registered setter runs
+    // — populating Intel state from the response of a 'main' / 'intel' subset
+    // fetch.
     useEffect(() => {
         const cleanups = [
-            registerSliceSetter('intelTargetIndex', (data: any) => {
-                if (data.intelTargetIndex) {
-                    const m = new Map<string, IntelThreatLevel>();
-                    for (const e of data.intelTargetIndex as { targetId: string; threatLevel: IntelThreatLevel }[]) {
-                        m.set(e.targetId.toLowerCase(), e.threatLevel);
-                    }
-                    setIntelTargetIndex(m);
-                }
-            }),
-            registerSliceSetter('intelHubStats', (data: any) => { if (data.intelHubStats) setIntelHubStats(data.intelHubStats); }),
             registerSliceSetter('activeBulletins', (data: any) => { if (data.activeBulletins) setActiveBulletins(data.activeBulletins); }),
         ];
         return () => cleanups.forEach(unreg => unreg());
     }, [registerSliceSetter]);
 
-    const createBulletin = useCallback((data: any) =>
-        rpcAction('intel:create_bulletin', data).then(() => { void refreshIntel(); }),
-    [rpcAction, refreshIntel]);
-
+    // --- The bulletin delete ---
+    // Same RPC action, payload shape and post-call refresh as the original; it calls
+    // refreshIntel() (which dispatches through the DataContext-registered fn)
+    // instead of an in-scope fetchDataSubset('intel') — semantically equivalent.
     const deleteBulletin = useCallback((id: string) =>
         rpcAction('intel:delete_bulletin', { bulletinId: id }).then(() => { void refreshIntel(); }),
     [rpcAction, refreshIntel]);
 
-    const deleteIntelReport = useCallback((id: string) =>
-        rpcAction('intel:delete_report', { reportId: id }).then(() => { void refreshIntel(); }),
-    [rpcAction, refreshIntel]);
-
     const value = useMemo<IntelContextValue>(() => ({
-        intelTargetIndex, intelHubStats, intelDataVersion, activeBulletins,
-        setIntelTargetIndex, setIntelHubStats, setIntelDataVersion, setActiveBulletins,
-        createBulletin, deleteBulletin, deleteIntelReport, refreshIntel,
+        // State
+        activeBulletins,
+        // Setter (consumed by DataContext.fetchDataSubset('intel'))
+        setActiveBulletins,
+        // Delete + refresh
+        deleteBulletin, refreshIntel,
+        // Refresh registration
         registerRefreshIntel,
     }), [
-        intelTargetIndex, intelHubStats, intelDataVersion, activeBulletins,
-        createBulletin, deleteBulletin, deleteIntelReport, refreshIntel,
+        activeBulletins,
+        deleteBulletin, refreshIntel,
         registerRefreshIntel,
     ]);
 
     return <IntelContext value={value}>{children}</IntelContext>;
 };
+
+/** The live bulletins the store holds, or null outside the provider (the report picture's classified net reads it). */
+export const useHeldBulletins = (): IntelBulletin[] | null => use(IntelContext)?.activeBulletins ?? null;
 
 export const useIntel = (): IntelContextValue => {
     const ctx = use(IntelContext);

@@ -1,187 +1,192 @@
-
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useData } from '../../contexts/DataContext';
-import { useMembers } from '../../contexts/MembersContext';
-import { User } from '../../types';
-import WindowFrame from '../layout/WindowFrame';
+import { ActionButton, Modal, MonoLabel, ReadFailed, refusalWords } from '../shared/ui';
+import { MEMBER_SYNC_POLL_MS, MEMBER_SYNC_STATE_WORDS, isMemberSyncGoing, memberSyncViewOf, type MemberSyncView } from './syncUsersModel';
 
 interface SyncUsersModalProps {
     isOpen: boolean;
     onClose: () => void;
 }
 
+/**
+ * Sync members from Discord (Admin console › Connections › Discord). The run is the server's (admin:sync_all_member_roles,
+ * one per org): Start sync starts it, the dialog reads its counts every MEMBER_SYNC_POLL_MS while it runs, and closing the
+ * dialog (or the tab) leaves it running. Stop asks the run to end before its next member.
+ */
 const SyncUsersModal: React.FC<SyncUsersModalProps> = ({ isOpen, onClose }) => {
     const { rpcAction } = useData();
-    const { allUsers } = useMembers();
-    const [isRunning, setIsRunning] = useState(false);
-    // Append-only log lines. Each carries a monotonically-increasing `id`
-    // (minted at append time) so React has a stable, unique key without falling
-    // back to the array index.
-    const [logs, setLogs] = useState<{ id: number; text: string }[]>([]);
-    const logIdRef = useRef(0);
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [completedCount, setCompletedCount] = useState(0);
-
-    // Snapshot of the users to sync, so realtime updates can't re-order/shift
-    // the array mid-run and cause users to be skipped.
-    const [snapshot, setSnapshot] = useState<User[]>([]);
-
-    // Ref tracking whether a sync step is currently executing, to block rapid-fire effect triggers.
-    const isProcessingRef = useRef(false);
-    const logContainerRef = useRef<HTMLDivElement>(null);
-
-    // If running, iterate over the stable snapshot. Otherwise, show live data count.
-    const usersToSync = isRunning ? snapshot : allUsers;
-
-    // Reset the sync run state each time the modal transitions to open, using
-    // the React "adjust state during render" pattern (a previous-value tracker)
-    // instead of an effect. This runs during render — React re-renders before
-    // paint, so it is behaviour-equivalent to the old on-open reset effect, with
-    // no synchronous setState in an effect body.
-    const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-    if (isOpen !== prevIsOpen) {
-        setPrevIsOpen(isOpen);
-        if (isOpen) {
-            setLogs([]);
-            setCurrentIndex(0);
-            setCompletedCount(0);
-            setIsRunning(false);
-            setSnapshot([]); // Clear snapshot on open
-        }
-    }
-
-    // The processing flag is a ref (not render state), so its on-open reset stays
-    // in an effect — refs may only be mutated outside render. Mirrors the
-    // render-time state reset above and fires on the same open transition.
+    // The latest call, so a new function from the context never starts a new read on its own.
+    const callRef = useRef(rpcAction);
+    useEffect(() => { callRef.current = rpcAction; }, [rpcAction]);
+    const [status, setStatus] = useState<MemberSyncView | null>(null);
+    const [unread, setUnread] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const [starting, setStarting] = useState(false);
+    const [stopping, setStopping] = useState(false);
+    /** Bumped to read the status once more. */
+    const [readNo, setReadNo] = useState(0);
+    /** Bumped each time an answer (or a failed read) lands: while the run goes, the next read is due MEMBER_SYNC_POLL_MS later. */
+    const [landed, setLanded] = useState(0);
+    /** Try again's read: settled when it lands (Try again is held meanwhile), and focus is put back in the dialog after it. */
+    const retryRef = useRef<(() => void) | null>(null);
+    const refocusRef = useRef(false);
+    const bodyRef = useRef<HTMLDivElement>(null);
+    const mountedRef = useRef(true);
     useEffect(() => {
-        if (isOpen) {
-            isProcessingRef.current = false;
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
-        if (logContainerRef.current) {
-            logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
-        }
-    }, [logs]);
-
-    const addLog = useCallback((message: string) => {
-        const timestamp = new Date().toLocaleTimeString();
-        const id = logIdRef.current++;
-        setLogs(prev => [...prev, { id, text: `[${timestamp}] ${message}` }]);
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
     }, []);
 
-    const processNextUser = useCallback(async () => {
-        if (currentIndex >= usersToSync.length) {
-            setIsRunning(false);
-            addLog("--- SYNC COMPLETE ---");
-            return;
-        }
-
-        const user = usersToSync[currentIndex];
-        isProcessingRef.current = true;
-
-        try {
-            const result = await rpcAction('admin:sync_user_roles', { targetUserId: user.id });
-            addLog(`[${currentIndex + 1}/${usersToSync.length}] ${user.name}: ${result}`);
-
-        } catch (error: any) {
-            addLog(`[${currentIndex + 1}/${usersToSync.length}] ${user.name}: FAILED - ${error.message || 'Unknown error'}`);
-        }
-
-        setCompletedCount(prev => prev + 1);
-
-        // Wait 1.5 seconds before next request to respect rate limits
-        setTimeout(() => {
-            setCurrentIndex(prev => prev + 1);
-            isProcessingRef.current = false;
-        }, 1500);
-    }, [currentIndex, usersToSync, rpcAction, addLog]);
+    const land = useCallback((raw: unknown): void => {
+        if (!mountedRef.current) return;
+        const view = memberSyncViewOf(raw);
+        setStatus(view);
+        setUnread(view === null);
+        if (view?.state !== 'running') setStopping(false);
+        setLanded((n) => n + 1);
+    }, []);
 
     useEffect(() => {
-        if (isRunning && !isProcessingRef.current) {
-            processNextUser();
-        }
-    }, [isRunning, processNextUser]);
+        let live = true;
+        void (async () => {
+            try {
+                const raw: unknown = await callRef.current('admin:member_sync_status', {});
+                if (live) land(raw);
+            } catch {
+                // A read that failed keeps the last counts on screen; while the run goes it is tried again.
+                if (!live) return;
+                setUnread(true);
+                setLanded((n) => n + 1);
+            } finally {
+                if (live) { retryRef.current?.(); retryRef.current = null; }
+            }
+        })();
+        return () => { live = false; };
+    }, [readNo, land]);
 
-    const handleStart = () => {
-        // Freeze the user list so live updates don't shift indices
-        setSnapshot([...allUsers]);
-        setIsRunning(true);
-        addLog(`Starting sync for ${allUsers.length} users...`);
+    /** Try again on a status it could not read: one more read, Try again held until it lands. */
+    const retry = () => new Promise<void>((settle) => {
+        retryRef.current = settle;
+        refocusRef.current = true;
+        setReadNo((n) => n + 1);
+    });
+
+    // Try again went with the failed line once the status read: focus comes back to the counts, never to the page.
+    useEffect(() => {
+        if (!refocusRef.current || status === null) return;
+        refocusRef.current = false;
+        const active = document.activeElement;
+        if (!active || active === document.body || !active.isConnected) bodyRef.current?.focus();
+    }, [status]);
+
+    const running = status?.state === 'running';
+    // A run held elsewhere is read on too, so the dialog offers Start sync once it ends.
+    const elsewhere = status?.state === 'elsewhere';
+    const going = isMemberSyncGoing(status?.state);
+    useEffect(() => {
+        if (!going) return undefined;
+        const timer = setTimeout(() => setReadNo((n) => n + 1), MEMBER_SYNC_POLL_MS);
+        return () => clearTimeout(timer);
+    }, [landed, going]);
+
+    const start = async () => {
+        setRefusal(null);
+        setStarting(true);
+        try {
+            land(await callRef.current('admin:sync_all_member_roles', {}));
+        } catch (err) {
+            if (mountedRef.current) {
+                setRefusal(refusalWords(err, 'The sync could not be started.'));
+                // A run going elsewhere (409) is read, so the dialog shows it running, never "Ready to start".
+                setReadNo((n) => n + 1);
+            }
+        } finally {
+            if (mountedRef.current) setStarting(false);
+        }
     };
 
-    const progress = usersToSync.length > 0 ? (completedCount / usersToSync.length) * 100 : 0;
+    const stop = async () => {
+        setRefusal(null);
+        setStopping(true);
+        try {
+            land(await callRef.current('admin:stop_member_sync', {}));
+        } catch (err) {
+            if (mountedRef.current) {
+                setStopping(false);
+                setRefusal(refusalWords(err, 'The sync could not be stopped.'));
+            }
+        }
+    };
+
+    const total = status?.total ?? null;
+    const processed = status ? status.done + status.failed + status.notInServer : 0;
+    const progress = total !== null && total > 0 ? Math.min(100, (processed / total) * 100) : 0;
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Sync User Database"
-            subtitle="Identity & Role Propagation"
-            icon="fa-solid fa-rotate"
-            color="sky"
-            width="max-w-2xl"
+            busy={starting}
+            size="wide"
+            title="Sync members from Discord"
+            consequence="Updates the display name, avatar and rank of every member from Discord. It carries on if you close this."
+            refusal={refusal}
+            footer={elsewhere ? (
+                <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
+            ) : running ? (
+                <>
+                    <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
+                    {stopping
+                        ? <ActionButton loading disabled>Stopping</ActionButton>
+                        : <ActionButton variant="ghost" onClick={() => { void stop(); }}>Stop</ActionButton>}
+                </>
+            ) : (
+                <>
+                    <ActionButton variant="ghost" onClick={onClose}>{status && status.state !== 'idle' ? 'Close' : 'Cancel'}</ActionButton>
+                    {!(unread && status === null) && (
+                        <ActionButton onClick={() => { void start(); }} loading={starting} disabled={starting || status === null}>Start sync</ActionButton>
+                    )}
+                </>
+            )}
         >
-            <div className="flex flex-col h-full bg-slate-900/50">
-                <div className="p-6 space-y-4 flex-1 overflow-hidden flex flex-col">
-                    <p className="text-slate-300 text-sm">
-                        This process will iterate through all {usersToSync.length} users in the database, updating their <strong className="text-white">Display Name</strong>, <strong className="text-white">Avatar</strong>, and syncing their <strong className="text-white">Rank</strong> based on current Discord status.
-                    </p>
-
-                    <div className="w-full bg-slate-950 rounded-full h-4 overflow-hidden border border-slate-700">
-                        <div
-                            className="bg-sky-500 h-full transition-all duration-300 ease-out shadow-[0_0_10px_rgba(14,165,233,0.5)]"
-                            style={{ width: `${progress}%` }}
-                        ></div>
-                    </div>
-                    <p className="text-xs text-right text-slate-400 font-mono">
-                        {completedCount} / {usersToSync.length} Users Processed
-                    </p>
-
+            {unread && status === null ? (
+                <ReadFailed what="the sync" onRetry={retry} data-testid="sync-unread" />
+            ) : (
+                <div ref={bodyRef} tabIndex={-1} className="flex flex-col gap-3 outline-hidden">
                     <div
-                        ref={logContainerRef}
-                        className="h-80 bg-slate-950/80 border border-slate-800 rounded-lg p-4 overflow-y-auto font-mono text-xs space-y-1 shadow-inner custom-scrollbar"
+                        className="h-2 w-full overflow-hidden rounded-full border border-line bg-well"
+                        role="progressbar"
+                        aria-label="Members processed"
+                        aria-valuemin={0}
+                        aria-valuemax={total ?? undefined}
+                        aria-valuenow={total === null ? undefined : processed}
                     >
-                        {logs.length === 0 ? (
-                            <span className="text-slate-600 italic">Ready to start. Click 'Start Sync' to begin.</span>
-                        ) : (
-                            logs.map((log) => (
-                                <div key={log.id} className="text-emerald-400 border-b border-white/5 pb-0.5 mb-0.5 last:border-0 wrap-break-word">
-                                    {log.text}
-                                </div>
-                            ))
-                        )}
-                        {isRunning && (
-                            <div className="text-sky-400 animate-pulse">_ Updating identity & roles...</div>
-                        )}
+                        <div className="h-full bg-accent transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
                     </div>
-                </div>
-
-                <div className="flex justify-end p-4 bg-slate-900/80 border-t border-white/5 rounded-b-xl backdrop-blur-sm">
-                    {!isRunning ? (
-                        <>
-                            <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors mr-3">
-                                {completedCount > 0 ? 'Close' : 'Cancel'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleStart}
-                                disabled={usersToSync.length === 0}
-                                className="px-6 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Start Sync
-                            </button>
-                        </>
-                    ) : (
-                        <button className="px-6 py-2 bg-slate-800 text-slate-400 rounded-lg text-xs font-bold uppercase tracking-wider cursor-wait flex items-center gap-2" disabled>
-                            <i className="fa-solid fa-spinner animate-spin"></i>
-                            Syncing...
-                        </button>
+                    {total !== null && (
+                        <p className="m-0 text-right font-mono text-[11.5px] tabular-nums text-mute">{processed} / {total} processed</p>
+                    )}
+                    {status && status.state !== 'idle' && !elsewhere && (
+                        <dl className="m-0 grid grid-cols-3 gap-2 rounded-lg border border-line bg-well p-3" aria-label="Sync counts">
+                            {([['Synced', status.done], ['Not in the server', status.notInServer], ['Failed', status.failed]] as const).map(([label, n]) => (
+                                <div key={label} className="flex flex-col gap-0.5">
+                                    <MonoLabel as="dt" size="md">{label}</MonoLabel>
+                                    <dd className="m-0 font-mono text-[15px] tabular-nums text-ink">{n}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
+                    {status && (
+                        <p className={`m-0 text-[13px] ${going ? 'text-accent motion-safe:animate-pulse' : 'text-ink-2'}`} role="status">
+                            {MEMBER_SYNC_STATE_WORDS[status.state]}
+                        </p>
+                    )}
+                    {status?.cut && total !== null && (
+                        <p className="m-0 text-[13px] text-mute">More members than one sync takes: the first {total} are synced.</p>
                     )}
                 </div>
-            </div>
-        </WindowFrame>
+            )}
+        </Modal>
     );
 };
 

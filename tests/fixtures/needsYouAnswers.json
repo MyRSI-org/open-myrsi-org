@@ -1,0 +1,584 @@
+{
+ "lead/chain/2": {
+  "digest": "d290191600494e60c2763b957e72afc1d3ff0ac05d89ed473e38cf61d030d222",
+  "summary": {
+   "owed": 18,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 1,
+   "recused": 4,
+   "override": 0,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 4,
+   "unclaimed": 46,
+   "month": {
+    "opened": 63,
+    "decided": 36
+   }
+  }
+ },
+ "lead+override/chain/2": {
+  "digest": "a6a6e7ffe310e822764f31e9f7860964742e27a6160fb5b3012ad4700583f54c",
+  "summary": {
+   "owed": 18,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 1,
+   "recused": 4,
+   "override": 4,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 4,
+   "unclaimed": 46,
+   "month": {
+    "opened": 63,
+    "decided": 36
+   }
+  }
+ },
+ "member/chain/2": {
+  "digest": "718c16cbd04d97ca383aa5fd81f5361bf86527ef5a025fb076e02526e089b3bc",
+  "summary": {
+   "owed": 16,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 3,
+   "override": 0,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "member+override/chain/2": {
+  "digest": "3c9468fd0b0aadadd015ae0052ae4005cc45a14debf8b502ea15632089754e24",
+  "summary": {
+   "owed": 16,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 3,
+   "override": 3,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "banner/chain/2": {
+  "digest": "bbe12b8c9fc8cafd9c9c3370360caab6374afa08afc24a0f2e2d389541e20068",
+  "summary": {
+   "owed": 16,
+   "transfer": 0,
+   "comments": 0,
+   "opensCase": 2,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 1,
+   "override": 1,
+   "interviews": 0,
+   "seatRecused": 0,
+   "mayWrite": 0,
+   "owned": 0,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "departed/chain/2": {
+  "digest": "4ab1e2056a3bd7c3343cbca2f0b89b93bf94796fb048d9df473f7fcd75fe6734",
+  "summary": {
+   "owed": 16,
+   "transfer": 0,
+   "comments": 0,
+   "opensCase": 0,
+   "sponsor": 0,
+   "sponsorMembers": 0,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 0,
+   "override": 0,
+   "interviews": 0,
+   "seatRecused": 0,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "client/chain/2": {
+  "digest": "cf89e3f19c7a9dbf3103d7ab3cf56e7fb241c62b8cfd557756829736b4e9feeb",
+  "summary": {
+   "owed": 16,
+   "transfer": 0,
+   "comments": 0,
+   "opensCase": 0,
+   "sponsor": 0,
+   "sponsorMembers": 0,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 0,
+   "override": 0,
+   "interviews": 0,
+   "seatRecused": 0,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "lead/chain/2/home": {
+  "digest": "eac4be687b4980b3d344056801a8df0a536ec11fa1e2d58daaf7ec361db32fdb",
+  "summary": {
+   "owed": 18,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 0,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 1,
+   "recused": 4,
+   "override": 0,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 4,
+   "unclaimed": 46,
+   "month": {
+    "opened": 63,
+    "decided": 36
+   }
+  }
+ },
+ "lead/chain/7": {
+  "digest": "1f1e38ac0ae135c9c3c709254c333aaba34e6418a0f3579003d3aa6bf07862db",
+  "summary": {
+   "owed": 58,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 7,
+   "grantLevels": 5,
+   "grantsHeld": 1,
+   "grantsMay": 3,
+   "recused": 12,
+   "override": 0,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 4,
+   "unclaimed": 100,
+   "month": {
+    "opened": 167,
+    "decided": 96
+   }
+  }
+ },
+ "lead+override/chain/7": {
+  "digest": "1d8ceb8eea0ace973b6947ab51c70c364d19c508474696873978b53e820dbce5",
+  "summary": {
+   "owed": 58,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 7,
+   "grantLevels": 5,
+   "grantsHeld": 1,
+   "grantsMay": 3,
+   "recused": 12,
+   "override": 10,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 4,
+   "unclaimed": 100,
+   "month": {
+    "opened": 167,
+    "decided": 96
+   }
+  }
+ },
+ "member/chain/7": {
+  "digest": "5292c8b1ffcda3604cb22ebb75e0000616d078bf572a241b5c5cd3ee50ba1c02",
+  "summary": {
+   "owed": 56,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 7,
+   "override": 0,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "member+override/chain/7": {
+  "digest": "cccf0f9a6940842a3e969de36a5e78460c14f1316f60e8b2ca1cfd638a1ec7e3",
+  "summary": {
+   "owed": 56,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 7,
+   "override": 7,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "lead/direct/2": {
+  "digest": "852f447c5e3ca02be75f30bfb6d30f6e3d5ad78955a92a933eeaaa9988bf6b65",
+  "summary": {
+   "owed": 18,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 1,
+   "recused": 3,
+   "override": 0,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 7,
+   "unclaimed": 58,
+   "month": {
+    "opened": 63,
+    "decided": 36
+   }
+  }
+ },
+ "lead+override/direct/2": {
+  "digest": "02b406bd77c50e21a4fe5a9b3a56cc98f9ac0292567562dae97861b9bf533ef1",
+  "summary": {
+   "owed": 18,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 1,
+   "recused": 3,
+   "override": 3,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 7,
+   "unclaimed": 58,
+   "month": {
+    "opened": 63,
+    "decided": 36
+   }
+  }
+ },
+ "member/direct/2": {
+  "digest": "1452ca0c081397641211a5ea924fa2fe3c38a8356bc5caa8bfc0583cf6fd0893",
+  "summary": {
+   "owed": 16,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 2,
+   "override": 0,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "member+override/direct/2": {
+  "digest": "162f6860fa58197e6f9c0091726ae55c31d1fb148a24bbfe848d1f49e64ca1dc",
+  "summary": {
+   "owed": 16,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 4,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 2,
+   "override": 2,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "banner/direct/2": {
+  "digest": "bbe12b8c9fc8cafd9c9c3370360caab6374afa08afc24a0f2e2d389541e20068",
+  "summary": {
+   "owed": 16,
+   "transfer": 0,
+   "comments": 0,
+   "opensCase": 2,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 1,
+   "override": 1,
+   "interviews": 0,
+   "seatRecused": 0,
+   "mayWrite": 0,
+   "owned": 0,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "departed/direct/2": {
+  "digest": "4ab1e2056a3bd7c3343cbca2f0b89b93bf94796fb048d9df473f7fcd75fe6734",
+  "summary": {
+   "owed": 16,
+   "transfer": 0,
+   "comments": 0,
+   "opensCase": 0,
+   "sponsor": 0,
+   "sponsorMembers": 0,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 0,
+   "override": 0,
+   "interviews": 0,
+   "seatRecused": 0,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "client/direct/2": {
+  "digest": "cf89e3f19c7a9dbf3103d7ab3cf56e7fb241c62b8cfd557756829736b4e9feeb",
+  "summary": {
+   "owed": 16,
+   "transfer": 0,
+   "comments": 0,
+   "opensCase": 0,
+   "sponsor": 0,
+   "sponsorMembers": 0,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 0,
+   "override": 0,
+   "interviews": 0,
+   "seatRecused": 0,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "lead/direct/2/home": {
+  "digest": "e44c96d8a67c245f37a1d30d623bff99c9132707b89d4c73e0d48ee3fe8cda35",
+  "summary": {
+   "owed": 18,
+   "transfer": 2,
+   "comments": 0,
+   "opensCase": 0,
+   "sponsor": 2,
+   "sponsorMembers": 1,
+   "grants": 2,
+   "grantLevels": 2,
+   "grantsHeld": 0,
+   "grantsMay": 1,
+   "recused": 3,
+   "override": 0,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 7,
+   "unclaimed": 58,
+   "month": {
+    "opened": 63,
+    "decided": 36
+   }
+  }
+ },
+ "lead/direct/7": {
+  "digest": "56c6bc2d5f71e6778210a11812def42d30f9a0fc5a3711162f6469f55adb9209",
+  "summary": {
+   "owed": 58,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 7,
+   "grantLevels": 5,
+   "grantsHeld": 1,
+   "grantsMay": 3,
+   "recused": 8,
+   "override": 0,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 7,
+   "unclaimed": 100,
+   "month": {
+    "opened": 167,
+    "decided": 96
+   }
+  }
+ },
+ "lead+override/direct/7": {
+  "digest": "ac2fb54c737fcd29277aeb8904e047924f1098a1af9bacfd40728d348eb995dd",
+  "summary": {
+   "owed": 58,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 7,
+   "grantLevels": 5,
+   "grantsHeld": 1,
+   "grantsMay": 3,
+   "recused": 8,
+   "override": 6,
+   "interviews": 5,
+   "seatRecused": 1,
+   "mayWrite": 2,
+   "owned": 7,
+   "unclaimed": 100,
+   "month": {
+    "opened": 167,
+    "decided": 96
+   }
+  }
+ },
+ "member/direct/7": {
+  "digest": "6a7a612fbcb1342fbab55f363ebf61aba3b6ef2669ce369a9d04d48becb2b898",
+  "summary": {
+   "owed": 56,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 5,
+   "override": 0,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ },
+ "member+override/direct/7": {
+  "digest": "2691137f172a33f01b3c046b03b219f5aa1845e11ca0217e060d22b35b5a7cab",
+  "summary": {
+   "owed": 56,
+   "transfer": 7,
+   "comments": 1,
+   "opensCase": 13,
+   "sponsor": 6,
+   "sponsorMembers": 2,
+   "grants": 0,
+   "grantLevels": 0,
+   "grantsHeld": 0,
+   "grantsMay": 0,
+   "recused": 5,
+   "override": 5,
+   "interviews": 4,
+   "seatRecused": 1,
+   "mayWrite": 0,
+   "owned": null,
+   "unclaimed": null,
+   "month": null
+  }
+ }
+}

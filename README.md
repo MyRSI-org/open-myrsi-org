@@ -1,102 +1,140 @@
 <p align="center">
-  <img src="public/media/opengraph.jpg" alt="My RSI Org — run your org like an ops center, not a Discord channel" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/banner-light.webp">
+    <img src="docs/images/banner-dark.webp" alt="My RSI Org: run your org like an ops center. One site for your whole Star Citizen org, on your own server." width="100%">
+  </picture>
 </p>
 
 <h1 align="center">My RSI Org</h1>
 
 <p align="center">
   <strong>Run your org like an ops center, not a Discord channel.</strong><br>
-  A self-hosted operations platform for a single Star Citizen organization — personnel, ops, dispatch, intel, fleet, and more, all in one place.
+  A self-hosted operations platform for a single Star Citizen organization: personnel, ops, dispatch, intel, fleet and more, all in one place.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white" alt="React">
-  <img src="https://img.shields.io/badge/Vite-build-646cff?style=flat-square&logo=vite&logoColor=white" alt="Vite">
-  <img src="https://img.shields.io/badge/Supabase-Postgres%20%C2%B7%20Realtime-3ecf8e?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
-  <img src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Node-%E2%89%A524.22.3-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node >=24.22.3">
+  <img src="https://img.shields.io/badge/version-16.0.10--open-0b62c4?style=flat-square" alt="Version 16.0.10-open">
+  <img src="https://img.shields.io/badge/Node-%E2%89%A524.22.3-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node 24.22.3 or newer">
+  <img src="https://img.shields.io/badge/Supabase-Postgres-3ecf8e?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
   <img src="https://img.shields.io/badge/license-Noncommercial-f59e0b?style=flat-square" alt="Noncommercial license">
 </p>
 
 ---
 
+> **Already running 15.x?** Read [`UPGRADE_TO_V16.md`](./UPGRADE_TO_V16.md) first. The old way of updating, running `schema.sql` again, does not work for this release and is refused.
+>
+> **Coming from myrsi.org?** Importing an org exported from the hosted service is **not in this release**. It comes in the next one.
+
 ## What is this?
 
-Most Star Citizen orgs run on a sprawl of Discord channels, pinned messages, and a spreadsheet someone's afraid to touch. **My RSI Org** replaces that with one self-hosted dashboard your whole org actually logs into.
+Most Star Citizen orgs run on a sprawl of Discord channels, pinned messages, and a spreadsheet someone's afraid to touch. **My RSI Org** replaces that with one self-hosted site your whole org actually logs into.
 
-One deployment runs one org. No SaaS, no per-seat fees, no data living on someone else's server. You host it, you own it.
+One deployment runs one org. No subscription, no fee per member, and your data sits in your own database. You host it, you own it.
 
-> 🛰️ **Built by an org leader, for org leaders.**
+**Built by an org leader, for org leaders.**
 
-## ✨ What's inside
+## Take a look
+
+An operation while it runs: who is ready, what you do right now, the order that was given, and the log.
+
+![A live operation](docs/images/operation.webp)
 
 | | |
 |---|---|
-| 🪖 **Personnel & HR** | Roster, ranks, units, positions, applications, vetting & conduct records |
-| 📟 **Requests & Dispatch** | Service requests with triage, dispatch, and a live dispatch center |
-| 🎯 **Operations** | Plan ops, phases & tasks, RSVPs, command boards, after-action reports |
-| 🕵️ **Intelligence** | Reports, dossiers, caution notes, security clearances & limiting markers |
-| 🎓 **Academy** | Courses, cohort sessions, and competency-based certifications |
-| 🛒 **Marketplace** | Internal member-to-member trading with contracts and warehouse delivery |
-| 🤝 **Cross-Org Alliances** | Secure, server-to-server federation between independent instances |
-| 🚀 **Fleet & Logistics** | Fleet manager, warehouse, and quartermaster |
-| 🏛️ **Government & Finance** | Elections, legislation, orders, and an org treasury |
-| 📖 **Wiki & Public Page** | A TipTap rich-text org wiki + a configurable public-facing org page |
-| 🎙️ **In-app Voice** | LiveKit push-to-talk comms, no third-party app required. Optionally connect your org's own [Star Comms](https://star-comms.org) shard |
-| 🎨 **Branding & Themes** | Your logo, a custom accent theme, and native image uploads anywhere a URL is accepted |
-| 🔐 **Granular Permissions** | Fine-grained roles, with the **server** as the real security boundary |
+| ![The dashboard](docs/images/home.webp) **Your evening on one page.** What is on, what waits for you, who is on duty | ![The dispatch board](docs/images/dispatch.webp) **Dispatch.** Calls for help on the left, crews that can take them on the right |
+| ![An operation's plan](docs/images/plan.webp) **The plan.** Phases with times, and a task for each person | ![The roster](docs/images/people.webp) **Your people.** Units, ranks, who is free and who is out |
+| ![A subject in Intelligence](docs/images/intelligence.webp) **Intelligence.** What is known about someone, and how that was worked out | ![The treasury](docs/images/treasury.webp) **The treasury.** What you have, where it went, and what needs a signature |
 
-Everything updates live across clients via Supabase Realtime. Modules like Academy, Marketplace, Government, Finance, Quartermaster, Warehouse, and Star Comms are **optional** — toggle them per deployment in the admin console.
+It has a light side too, and works on a phone:
 
-## 🏗️ Architecture
+<p align="center">
+  <img src="docs/images/fleet.webp" alt="The fleet page in light mode" width="74%">
+  <img src="docs/images/phone.webp" alt="Service requests on a phone" width="21%">
+</p>
 
-- **Frontend** — a single-page web app (React + Vite + TailwindCSS). Visitors who aren't signed in see the login screen, or the optional public org page.
-- **Backend** — a Node/Express server that serves the app *and* handles every read and write. It's the single gatekeeper: **all permission checks happen on the server, never in the browser**, so a tampered-with client can't slip past them.
-- **Database** — Supabase (PostgreSQL + Realtime). Locked down by default, so a leaked browser key reads nothing on its own.
-- **Auth** — sign in with Discord. On first boot the server sets up sensible defaults and prints a one-time **admin setup code** to its console; the first person to log in with that code becomes the Admin. Everyone after that signs up at the default role, and an admin promotes them.
+<p align="center"><sub>Northlight Rescue and everyone in it are made up.</sub></p>
 
-## 🚀 Quick Start
+## What's inside
 
-> The full walkthrough — Supabase project, Discord app, environment variables, reverse proxy — lives in [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md).
+| | |
+|---|---|
+| **People Ops** | Roster, ranks, units, positions, recruiting, onboarding, vetting and casework |
+| **Requests and Dispatch** | Service requests, a dispatch board, duty and crews |
+| **Operations** | Plan, fill seats, run it live, debrief it, pay it out. Social events and repeating operations too |
+| **Intelligence** | One file for each person and org, advisories, bulletins, clearances |
+| **Academy** | Courses, runs with an instructor, and certificates |
+| **Fleet and Logistics** | Ships, loans and bookings, warehouse, quartermaster, blueprints |
+| **Finances** | A treasury with approvals and statements |
+| **Government** | Elections, laws, orders, and a court if you want one |
+| **Marketplace** | Trading between your members |
+| **Alliances** | Link up with other orgs that run their own server |
+| **Wiki and public page** | Your org's own handbook, and a page for visitors |
+| **Voice** | LiveKit in the browser, or your org's own [Star Comms](https://star-comms.org) |
+| **Your look** | Your logo and colour, light and dark, computer and phone |
 
-1. **Database** — in the Supabase SQL Editor, optionally run `reset_db.sql`, then run `schema.sql` (the consolidated single-org schema).
-2. **Configure** — copy `.env.example` to `.env` and fill in your Supabase URL, service-role key and publishable (anon) key, `JWT_SECRET`, `SECRETS_ENCRYPTION_KEY`, and Discord credentials (LiveKit / Gemini / UEX keys are optional). Generate `JWT_SECRET` and `SECRETS_ENCRYPTION_KEY` with `openssl rand -hex 32`, one each. In production the server refuses to start if `SECRETS_ENCRYPTION_KEY` is under 32 characters, if `JWT_SECRET` is under 16 characters or copies the publishable/anon or VAPID public key (both are sent to every visitor), or if the anon key is actually a secret key; a weaker-than-recommended `JWT_SECRET` otherwise starts with a warning (see the deployment guide).
-3. **Install & build**
-   ```bash
-   npm install
-   npm run build
-   npm start
-   ```
-4. **Claim admin** — watch the server console on first boot for the admin setup code, then log in with Discord and supply it to become Admin. 🎉
+Most modules can be switched on and off in the Admin console, under **Modules**.
 
-## 🛠️ Development
+## What you need
+
+- A **Supabase** project. The free plan is enough to start.
+- **Somewhere to run it**: a small VPS, a home server, or a host like Coolify.
+- A **Discord application**, so that members can sign in.
+- A **domain name** with https.
+
+Voice, AI and the UEX lists are optional and use keys of your own.
+
+## Start here
+
+| You want to | Read |
+|---|---|
+| Set up a new org | [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md) |
+| Move from 15.x to v16 | [`UPGRADE_TO_V16.md`](./UPGRADE_TO_V16.md) |
+| Add the bot, voice, AI or the game's lists | [`docs/extras.md`](./docs/extras.md) |
+| Link up with another org | [`docs/partner-orgs.md`](./docs/partner-orgs.md) |
+| Back up, update or move your site | [`docs/looking-after-it.md`](./docs/looking-after-it.md) |
+| See what changed | [`CHANGELOG.md`](./CHANGELOG.md) |
+| Report a security problem | [`SECURITY.md`](./SECURITY.md) |
+
+A new install, in short:
+
+1. Make a Supabase project and a Discord application.
+2. Deploy this repository and fill in the settings from `.env.example`.
+3. Open your site. It shows one small text to paste into Supabase, then walks you through the rest.
+
+## How it works
+
+- **The site** is a web app (React, Vite, Tailwind).
+- **The server** (Node, Express) serves it, and does every read and every write. All permission checks happen there, never in the browser. Live updates come from it too.
+- **The database** is your Supabase project. Only the server talks to it. No Supabase key is ever sent to a browser, and the database refuses the public keys.
+- **Sign-in** is Discord. The first person to use the one-time code from your server's console becomes the admin.
+
+Run one copy of the server at a time, on a host that does not put it to sleep: live updates and reminders live in it.
+
+## For developers
 
 ```bash
-npm run dev       # Vite dev server (port 3000)
-npm run build     # tsc + vite build + server compile
-npm run lint      # ESLint (--max-warnings 0)
-npm run test      # Vitest
-npx tsc --noEmit  # type-check only
+npm ci                    # install exactly what the lock file says
+npm run dev               # the pages alone on port 3000, without the server
+npm run build             # the site, the key scan, and the server
+npm run lint              # ESLint, no warnings allowed
+npm run test              # Vitest
+npm run typecheck         # every type, tests included (about 6 GB of memory)
+npm run typecheck:light   # what ships, without the tests (2.5 GB)
 ```
 
-## 🧰 Tech Stack
+`npm run build` does not check types, so that it fits a small server: it needs about 1 GB. Run `npm run typecheck` before you publish a change of your own.
 
-- **Frontend**: React, Vite, TailwindCSS, TipTap, Konva, Recharts
-- **Backend/Database**: Supabase (PostgreSQL, Realtime), Express
-- **Realtime voice**: LiveKit
-- **Deployment**: Coolify / Nixpacks on a VPS (any Node host works)
+## Security
 
-## 🔒 Security
+The server is the security boundary, so we take reports seriously. Found something? Please **report it privately**: see [`SECURITY.md`](./SECURITY.md).
 
-The server is the security boundary, so we take reports seriously. Found something that looks off? Please **report it privately** — see [`SECURITY.md`](./SECURITY.md) (don't open a public issue for vulnerabilities).
+## License
 
-## 📜 License
+**PolyForm Noncommercial License 1.0.0**, with one added attribution requirement. You're free to use, modify and share this software for any **noncommercial** purpose. You **can't** use it for commercial advantage or monetary compensation.
 
-**PolyForm Noncommercial License 1.0.0**, with one added attribution requirement. You're free to use, modify, and share this software for any **noncommercial** purpose — run it for your org, fork it, tinker with it, self-host it. You just **can't** use it for commercial advantage or monetary compensation (nobody makes money off it).
+Any fork or derivative must also keep the original author credit (**"Built by Jenk0"**) on its in-app change log page. See [`LICENCE.md`](./LICENCE.md) for the full terms.
 
-Any fork or derivative must also keep the original author credit (**"Built by Jenk0"**) on its in-app change-info / About page. See [`LICENCE.md`](./LICENCE.md) for the full terms.
-
-> ℹ️ This is a *source-available*, noncommercial license — not an OSI-approved open-source license, since it restricts commercial use.
+This is a *source-available* license, not an OSI-approved open-source one, since it restricts commercial use.
 
 ---
 

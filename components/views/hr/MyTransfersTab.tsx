@@ -1,119 +1,75 @@
-
 import React, { useMemo } from 'react';
 import { useHR } from '../../../contexts/HRContext';
 import { useAuth, useFormatDate } from '../../../contexts/AuthContext';
-import { TransferRequestStatus } from '../../../types';
-import { useModalRegistry } from '../../../contexts/ModalRegistryContext';
+import type { TransferRequest } from '../../../types';
+import { useNavActions } from '../../../contexts/useNavActions';
+import { ActionButton, Chip, Panel, RowTable, type Column } from '../../shared/ui';
+import { transferTone } from './hrTones';
+import NotYetRead from './NotYetRead';
+import HrSection from './HrSection';
 
-const getStatusChip = (status: TransferRequestStatus) => {
-    if (status === TransferRequestStatus.Approved) return 'bg-green-500/10 text-green-400 border-green-500/30';
-    if (status === TransferRequestStatus.Denied) return 'bg-red-500/10 text-red-400 border-red-500/30';
-    return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-};
-
+/**
+ * The member's posting and transfer history, the history on the kit RowTable; the same rows, columns and words as before.
+ * A phone draws each row as RowTable's two lines (the unit over its status); the date and the reason ride under the unit
+ * there, the reason wrapped whole.
+ */
 const MyTransfersTab: React.FC = () => {
-    const { hrTransfers } = useHR();
+    const { hrTransfers, hrRead } = useHR();
     const { currentUser } = useAuth();
     const fmt = useFormatDate();
-    const { openTransferModal } = useModalRegistry();
+    // A new transfer is asked for on Me › Requests (1c's sheet, the v16 writer), the one request flow.
+    const { openMeRequest } = useNavActions();
 
     const myTransfers = useMemo(() => {
         return hrTransfers.filter(t => t.userId === currentUser?.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }, [hrTransfers, currentUser]);
 
+    const columns: readonly Column<TransferRequest>[] = [
+        {
+            key: 'to', header: 'To', width: 'minmax(0,1.4fr)', render: (tr) => (
+                <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[13.5px] font-semibold text-ink">{tr.targetUnit?.name || 'Unknown unit'}</span>
+                    {/* A phone draws the unit over its status: the date and the reason ride here, the reason whole (no hover to read a cut one). */}
+                    <span className="mt-0.5 flex min-w-0 items-baseline gap-2 text-[12px] text-ink-2 sm:hidden" data-phone-line="">
+                        <span className="shrink-0 font-mono text-[10px] text-dim">{fmt(tr.createdAt)}</span>
+                        <span className="min-w-0 whitespace-normal break-words">{tr.reason}</span>
+                    </span>
+                </span>
+            ),
+        },
+        { key: 'date', header: 'Date', width: '150px', inRegion: false, render: (tr) => <span className="font-mono text-xs text-mute">{fmt(tr.createdAt)}</span> },
+        { key: 'reason', header: 'Reason', width: 'minmax(0,2fr)', inRegion: false, render: (tr) => <span className="text-[13px] text-ink-2" title={tr.reason}>{tr.reason}</span> },
+        { key: 'status', header: 'Status', width: '120px', align: 'end', render: (tr) => <Chip tone={transferTone(tr.status)} className="shrink-0">{tr.status}</Chip> },
+    ];
+
     return (
-        <div className="space-y-6 animate-fade-in">
+        <div className="space-y-6">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                    <h2 className="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight">
-                        <i className="fa-solid fa-map-location-dot text-emerald-300"></i>
-                        My Posting
-                    </h2>
-                    <p className="text-slate-400 text-sm mt-1">Unit assignment history and transfer requests.</p>
-                </div>
-                <button
-                    onClick={openTransferModal}
-                    className="flex items-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-widest text-white bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/40 rounded-lg shadow-lg shadow-emerald-900/30 transition whitespace-nowrap"
-                >
-                    <i className="fa-solid fa-right-left"></i> Request Transfer
-                </button>
+                <h2 className="m-0 text-[15px] font-semibold text-ink">My posting</h2>
+                <ActionButton size="sm" className="max-md:min-h-11" icon={<i className="fa-solid fa-right-left" />} onClick={() => openMeRequest('transfer')}>Request a transfer</ActionButton>
             </div>
 
-            {/* Current Assignment */}
-            <div className="bg-slate-900/80 backdrop-blur-md border border-slate-700/50 rounded-xl p-5 flex items-center justify-between shadow-lg">
-                <div>
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Current Assignment</p>
-                    <p className="text-xl font-black text-white">{currentUser?.unit?.name || 'Unassigned'}</p>
-                </div>
-                <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/30 rounded-lg flex items-center justify-center text-emerald-300">
-                    <i className="fa-solid fa-map-pin text-lg"></i>
-                </div>
-            </div>
+            <Panel padding="sm">
+                <h3 className="m-0 mb-1 flex items-center gap-2.5 text-[13.5px] font-semibold text-accent">
+                    <i className="fa-solid fa-map-pin text-[12px]" aria-hidden="true" />
+                    Current assignment
+                </h3>
+                <p className="m-0 text-[17px] font-semibold text-ink">{currentUser?.unit?.name || 'Unassigned'}</p>
+            </Panel>
 
-            {/* History */}
-            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/50 rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-white/5 bg-white/5 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-300">
-                        <i className="fa-solid fa-clock-rotate-left text-sm"></i>
-                    </div>
-                    <h3 className="font-bold text-white text-sm uppercase tracking-wider">Transfer History</h3>
-                </div>
-
-                {myTransfers.length > 0 ? (
-                    <>
-                        <table className="w-full text-left hidden md:table">
-                            <thead>
-                                <tr className="bg-slate-950/40 border-b border-slate-800 text-slate-500 text-[10px] uppercase tracking-widest font-black">
-                                    <th className="px-5 py-3">Target Unit</th>
-                                    <th className="px-5 py-3">Date</th>
-                                    <th className="px-5 py-3">Reason</th>
-                                    <th className="px-5 py-3 text-right">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-800">
-                                {myTransfers.map(tr => (
-                                    <tr key={tr.id} className="hover:bg-slate-800/40 transition-colors">
-                                        <td className="px-5 py-3 text-white font-bold">{(tr as any).targetUnit?.name || 'Unknown Unit'}</td>
-                                        <td className="px-5 py-3 text-xs text-slate-400 font-mono">{fmt(tr.createdAt)}</td>
-                                        <td className="px-5 py-3 text-sm text-slate-300 italic max-w-xs truncate">{tr.reason}</td>
-                                        <td className="px-5 py-3 text-right">
-                                            <span className={`px-2.5 py-0.5 rounded-sm border text-[10px] font-black uppercase tracking-wider ${getStatusChip(tr.status as TransferRequestStatus)}`}>
-                                                {tr.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        <div className="md:hidden divide-y divide-slate-800">
-                            {myTransfers.map(tr => (
-                                <div key={tr.id} className="p-4 space-y-3">
-                                    <div className="flex justify-between items-start">
-                                        <div>
-                                            <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Target Unit</p>
-                                            <p className="text-white font-bold">{(tr as any).targetUnit?.name || 'Unknown Unit'}</p>
-                                        </div>
-                                        <span className={`px-2.5 py-0.5 rounded-sm border text-[10px] font-black uppercase tracking-wider ${getStatusChip(tr.status as TransferRequestStatus)}`}>
-                                            {tr.status}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest mb-1">Reason</p>
-                                        <p className="text-sm text-slate-300 italic bg-slate-950/40 p-2 rounded-lg border border-slate-700/50">{tr.reason}</p>
-                                    </div>
-                                    <p className="text-[10px] text-slate-500 font-mono">{fmt(tr.createdAt)}</p>
-                                </div>
-                            ))}
-                        </div>
-                    </>
+            <HrSection id="my-transfers-history" icon="fa-clock-rotate-left" title="Transfer history">
+                {myTransfers.length === 0 && !hrRead.transfers ? (
+                    <NotYetRead what="Your transfers" testId="my-transfers-unread" />
                 ) : (
-                    <div className="p-10 text-center">
-                        <i className="fa-solid fa-inbox text-3xl text-emerald-400 opacity-40 mb-3"></i>
-                        <p className="text-sm text-slate-500 italic">No transfer history yet.</p>
-                    </div>
+                    <RowTable<TransferRequest>
+                        caption="Transfer history"
+                        columns={columns}
+                        rows={myTransfers}
+                        rowKey={(tr) => tr.id}
+                        emptyState="No transfers yet"
+                    />
                 )}
-            </div>
+            </HrSection>
         </div>
     );
 };

@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { useMembers } from '../../contexts/MembersContext';
+import { useAuth } from '../../contexts/AuthContext';
 import apiService from '../../services/apiService';
 import BulkActionShell from '../shared/BulkActionShell';
+import { Field, Select } from '../shared/ui';
 import BulkProgressDisplay from '../shared/BulkProgressDisplay';
 import { useBulkProgress } from '../../hooks/useBulkProgress';
 import { useBulkActionFlow } from '../../hooks/useBulkActionFlow';
 import { User } from '../../types';
+import { citationProblem } from '../../lib/commendations';
+import CitationField from './CitationField';
 
 interface Props {
     selectedUsers: User[];
@@ -13,17 +17,21 @@ interface Props {
 }
 
 /**
- * Grants the chosen commendation (with optional reason) to all selected
- * users. The reason field is shared across the batch — useful for
- * after-action recognition where everyone gets credit for the same op.
+ * Grants the chosen commendation to all selected users, with ONE citation shared across the batch
+ * (after-action recognition where everyone gets credit for the same op). The citation is
+ * required: the server refuses a blank one in words, so the form never offers it.
  */
 const BulkGrantCommendationModal: React.FC<Props> = ({ selectedUsers, onClose }) => {
     const { commendations } = useMembers();
+    const { currentUser } = useAuth();
     const [commendationId, setCommendationId] = useState<number | null>(null);
     const [reason, setReason] = useState('');
     const bulk = useBulkProgress<number>();
 
-    const targetIds = selectedUsers.map((u) => u.id);
+    // Never the presser: the server refuses a commendation to yourself, and with it the whole call. They are left out, and told.
+    const targets = selectedUsers.filter((u) => u.id !== currentUser?.id);
+    const targetIds = targets.map((u) => u.id);
+    const presserLeftOut = targets.length < selectedUsers.length;
 
     useBulkActionFlow({
         state: bulk.state,
@@ -33,13 +41,15 @@ const BulkGrantCommendationModal: React.FC<Props> = ({ selectedUsers, onClose })
         successVerb: 'Granted',
     });
 
+    const citationRefused = citationProblem(reason) !== null;
+
     const onConfirm = () => {
-        if (commendationId == null) return;
+        if (commendationId == null || citationRefused) return;
         bulk.run(targetIds, async (chunk) => {
             const res = await apiService.rpc('admin:bulk_grant_commendation', {
                 targetUserIds: chunk,
                 commendationId,
-                reason: reason.trim() || null,
+                reason: reason.trim(),
             });
             return res?.data ?? res;
         });
@@ -50,43 +60,31 @@ const BulkGrantCommendationModal: React.FC<Props> = ({ selectedUsers, onClose })
 
     return (
         <BulkActionShell
-            title="Grant Commendation"
+            title="Grant a commendation"
             subtitle="The chosen commendation will be awarded to every selected member."
-            selectedUsers={selectedUsers}
+            selectedUsers={targets}
             onClose={onClose}
             onConfirm={onConfirm}
             confirmLabel="Grant"
-            confirmDisabled={commendationId == null}
+            confirmDisabled={commendationId == null || citationRefused || targets.length === 0}
             busy={isRunning}
             hideFooter={isRunning || isFinished}
         >
             {!isRunning && !isFinished && (
-                <div className="space-y-3">
-                    <div className="space-y-2">
-                        <label className="text-sm font-bold text-white">Commendation</label>
-                        <select
+                <div className="flex flex-col gap-4">
+                    {presserLeftOut && <p className="text-[12.5px] text-ink-2" data-testid="bulk-grant-self-left-out">You are left out of this grant: nobody awards themselves.</p>}
+                    <Field label="Commendation">
+                        <Select
                             value={commendationId ?? ''}
                             onChange={(e) => setCommendationId(e.target.value ? Number(e.target.value) : null)}
-                            className="w-full px-3 py-2 bg-slate-800 border border-white/10 rounded-md text-sm text-white focus:outline-none focus:border-sky-500/50"
                         >
-                            <option value="">— Select a commendation —</option>
-                            {(commendations || []).map((c) => (
+                            <option value="">Select a commendation</option>
+                            {(commendations || []).filter((c) => c.catalogued !== false).map((c) => (
                                 <option key={c.id} value={c.id}>{c.name}</option>
                             ))}
-                        </select>
-                    </div>
-                    <div className="space-y-2">
-                        <label className="text-sm font-bold text-white">
-                            Reason <span className="text-slate-500 font-normal">(optional, shared across batch)</span>
-                        </label>
-                        <textarea
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            rows={3}
-                            placeholder="e.g. Outstanding performance during Operation X on…"
-                            className="w-full px-3 py-2 bg-slate-800 border border-white/10 rounded-md text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-500/50 resize-none"
-                        />
-                    </div>
+                        </Select>
+                    </Field>
+                    <CitationField value={reason} onChange={setReason} />
                 </div>
             )}
             {(isRunning || isFinished) && (

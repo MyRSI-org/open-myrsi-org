@@ -1,10 +1,12 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { useDiscardQuestion } from '../../../shared/useDiscardQuestion';
 import { useData } from '../../../../contexts/DataContext';
 import { useConfig } from '../../../../contexts/ConfigContext';
 import { useWarehouse } from '../../../../contexts/WarehouseContext';
 import { useAuth } from '../../../../contexts/AuthContext';
-import WindowFrame from '../../../layout/WindowFrame';
 import { useNotification } from '../../../../contexts/NotificationContext';
+import { ActionButton, Modal, SkeletonRows, TabStrip, refusalWords } from '../../../shared/ui';
+import { SKELETON_DELAY_MS } from '../../../shared/ui/surface/useShownAfter';
 
 interface WhCatalogImportExportModalProps {
     isOpen: boolean;
@@ -66,7 +68,7 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
     const { rpcAction } = useData();
     const { brandingConfig } = useConfig();
     const { refreshWarehouse } = useWarehouse();
-    const { hasPermission } = useAuth();
+    const { currentUser, hasPermission } = useAuth();
     const { addToast } = useNotification();
 
     const canImport = hasPermission('warehouse:admin');
@@ -86,42 +88,47 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
     const [loadingPreview, setLoadingPreview] = useState(false);
     const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
     const [importing, setImporting] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const discardQuestion = useDiscardQuestion();
     const importCancelRef = useRef(false);
 
-    // Reset all modal form/progress state each time the modal opens (or the
-    // user's import permission changes while open). Adjusting state during
-    // render (React-documented pattern) is equivalent to the old reset effect
-    // keyed on [isOpen, canImport] but runs before paint without a synchronous
-    // effect setState. The reset only fires while open, matching the original
-    // effect's `if (!isOpen) return` guard.
-    const resetKey = `${isOpen}:${canImport}`;
-    const [prevResetKey, setPrevResetKey] = useState(resetKey);
-    if (resetKey !== prevResetKey) {
-        setPrevResetKey(resetKey);
-        if (isOpen) {
-            // If the user can't import, default to the only tab they can use.
-            setTab(canImport ? 'export' : 'export');
-            setItems(null);
-            setPreview(null);
-            setImportProgress(null);
-            setExportProgress(null);
-            setImporting(false);
-            setExporting(false);
-            setLoadingPreview(false);
-            setFileName(null);
-            // NOTE: the cancel refs are deterministically reset to false at the
-            // start of handleStartExport / handleStartImport (before any read),
-            // so they need no reset here — and refs must not be mutated during
-            // render. Resetting them on open would be a redundant no-op.
-        }
+    // Reset all transient state whenever the modal opens (or canImport flips
+    // while open). Done as a React-sanctioned during-render previous-value sync
+    // rather than an effect so it stays behavior-equivalent without an extra paint.
+    const [prevOpen, setPrevOpen] = useState(isOpen);
+    const [prevCanImport, setPrevCanImport] = useState(canImport);
+    if (isOpen && (isOpen !== prevOpen || canImport !== prevCanImport)) {
+        setPrevOpen(isOpen);
+        setPrevCanImport(canImport);
+        // If the user can't import, default to the only tab they can use.
+        setTab(canImport ? 'export' : 'export');
+        setItems(null);
+        setPreview(null);
+        setImportProgress(null);
+        setExportProgress(null);
+        setImporting(false);
+        setExporting(false);
+        setLoadingPreview(false);
+        setFileName(null);
+        setRefusal(null);
+        // The cancel refs are not read during render and are always reset to
+        // false at the start of handleStartExport/handleStartImport, so they do
+        // not need (and must not have) a during-render reset here.
+    } else if (isOpen !== prevOpen || canImport !== prevCanImport) {
+        // Keep the trackers in sync even when isOpen is false so the next open
+        // is correctly detected as a transition.
+        setPrevOpen(isOpen);
+        setPrevCanImport(canImport);
     }
 
     // ---- Export ---------------------------------------------------------------
     const handleStartExport = async () => {
+        if (!currentUser?.organizationId) return;
         setExporting(true);
+        setRefusal(null);
         exportCancelRef.current = false;
         const collected: ExportItem[] = [];
-        let envelopeMeta: { version: 1; exportedAt: string; organizationId?: string; filename: string } | null = null;
+        let envelopeMeta: { version: 1; exportedAt: string; organizationId: string; filename: string } | null = null;
         let offset = 0;
         try {
             while (true) {
@@ -134,7 +141,7 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
                     envelopeMeta = {
                         version: page.version ?? 1,
                         exportedAt: page.exportedAt ?? new Date().toISOString(),
-                        organizationId: page.organizationId,
+                        organizationId: page.organizationId ?? currentUser.organizationId,
                         filename: page.filename ?? `warehouse-catalog-${new Date().toISOString().slice(0, 10)}.json`,
                     };
                 }
@@ -146,7 +153,7 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
 
             if (exportCancelRef.current) {
                 addToast('Export cancelled', <i className="fa-solid fa-ban" />,
-                    'bg-amber-500/10 text-amber-400 border-amber-500/50',
+                    'bg-warn/10 text-warn border-warn/50',
                     { description: `${collected.length} commodit${collected.length === 1 ? 'y' : 'ies'} fetched before cancel.` });
                 return;
             }
@@ -174,12 +181,10 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
             URL.revokeObjectURL(url);
 
             addToast('Catalog exported', <i className="fa-solid fa-check" />,
-                'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                'bg-ok/10 text-ok border-ok/30',
                 { description: `${collected.length} commodit${collected.length === 1 ? 'y' : 'ies'} written to ${defaultName}.` });
         } catch (err: any) {
-            addToast('Export failed', <i className="fa-solid fa-xmark" />,
-                'bg-red-500/10 text-red-400 border-red-500/50',
-                { description: err?.message || 'Could not export the catalog.' });
+            setRefusal(refusalWords(err, 'Could not export the catalogue. Try again.'));
         } finally {
             setExporting(false);
         }
@@ -189,24 +194,24 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
 
     // ---- Import ---------------------------------------------------------------
     const loadPreview = useCallback(async (parsedItems: any[]) => {
+        if (!currentUser?.organizationId) return;
         setLoadingPreview(true);
         try {
             const result: PreviewResult = await rpcAction('warehouse:preview_import_catalog', { items: parsedItems });
             setPreview(result);
         } catch (err: any) {
-            addToast('Preview failed', <i className="fa-solid fa-xmark" />,
-                'bg-red-500/10 text-red-400 border-red-500/50',
-                { description: err?.message || 'Could not preview the import.' });
+            setRefusal(refusalWords(err, 'Could not preview the import.'));
             setPreview(null);
         } finally {
             setLoadingPreview(false);
         }
-    }, [rpcAction, addToast]);
+    }, [rpcAction, currentUser?.organizationId]);
 
     const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
         setFileName(file.name);
+        setRefusal(null);
         const reader = new FileReader();
         reader.onload = () => {
             try {
@@ -221,9 +226,8 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
                 setImportProgress(null);
                 loadPreview(parsed.items);
             } catch (err: any) {
-                addToast('Invalid file', <i className="fa-solid fa-xmark" />,
-                    'bg-red-500/10 text-red-400 border-red-500/50',
-                    { description: err?.message || 'Could not read JSON.' });
+                // A parse failure is said in our words, never the engine's ("Unexpected token ... is not valid JSON").
+                setRefusal(err instanceof SyntaxError ? 'Could not read the file as JSON.' : refusalWords(err, 'Could not read the file as JSON.'));
                 setItems(null);
                 setPreview(null);
             }
@@ -233,8 +237,9 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
     };
 
     const handleStartImport = async () => {
-        if (!items || items.length === 0) return;
+        if (!items || items.length === 0 || !currentUser?.organizationId) return;
         setImporting(true);
+        setRefusal(null);
         importCancelRef.current = false;
         let offset = 0;
         let totalInserted = 0;
@@ -269,14 +274,12 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
                 importCancelRef.current ? 'Import cancelled' : 'Import complete',
                 <i className={`fa-solid ${importCancelRef.current ? 'fa-ban' : 'fa-check'}`} />,
                 importCancelRef.current
-                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/50'
-                    : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                    ? 'bg-warn/10 text-warn border-warn/50'
+                    : 'bg-ok/10 text-ok border-ok/30',
                 { description: `${totalInserted} added, ${totalUpdated} updated${totalErrors.length ? `, ${totalErrors.length} error${totalErrors.length === 1 ? '' : 's'}` : ''}.` },
             );
         } catch (err: any) {
-            addToast('Import failed', <i className="fa-solid fa-xmark" />,
-                'bg-red-500/10 text-red-400 border-red-500/50',
-                { description: err?.message || 'Import aborted.' });
+            setRefusal(refusalWords(err, 'The import stopped. Try again.'));
         } finally {
             setImporting(false);
         }
@@ -291,137 +294,133 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
         ? Math.min(100, Math.round((importProgress.processed / Math.max(1, importProgress.total)) * 100))
         : 0;
 
+    const tabs = canImport
+        ? [{ key: 'export', label: 'Export' }, { key: 'import', label: 'Import' }]
+        : [{ key: 'export', label: 'Export' }];
+
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Warehouse Catalog — Import / Export"
-            subtitle="Commodities only — stock and movements are not included."
-            icon="fa-solid fa-arrows-rotate"
-            color="sky"
-            width="max-w-2xl"
-        >
-            <div className="flex flex-col h-full">
-                <div className="flex border-b border-slate-700/50">
-                    <button
-                        onClick={() => setTab('export')}
-                        className={`px-5 py-3 text-xs font-black uppercase tracking-widest transition-colors ${tab === 'export' ? 'text-slate-100 border-b-2 border-cyan-400' : 'text-slate-500 hover:text-slate-300'}`}
-                    >
-                        <i className="fa-solid fa-file-arrow-down mr-2" /> Export
-                    </button>
-                    {canImport && (
-                        <button
-                            onClick={() => setTab('import')}
-                            className={`px-5 py-3 text-xs font-black uppercase tracking-widest transition-colors ${tab === 'import' ? 'text-slate-100 border-b-2 border-cyan-400' : 'text-slate-500 hover:text-slate-300'}`}
+            busy={exporting || loadingPreview || importing}
+            dirty={items !== null && importProgress === null}
+            confirmDiscard={discardQuestion}
+            refusal={refusal}
+            size="wide"
+            eyebrow="Warehouse catalogue"
+            title="Import and export"
+            consequence="Commodities only. Stock and movements are not included."
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
+                    {tab === 'export' ? (
+                        exporting ? (
+                            <ActionButton variant="danger" onClick={handleCancelExport} icon={<i className="fa-solid fa-ban" aria-hidden="true" />}>
+                                Stop export
+                            </ActionButton>
+                        ) : (
+                            <ActionButton onClick={() => { void handleStartExport(); }} icon={<i className="fa-solid fa-download" aria-hidden="true" />}>
+                                Download JSON
+                            </ActionButton>
+                        )
+                    ) : importing ? (
+                        <ActionButton variant="danger" onClick={handleCancelImport} icon={<i className="fa-solid fa-ban" aria-hidden="true" />}>
+                            Stop import
+                        </ActionButton>
+                    ) : (
+                        <ActionButton
+                            onClick={() => { void handleStartImport(); }}
+                            disabled={!items || !preview || importing || (preview.newCount + preview.updateCount === 0)}
+                            icon={<i className="fa-solid fa-play" aria-hidden="true" />}
                         >
-                            <i className="fa-solid fa-file-arrow-up mr-2" /> Import
-                        </button>
+                            Start import
+                        </ActionButton>
                     )}
-                </div>
+                </>
+            )}
+        >
+            <div className="flex flex-col gap-4">
+                {tabs.length > 1 && (
+                    <TabStrip items={tabs} value={tab} onChange={(k) => setTab(k as 'export' | 'import')} idPrefix="wh-catalog-io" />
+                )}
 
                 {tab === 'export' && (
-                    <div className="p-5 space-y-4">
-                        <p className="text-sm text-slate-300">
-                            Downloads a JSON file containing every commodity definition in this organisation's catalog.
-                            Server-managed fields (IDs, timestamps) are stripped so the file imports cleanly into another org.
+                    <div className="flex flex-col gap-4">
+                        <p className="text-[13px] leading-[1.55] text-ink-2">
+                            Downloads a JSON file with every commodity in this organisation's catalogue.
+                            Server-managed fields like IDs and timestamps are stripped so the file imports cleanly into another org.
                         </p>
-                        <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30">
-                            <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest mb-2">File contents</p>
-                            <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside">
+                        <div className="rounded-lg border border-line bg-well/40 p-4">
+                            <p className={HEAD}>File contents</p>
+                            <ul className="list-inside list-disc space-y-1 font-mono text-[12px] text-ink-2">
                                 <li>name, category, qualityLabel, unit, description, archived</li>
                                 <li>version, exportedAt, organizationId</li>
                             </ul>
                         </div>
 
                         {exportProgress && (
-                            <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30 space-y-2">
-                                <div className="flex justify-between text-[10px] text-slate-400 uppercase tracking-widest font-black">
-                                    <span>Fetching</span>
-                                    <span>{exportProgress.fetched} / {exportProgress.total}</span>
-                                </div>
-                                <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                                    <div className="h-full bg-cyan-400 transition-all" style={{ width: `${exportPercent}%` }} />
-                                </div>
-                            </div>
+                            <Progress label="Fetching" done={exportProgress.fetched} total={exportProgress.total} percent={exportPercent} />
                         )}
-
-                        <div className="flex justify-end gap-3">
-                            {exporting ? (
-                                <button
-                                    onClick={handleCancelExport}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 text-[10px] font-bold uppercase tracking-wider transition-colors"
-                                >
-                                    <i className="fa-solid fa-ban" /> Cancel
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={handleStartExport}
-                                    className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold uppercase tracking-wider hover:bg-cyan-500/20 transition-colors"
-                                >
-                                    <i className="fa-solid fa-download" /> Download JSON
-                                </button>
-                            )}
-                        </div>
                     </div>
                 )}
 
                 {tab === 'import' && canImport && (
-                    <div className="p-5 space-y-4">
-                        <p className="text-sm text-slate-300">
-                            Upload a warehouse-catalog JSON file (exported from this or another org). Existing entries are matched by <strong>name + quality label</strong> — category, unit, description, and archived state update; missing entries are added. Nothing is deleted.
+                    <div className="flex flex-col gap-4">
+                        <p className="text-[13px] leading-[1.55] text-ink-2">
+                            Upload a warehouse catalogue JSON file (exported from this or another org). Existing entries are matched by <strong className="text-ink">name and quality label</strong>: category, unit, description and archived state update; missing entries are added. Nothing is deleted.
                         </p>
 
                         <div className="flex items-center gap-3">
-                            <input ref={fileInputRef} type="file" accept=".json,application/json" onChange={handleFilePick} className="hidden" />
-                            <button
+                            <input ref={fileInputRef} type="file" accept=".json,application/json" onChange={handleFilePick} className="hidden" aria-hidden="true" tabIndex={-1} />
+                            <ActionButton
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={importing}
-                                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800/60 text-slate-300 border border-slate-700 hover:text-white hover:border-cyan-500/30 text-[10px] font-bold uppercase tracking-wider transition-colors disabled:opacity-50"
+                                icon={<i className="fa-solid fa-folder-open" aria-hidden="true" />}
                             >
-                                <i className="fa-solid fa-folder-open" /> Pick JSON File
-                            </button>
-                            {fileName && <span className="text-xs text-slate-400 truncate">{fileName}</span>}
+                                Pick JSON file
+                            </ActionButton>
+                            {fileName && <span className="truncate text-[12px] text-mute">{fileName}</span>}
                         </div>
 
                         {loadingPreview && (
-                            <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30 flex items-center gap-2 text-xs text-slate-400">
-                                <i className="fa-solid fa-circle-notch animate-spin" /> Computing diff…
-                            </div>
+                            <SkeletonRows rows={2} bar="h-12 rounded-lg" label="Working out the changes" delay={SKELETON_DELAY_MS} />
                         )}
 
                         {preview && !loadingPreview && (
-                            <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30 space-y-3">
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                    <Stat label="Total" value={preview.total} color="text-slate-200" />
-                                    <Stat label="New" value={preview.newCount} color="text-emerald-400" />
-                                    <Stat label="Update" value={preview.updateCount} color="text-amber-400" />
-                                    <Stat label="Skip" value={preview.skipCount} color="text-slate-500" />
+                            <div className="flex flex-col gap-3 rounded-lg border border-line bg-well/40 p-4">
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                    <Stat label="Total" value={preview.total} color="text-ink" />
+                                    <Stat label="New" value={preview.newCount} color="text-ok" />
+                                    <Stat label="Update" value={preview.updateCount} color="text-warn" />
+                                    <Stat label="Skip" value={preview.skipCount} color="text-mute" />
                                 </div>
                                 {preview.invalid.length > 0 && (
-                                    <details className="text-xs">
-                                        <summary className="text-amber-400 cursor-pointer">{preview.invalid.length} invalid row{preview.invalid.length === 1 ? '' : 's'} (will be skipped)</summary>
-                                        <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto custom-scrollbar text-slate-400">
-                                            {preview.invalid.map((bad) => (
-                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` — ${bad.name}` : ''}: {bad.reason}</li>
+                                    <details className="text-[12px]">
+                                        <summary className="cursor-pointer text-warn">{preview.invalid.length} invalid row{preview.invalid.length === 1 ? '' : 's'} (will be skipped)</summary>
+                                        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-ink-2">
+                                            {preview.invalid.map(bad => (
+                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` · ${bad.name}` : ''}: {bad.reason}</li>
                                             ))}
                                         </ul>
                                     </details>
                                 )}
                                 {preview.conflicts.length > 0 && (
-                                    <details className="text-xs">
-                                        <summary className="text-amber-400 cursor-pointer">{preview.conflicts.length} change{preview.conflicts.length === 1 ? '' : 's'} to existing entries</summary>
-                                        <ul className="mt-2 space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
-                                            {preview.conflicts.map((c) => (
-                                                <li key={`${c.name}::${c.qualityLabel ?? ''}`} className="bg-slate-900/60 rounded-md p-2 border border-slate-700/30">
-                                                    <p className="font-bold text-slate-200 mb-1">
+                                    <details className="text-[12px]">
+                                        <summary className="cursor-pointer text-warn">{preview.conflicts.length} change{preview.conflicts.length === 1 ? '' : 's'} to existing entries</summary>
+                                        <ul className="mt-2 max-h-60 space-y-2 overflow-y-auto">
+                                            {preview.conflicts.map(c => (
+                                                <li key={`${c.name}|${c.qualityLabel ?? ''}`} className="rounded-md border border-line bg-well p-2">
+                                                    <p className="mb-1 font-semibold text-ink">
                                                         {c.name}
-                                                        {c.qualityLabel && <span className="ml-2 text-[10px] font-mono text-slate-500">· {c.qualityLabel}</span>}
+                                                        {c.qualityLabel && <span className="ml-2 font-mono text-[11px] text-mute">· {c.qualityLabel}</span>}
                                                     </p>
                                                     {Object.entries(c.changes).map(([field, change]) => (
-                                                        <div key={field} className="text-[11px] text-slate-400">
-                                                            <span className="font-mono text-slate-500">{field}:</span>{' '}
-                                                            <span className="text-red-300/80 line-through">{String(change.from ?? '∅').slice(0, 80)}</span>{' '}
-                                                            → <span className="text-emerald-300">{String(change.to ?? '∅').slice(0, 80)}</span>
+                                                        <div key={field} className="text-[11.5px] text-ink-2">
+                                                            <span className="font-mono text-mute">{field}:</span>{' '}
+                                                            <span className="text-risk line-through">{String(change.from ?? '∅').slice(0, 80)}</span>{' '}
+                                                            → <span className="text-ok">{String(change.to ?? '∅').slice(0, 80)}</span>
                                                         </div>
                                                     ))}
                                                 </li>
@@ -433,59 +432,48 @@ const WhCatalogImportExportModal: React.FC<WhCatalogImportExportModalProps> = ({
                         )}
 
                         {importProgress && (
-                            <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30 space-y-2">
-                                <div className="flex justify-between text-[10px] text-slate-400 uppercase tracking-widest font-black">
-                                    <span>Progress</span>
-                                    <span>{importProgress.processed} / {importProgress.total}</span>
-                                </div>
-                                <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
-                                    <div className="h-full bg-cyan-400 transition-all" style={{ width: `${importPercent}%` }} />
-                                </div>
-                                <p className="text-[11px] text-slate-400">
+                            <Progress label="Progress" done={importProgress.processed} total={importProgress.total} percent={importPercent}>
+                                <p className="text-[12px] text-ink-2">
                                     {importProgress.inserted} added, {importProgress.updated} updated{importProgress.errors.length ? `, ${importProgress.errors.length} error${importProgress.errors.length === 1 ? '' : 's'}` : ''}.
                                 </p>
                                 {importProgress.errors.length > 0 && (
-                                    <details className="text-xs">
-                                        <summary className="text-amber-400 cursor-pointer">View errors</summary>
-                                        <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto custom-scrollbar text-slate-400">
-                                            {importProgress.errors.map((bad) => (
-                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` — ${bad.name}` : ''}: {bad.reason}</li>
+                                    <details className="text-[12px]">
+                                        <summary className="cursor-pointer text-warn">View errors</summary>
+                                        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-ink-2">
+                                            {importProgress.errors.map(bad => (
+                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` · ${bad.name}` : ''}: {bad.reason}</li>
                                             ))}
                                         </ul>
                                     </details>
                                 )}
-                            </div>
+                            </Progress>
                         )}
-
-                        <div className="flex justify-end gap-3">
-                            {importing ? (
-                                <button
-                                    onClick={handleCancelImport}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 text-[10px] font-bold uppercase tracking-wider transition-colors"
-                                >
-                                    <i className="fa-solid fa-ban" /> Cancel
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={handleStartImport}
-                                    disabled={!items || !preview || importing || (preview.newCount + preview.updateCount === 0)}
-                                    className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold uppercase tracking-wider hover:bg-cyan-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    <i className="fa-solid fa-play" /> Start Import
-                                </button>
-                            )}
-                        </div>
                     </div>
                 )}
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 
+const HEAD = 'mb-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent';
+
 const Stat: React.FC<{ label: string; value: number; color: string }> = ({ label, value, color }) => (
-    <div className="bg-slate-800/40 rounded-md p-2 border border-slate-700/30">
-        <p className="text-[9px] text-slate-500 uppercase tracking-widest font-black">{label}</p>
-        <p className={`text-lg font-bold ${color}`}>{value}</p>
+    <div className="rounded-md border border-line bg-well p-2">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-mute">{label}</p>
+        <p className={`font-mono text-[17px] font-semibold tabular-nums ${color}`}>{value}</p>
+    </div>
+);
+
+const Progress: React.FC<{ label: string; done: number; total: number; percent: number; children?: React.ReactNode }> = ({ label, done, total, percent, children }) => (
+    <div className="flex flex-col gap-2 rounded-lg border border-line bg-well/40 p-4">
+        <div className="flex justify-between font-mono text-[10.5px] font-medium uppercase tracking-[0.14em]">
+            <span className="text-accent">{label}</span>
+            <span className="tabular-nums text-mute">{done} / {total}</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-well" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+            <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
+        </div>
+        {children}
     </div>
 );
 

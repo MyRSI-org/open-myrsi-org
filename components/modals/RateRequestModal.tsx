@@ -1,11 +1,9 @@
-
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { HydratedServiceRequest } from '../../types';
 import { useRequests } from '../../contexts/RequestsContext';
 import { useConfig } from '../../contexts/ConfigContext';
-
-import WindowFrame from '../layout/WindowFrame';
-import { useNotification } from '../../contexts/NotificationContext';
+import { Modal, ActionButton, Field, TextArea, refusalWords } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 interface RateRequestModalProps {
     isOpen: boolean;
@@ -13,126 +11,122 @@ interface RateRequestModalProps {
     request: HydratedServiceRequest;
 }
 
-const StarRatingInput: React.FC<{ rating: number; onRate: (rating: number) => void }> = ({ rating, onRate }) => {
+const EYEBROW = 'Service request';
+
+const RATING_WORDS: Record<number, string> = { 1: 'Poor', 2: 'Poor', 3: 'Average', 4: 'Good', 5: 'Excellent' };
+
+const StarRatingInput: React.FC<{ rating: number; onRate: (rating: number) => void; disabled: boolean }> = ({ rating, onRate, disabled }) => {
     const [hoverRating, setHoverRating] = useState(0);
+    const lit = hoverRating || rating;
 
     return (
-        <div className="flex items-center space-x-3 justify-center py-6">
+        <div role="radiogroup" aria-label="Rating" className="flex items-center justify-center gap-3 py-5">
             {[1, 2, 3, 4, 5].map((star) => (
                 <button
                     key={star}
+                    type="button"
+                    role="radio"
+                    aria-checked={rating === star}
+                    aria-label={`${star} star${star === 1 ? '' : 's'}`}
                     onClick={() => onRate(star)}
                     onMouseEnter={() => setHoverRating(star)}
                     onMouseLeave={() => setHoverRating(0)}
-                    className="transition-transform duration-150 ease-in-out hover:scale-110 focus:outline-hidden"
-                    type="button"
+                    disabled={disabled}
+                    className="transition-transform duration-150 ease-in-out hover:scale-110 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line disabled:opacity-50"
                 >
-                    <i
-                        className={`fa-solid fa-star text-4xl drop-shadow-md ${(hoverRating || rating) >= star ? 'text-amber-400' : 'text-slate-800'}`}
-                    />
+                    <i aria-hidden="true" className={`fa-solid fa-star text-4xl ${lit >= star ? 'text-warn' : 'text-trace'}`} />
                 </button>
             ))}
         </div>
     );
 };
 
-
+/**
+ * The one rating ask: asked once at completion, dismissible, and gone for good on this
+ * request once dismissed. "Not now" only closes — the ask returns next visit. "Don't ask
+ * again for this job" writes the server flag (`rating_dismissed_at`, a self-only action)
+ * so the ask never comes back on this request, on any device.
+ */
 const RateRequestModal: React.FC<RateRequestModalProps> = ({ isOpen, onClose, request }) => {
-    const { rateRequest } = useRequests();
+    const discardQuestion = useDiscardQuestion();
+    const { rateRequest, dismissRatingAsk } = useRequests();
     const { brandingConfig } = useConfig();
-    const { addToast } = useNotification();
     const [rating, setRating] = useState(0);
     const [feedback, setFeedback] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
-
-    // Reset the rating form whenever the modal transitions to open. Adjusts state
-    // during render (React's documented pattern) instead of in an effect; the
-    // fields must remain user-editable so they cannot be derived during render.
-    const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-    if (isOpen !== prevIsOpen) {
-        setPrevIsOpen(isOpen);
-        if (isOpen) {
-            setRating(0);
-            setFeedback('');
-            setIsLoading(false);
-        }
-    }
+    const [busy, setBusy] = useState<'rate' | 'dismiss' | null>(null);
+    const [refusal, setRefusal] = useState<string | null>(null);
 
     const handleSubmit = useCallback(async () => {
-        if (rating === 0) return;
-        setIsLoading(true);
+        // Re-checked here, not only on the button: Enter in the textarea's form submits.
+        if (rating === 0 || busy) return;
+        setBusy('rate');
+        setRefusal(null);
         try {
-            await rateRequest(request.id, rating, feedback);
+            await rateRequest(request.id, rating, feedback.trim());
             onClose();
         } catch (err) {
-            console.error("Failed to rate request:", err);
-            addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while submitting your rating. Please try again." });
+            setRefusal(refusalWords(err, 'Your rating was not sent. Try again.'));
         } finally {
-            setIsLoading(false);
+            setBusy(null);
         }
-    }, [request.id, rating, feedback, rateRequest, onClose, addToast]);
+    }, [request.id, rating, feedback, busy, rateRequest, onClose]);
 
-    const inputClass = "w-full bg-slate-950/50 border border-slate-700 rounded-lg p-2.5 text-white text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500/50 outline-hidden transition-all";
-    const labelClass = "block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5";
+    const handleDismiss = useCallback(async () => {
+        if (busy) return;
+        setBusy('dismiss');
+        setRefusal(null);
+        try {
+            await dismissRatingAsk(request.id);
+            onClose();
+        } catch (err) {
+            setRefusal(refusalWords(err, 'The ask was not dismissed. Try again.'));
+        } finally {
+            setBusy(null);
+        }
+    }, [request.id, busy, dismissRatingAsk, onClose]);
+
+    const shortId = request.id.split('-')[1] ?? request.id;
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Rate Service"
-            subtitle="Client Feedback"
-            icon="fa-solid fa-star"
-            color="amber"
-            width="max-w-lg"
+            eyebrow={EYEBROW}
+            title="How was your experience?"
+            consequence={`REF-${shortId} · ${request.serviceType}`}
+            dirty={rating !== 0 || feedback !== ''}
+            confirmDiscard={discardQuestion}
+            onSubmit={() => { void handleSubmit(); }}
+            busy={busy !== null}
+            refusal={refusal}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={busy !== null}>Not now</ActionButton>
+                    <ActionButton variant="ghost" onClick={() => { void handleDismiss(); }} loading={busy === 'dismiss'} disabled={busy === 'rate'}>Don't ask again for this job</ActionButton>
+                    <ActionButton type="submit" loading={busy === 'rate'} disabled={rating === 0 || busy === 'dismiss'}>Submit rating</ActionButton>
+                </>
+            )}
         >
-            <div className="flex flex-col h-full">
-                <div className="p-8 text-center flex-1">
-                    <div className="w-16 h-16 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-6 shadow-[0_0_30px_rgba(245,158,11,0.2)]">
-                        <i className="fa-solid fa-award text-3xl text-amber-500"></i>
-                    </div>
+            <div className="space-y-4">
+                <StarRatingInput rating={rating} onRate={setRating} disabled={busy !== null} />
 
-                    <h2 className="text-xl font-bold text-white mb-2">How was your experience?</h2>
-                    <div className="flex justify-center items-center gap-3 text-xs text-slate-400 mb-4 font-mono">
-                        <span>REQ: {request.id}</span>
-                        <span className="text-slate-600">|</span>
-                        <span className="uppercase font-bold text-slate-300">{request.serviceType}</span>
-                    </div>
+                <p className="text-center font-mono text-[10.5px] tracking-[0.14em] uppercase text-warn" aria-live="polite">
+                    {rating === 0 ? 'Select a rating' : RATING_WORDS[rating]}
+                </p>
+                <p className="text-center text-[12px] text-mute">
+                    Asked once. Dismiss it and it will not come back for this job.
+                </p>
 
-                    <StarRatingInput rating={rating} onRate={setRating} />
-
-                    <p className="text-xs text-amber-500 font-bold uppercase tracking-widest mt-2 mb-8 animate-pulse">
-                        {rating === 0 ? 'Select a Rating' : rating === 5 ? 'Excellent' : rating >= 4 ? 'Good' : rating === 3 ? 'Average' : 'Poor'}
-                    </p>
-
-                    <div className="text-left">
-                        <label className={labelClass}>Additional Feedback</label>
-                        <textarea
-                            value={feedback}
-                            onChange={(e) => setFeedback(e.target.value)}
-                            rows={3}
-                            placeholder="Optional comments for command review..."
-                            className={`${inputClass} resize-none`}
-                            disabled={isLoading}
-                        />
-                        <p className="mt-3 text-[11px] text-slate-500 leading-relaxed">
-                            Your feedback helps <strong className="text-slate-400">{brandingConfig.name}</strong> improve their service. If they have a public landing page enabled, admins may select anonymous excerpts of feedback to display &mdash; your name and identity will never be shown.
-                        </p>
-                    </div>
-                </div>
-
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex justify-end gap-3 rounded-b-xl">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors" disabled={isLoading}>Skip</button>
-                    <button
-                        type="button"
-                        onClick={handleSubmit}
-                        className="px-8 py-2 bg-amber-500/10 text-amber-400 border border-amber-500/50 hover:bg-amber-500/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50"
-                        disabled={isLoading || rating === 0}
-                    >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Submit Rating'}
-                    </button>
-                </div>
+                <Field label="Additional feedback" hint={<>Your feedback helps <strong className="text-ink-2">{brandingConfig.name}</strong> improve their service. If they have a public landing page enabled, admins may select anonymous excerpts of feedback to display. Your name and identity will never be shown.</>}>
+                    <TextArea
+                        value={feedback}
+                        onChange={(e) => setFeedback(e.target.value)}
+                        placeholder="Optional comments for command review…"
+                        disabled={busy !== null}
+                    />
+                </Field>
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 

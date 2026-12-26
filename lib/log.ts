@@ -32,6 +32,11 @@ function parseLevel(raw: string | undefined): number {
 
 let minLevel = parseLevel(process.env.LOG_LEVEL);
 
+// How many errors went to the log, for the health of the server: a number and a time, never what they said.
+let errorCount = 0;
+let lastErrorAt: number | null = null;
+export const errorsSinceStart = (): { count: number; lastAt: number | null } => ({ count: errorCount, lastAt: lastErrorAt });
+
 /** Re-read LOG_LEVEL from process.env. Exposed for tests that mutate env. */
 export function refreshLogLevel(): void {
     minLevel = parseLevel(process.env.LOG_LEVEL);
@@ -46,61 +51,83 @@ export interface Logger {
     child(context: Record<string, unknown>): Logger;
 }
 
-// Any field whose name looks like a secret (top-level or nested) is replaced with
-// '[REDACTED]' before it's written. Callers should still avoid logging secrets;
-// this is a backstop so one stray log.error('x', { botToken }) can't dump a
-// credential into the logs. The walk is depth-bounded, but the bound fails closed
-// (a subtree past the cap is redacted wholesale rather than emitted raw) and
-// free-form strings (Error message/stack, stringified instances) are value-scanned.
-const SECRET_KEY_RE = /(authorization|secret|password|cookie|token|api[_-]?key|client[_-]?secret|bot[_-]?token|private[_-]?key|credential)/i;
-const REDACT_MAX_DEPTH = 8;
-
-// Matches a secret-looking value embedded in a free-form string — e.g. a token
-// pasted into an Error message/stack, or a credential carried on a stringified
-// instance. Catches `Bearer <tok>` and `<keyword><sep><value>` (optionally a
-// bearer token), so the value (not just the label) is removed. Global so every
-// occurrence in the string is scrubbed.
-const SECRET_VALUE_RE = /\b(?:bearer\s+[^\s]+|(?:authorization|api[_-]?key|client[_-]?secret|bot[_-]?token|private[_-]?key|secret|password|token|credential)[\s:="']+(?:bearer\s+)?[^\s,;]+)/gi;
-
-function scrubSecretValues(s: string): string {
-    return s.replace(SECRET_VALUE_RE, '[REDACTED]');
-}
-
-function isPlainObject(v: object): boolean {
-    const proto = Object.getPrototypeOf(v);
-    return proto === Object.prototype || proto === null;
-}
-
-function serializeField(v: unknown, depth = 0): unknown {
-    if (v instanceof Error) {
-        // Error strings can carry a credential (e.g. an upstream "401: Bearer …"
-        // body); scrub the value-patterns out of both message and stack.
-        return {
-            name: v.name,
-            message: scrubSecretValues(v.message),
-            stack: typeof v.stack === 'string' ? scrubSecretValues(v.stack) : v.stack,
-        };
+function serializeField(v: unknown): unknown {
+    // Postgrest-js's PostgrestError is an Error carrying the database's words in its message, details and hint: its name and
+    // code alone.
+    if (v instanceof Error && ('details' in v || 'hint' in v)) {
+        return { name: v.name, code: (v as { code?: unknown }).code };
     }
-    if (v && typeof v === 'object') {
-        // Past the cap, never emit a raw subtree (it could still hold secret-named
-        // keys) — collapse it to a sentinel. This also bounds cyclic structures.
-        if (depth >= REDACT_MAX_DEPTH) return '[REDACTED:depth]';
-        if (Array.isArray(v)) return v.map((item) => serializeField(item, depth + 1));
-        if (isPlainObject(v as object)) {
-            const out: Record<string, unknown> = {};
-            for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
-                out[k] = SECRET_KEY_RE.test(k) ? '[REDACTED]' : serializeField(val, depth + 1);
-            }
-            return out;
+    // storage-js's StorageError carries the Storage service's words in its message: its name and status code alone.
+    if (v instanceof Error && '__isStorageError' in v) {
+        const s = v as { statusCode?: unknown; status?: unknown };
+        return { name: v.name, code: s.statusCode ?? s.status ?? null };
+    }
+    // stripe-node's StripeError carries Stripe's words in its message (and its raw body): its type, code and status alone. auth-js's
+    // AuthError carries the Auth service's words: its name, code and status alone.
+    if (v instanceof Error && 'raw' in v && typeof (v as { type?: unknown }).type === 'string') {
+        const s = v as unknown as { type: string; code?: unknown; statusCode?: unknown };
+        return { name: v.name, type: s.type, code: s.code ?? null, statusCode: s.statusCode ?? null };
+    }
+    if (v instanceof Error && '__isAuthError' in v) {
+        const a = v as { code?: unknown; status?: unknown };
+        return { name: v.name, code: a.code ?? null, status: a.status ?? null };
+    }
+    if (v instanceof Error) {
+        return { name: v.name, message: v.message, stack: v.stack };
+    }
+    // Defense-in-depth for the central log store: a raw Supabase/Postgrest or
+    // node-pg error thrown via `throw error` is a PLAIN object (not an Error),
+    // so it would otherwise be serialized whole — and its message, `details` and
+    // `hint` can echo row values, SQL fragments, or constraint names. Reduce
+    // anything error-shaped to its name and code (the code alone, never another
+    // service's words). (Real Error instances are handled above; this only
+    // catches the plain-object error shapes.)
+    if (v !== null && typeof v === 'object') {
+        const o = v as Record<string, unknown>;
+        const errorShaped = typeof o.message === 'string'
+            && (typeof o.code === 'string' || 'details' in o || 'hint' in o);
+        if (errorShaped) {
+            return { name: o.name, code: o.code };
         }
-        // Date/Buffer keep their native JSON form. Any other non-plain object
-        // (Map/Set/class instance) is coerced to a scrubbed string so an own-property
-        // secret can't ride along untouched via JSON.stringify.
-        if (v instanceof Date) return v;
-        if (typeof Buffer !== 'undefined' && Buffer.isBuffer(v)) return v;
-        return scrubSecretValues(String(v));
     }
     return v;
+}
+
+/**
+ * A Discord id (17 to 20 digits) never reaches a log line, whatever field, message or stack carried it. A line names the org
+ * and the in-app numeric id instead; this is what holds the rule on a line nobody thought about.
+ */
+const DISCORD_ID_RE = /(?<![0-9A-Za-z])[0-9]{17,20}(?![0-9A-Za-z])/g;
+
+/**
+ * Every string a line carries, the message, a field, a stack or a string inside an object, is cut to this many characters and marked with its length.
+ * A backstop: a log site that writes what a caller sent still bounds it itself.
+ */
+export const LOG_STRING_MAX = 4096;
+
+function isDigitAt(s: string, i: number): boolean {
+    const c = s.charCodeAt(i);
+    return c >= 48 && c <= 57;
+}
+
+/** The string as a line carries it: cut to LOG_STRING_MAX first (a digit run the cut splits goes whole, so no part of an id stays), then no Discord id. */
+function lineString(value: string): string {
+    let head = value;
+    if (value.length > LOG_STRING_MAX) {
+        head = value.slice(0, LOG_STRING_MAX);
+        // Scanned back from the end in a loop: a regex anchored at the end retries from every start, quadratic on a crafted head.
+        if (isDigitAt(value, LOG_STRING_MAX)) {
+            let end = LOG_STRING_MAX;
+            while (end > 0 && isDigitAt(head, end - 1)) end--;
+            head = head.slice(0, end);
+        }
+    }
+    const clean = head.length >= 17 ? head.replace(DISCORD_ID_RE, '[discord id]') : head;
+    return head === value ? clean : `${clean}...[cut, ${value.length} characters]`;
+}
+
+function lineValue(_key: string, value: unknown): unknown {
+    return typeof value === 'string' ? lineString(value) : value;
 }
 
 function emit(level: Exclude<Level, 'silent'>, context: Record<string, unknown>, msg: string, fields?: Record<string, unknown>): void {
@@ -113,30 +140,13 @@ function emit(level: Exclude<Level, 'silent'>, context: Record<string, unknown>,
     };
     if (fields) {
         for (const k of Object.keys(fields)) {
-            record[k] = SECRET_KEY_RE.test(k) ? '[REDACTED]' : serializeField(fields[k]);
+            record[k] = serializeField(fields[k]);
         }
     }
-    const line = JSON.stringify(record) + '\n';
+    const line = JSON.stringify(record, lineValue) + '\n';
+    if (level === 'error') { errorCount += 1; lastErrorAt = Date.now(); }
     if (level === 'warn' || level === 'error') process.stderr.write(line);
     else process.stdout.write(line);
-}
-
-/**
- * The redaction walk above, exposed for the ONE other sink that persists
- * caller-supplied diagnostic fields: the security_events audit trail
- * (lib/db/securityEvents.ts). That table is written from the same SecurityDenial
- * `fields` bag that reaches emit(), and it is DURABLE, QUERYABLE and read back by an
- * admin screen — so it must not be a second, weaker redactor. A { botToken } that
- * log.warn() scrubs must not survive into a database row that outlives the log.
- * Keep this and emit() on the same SECRET_KEY_RE + serializeField; pinned by
- * tests/securityEventsEgress.test.ts.
- */
-export function redactFields(fields: Record<string, unknown>): Record<string, unknown> {
-    const out: Record<string, unknown> = {};
-    for (const k of Object.keys(fields)) {
-        out[k] = SECRET_KEY_RE.test(k) ? '[REDACTED]' : serializeField(fields[k]);
-    }
-    return out;
 }
 
 function createLogger(context: Record<string, unknown>): Logger {
@@ -146,10 +156,7 @@ function createLogger(context: Record<string, unknown>): Logger {
         warn: (msg, fields) => emit('warn', context, msg, fields),
         error: (msg, fields) => emit('error', context, msg, fields),
         child(more) {
-            // Context is stamped onto EVERY record this logger emits, so it gets the
-            // same redaction as per-call fields — a log.child({ botToken }) must not
-            // write the credential on each line, unredacted.
-            return createLogger(redactFields({ ...context, ...more }));
+            return createLogger({ ...context, ...more });
         },
     };
 }

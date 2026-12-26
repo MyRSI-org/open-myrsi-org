@@ -1,5 +1,3 @@
-// WebHID API type declarations
-// https://developer.mozilla.org/en-US/docs/Web/API/WebHID_API
 
 interface HIDDevice extends EventTarget {
     readonly opened: boolean;

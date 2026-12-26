@@ -39,6 +39,25 @@ export function sanitizeImageUrl(raw: unknown): string | null {
     return parsed.toString();
 }
 
+/**
+ * Where a member's avatar may live: Discord's CDN, and nowhere else. Every member avatar is Discord's
+ * (buildGlobalAvatarUrl, lib/discord.ts: the sign-in, the sync, the refresh), so an address anywhere else is one somebody
+ * typed, and every roster, chip and card that draws it would load it from a stranger's server (the viewer's address, the
+ * org's origin, the time of viewing). A host with a port or other spelling is not this host.
+ */
+export const MEMBER_AVATAR_HOSTS: readonly string[] = ['cdn.discordapp.com'];
+
+/** A safe image address (sanitizeImageUrl) on Discord's CDN, or null. The ONE check every member avatar writer runs. */
+export function sanitizeMemberAvatarUrl(raw: unknown): string | null {
+    const url = sanitizeImageUrl(raw);
+    if (!url) return null;
+    const parsed = new URL(url);
+    return MEMBER_AVATAR_HOSTS.includes(parsed.host.toLowerCase()) ? url : null;
+}
+
+/** Said where an address a person typed would not be kept: refused in words, never saved as no image. */
+export const IMAGE_ADDRESS_WORDS = 'That image link would not be kept: use an https link to a PNG, JPEG, WEBP, GIF or AVIF.';
+
 /** Convenience guard for render-time code that just needs a boolean. */
 export function isSafeImageUrl(raw: unknown): boolean {
     return sanitizeImageUrl(raw) !== null;
@@ -73,4 +92,10 @@ export function sanitizeImageUrlOrLocalPath(raw: unknown): string | null {
     }
 
     return sanitizeImageUrl(trimmed);
+}
+
+/** The words refusing a typed image address (`sanitizeImageUrlOrLocalPath`), or null when it is kept as sent or is empty. */
+export function imageAddressRefusal(raw: unknown): string | null {
+    if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) return null;
+    return sanitizeImageUrlOrLocalPath(raw) === null ? IMAGE_ADDRESS_WORDS : null;
 }

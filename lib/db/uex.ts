@@ -2,9 +2,8 @@
 // uexcorp.space API client — single source of truth for all UEX HTTP.
 // =============================================================================
 //
-// All requests are server-side only (called from the admin catalog actions in
-// api/actions/catalog.ts). The Bearer token from `process.env.UEX_API_KEY` never
-// leaves the server.
+// All requests are server-side only. The Bearer token from
+// `process.env.UEX_API_KEY` never leaves the server.
 //
 // Quota (per UEX docs as of 2026-05): 172,800 requests/day, 120 req/min.
 // Default delay of 600ms between requests keeps us comfortably under the
@@ -15,68 +14,12 @@
 // =============================================================================
 
 import { log as baseLog } from '../log.js';
-import { stripHtmlSingleLine } from '../textSanitize.js';
-
-// Third-party UEX/wiki catalog strings are stored verbatim and rendered across
-// the app, so strip markup + length-cap the DISPLAY free-text on ingest — a
-// compromised/typo'd upstream record can't plant markup. Identifier/slug/
-// code-shape fields are left exact (slugify constrains slugs; codes are matched,
-// not rendered as markup).
-const cat = (v: unknown, n = 200): string | null => stripHtmlSingleLine(v, n) || null;
+import { uexKey } from '../uexKey.js';
 
 const log = baseLog.child({ module: 'db.uex' });
 
-// The API base. Overridable because a self-hosted deployment can be blocked from the
-// default host by Cloudflare — the operator report that prompted this got a 403 with a
-// "Just a moment…" interstitial on api.uexcorp.space while the SAME bearer token from
-// the SAME host succeeded against api.uexcorp.uk. Both hosts are Cloudflare-fronted and
-// serve identical payloads, so this is a per-zone WAF/reputation decision about the
-// caller's egress IP, not something a header or a hostname can be relied on to dodge.
-// The fix that works regardless of cause is letting the operator repoint the base —
-// at the alternate host, or at their own outbound proxy — WITHOUT editing source and
-// rebuilding, which is what they had to do.
-//
-// Default stays api.uexcorp.space: it is the documented host, every working install is
-// already on it, and .uk is a different zone whose settings merely happen to be laxer
-// today. Flipping the default would migrate every deployment onto an undocumented host
-// to fix a minority of them.
-//
-// ON RULE 6 (lib/ssrf.ts): this stays a bare fetch, and that is deliberate — do not
-// "harden" it to ssrfSafeFetch. Rule 6 governs REMOTELY-WRITABLE URLs (alliance_peers
-// rows, intel_feeds rows, a pre-auth RSI handle); this one comes from the process
-// environment, and whoever sets it already holds SUPABASE_SERVICE_ROLE_KEY and
-// SECRETS_ENCRYPTION_KEY, so there is no privilege boundary to cross. lib/secrets.ts
-// makes the same call for credentials (env beats the encrypted DB value). Routing
-// through ssrfSafeFetch would also break the legitimate reason to set this — an
-// operator's own proxy on a private address — for no boundary gained. The validation
-// below is typo hygiene, not a security control.
-const DEFAULT_UEX_BASE = 'https://api.uexcorp.space/2.0';
-
-/** Resolved per call (not a module const) so tests and a restart-free env change
- *  both take effect, mirroring getDelayMs() below. */
-function getUexBase(): string {
-    const raw = process.env.UEX_API_BASE;
-    if (!raw || !raw.trim()) return DEFAULT_UEX_BASE;
-    const trimmed = raw.trim();
-    try {
-        const u = new URL(trimmed);
-        if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('bad protocol');
-        // Trailing slash would double up against the leading slash on every path.
-        return trimmed.replace(/\/+$/, '');
-    } catch {
-        log.warn('UEX_API_BASE is not a valid http(s) URL — falling back to the default host', { fallback: DEFAULT_UEX_BASE });
-        return DEFAULT_UEX_BASE;
-    }
-}
-
-// Identify ourselves rather than shipping undici's default. Hygiene, NOT the fix for
-// the 403 above — a UA is one term in a bot score, and the operator's A/B held it
-// constant while changing only the hostname.
-const UEX_USER_AGENT = 'myRSI/1.0 (+https://github.com/MyRSI-org/open-myrsi-org)';
-
-// No timeout at all previously, against undici's 300s default: fetchAllUexItems makes
-// ~67 sequential calls, so a stalled upstream could hang an admin's sync for hours.
-export const UEX_TIMEOUT_MS = 30_000;
+// UEX_API_BASE as in 15.x: some servers' addresses are challenged at the first host and not at its other one.
+const UEX_BASE = /^https?:\/\/[^\s]+$/.test(process.env.UEX_API_BASE?.trim() ?? '') ? process.env.UEX_API_BASE!.trim().replace(/\/+$/, '') : 'https://api.uexcorp.space/2.0';
 
 const DEFAULT_DELAY_MS = 600;
 function getDelayMs(): number {
@@ -100,124 +43,47 @@ async function throttle(): Promise<void> {
 }
 
 /**
- * Strip anything credential-shaped out of an upstream response snippet before it is
- * logged. NOT redundant with lib/log.ts: that redacts by FIELD KEY (`bodyPreview` isn't
- * one) and value-scans only Error message/stack and stringified objects — a plain
- * string field is emitted verbatim. Per CLAUDE.md rule 5 the logger is a backstop, not
- * the defence. Worth doing because the whole point of UEX_API_BASE is letting an
- * operator repoint at their own proxy, and a proxy's debug/error page echoing the
- * request headers back is exactly how our own Bearer would land in the snippet.
- */
-function redactUpstreamPreview(text: string): string {
-    return text
-        .replace(/bearer\s+\S+/gi, 'Bearer [REDACTED]')
-        .replace(/(authorization|x-api-key|api[-_]?key)(\s*[:=]\s*)\S+/gi, '$1$2[REDACTED]');
-}
-
-/** Why a UEX request failed, in the terms an operator can act on. */
-export type UexFailureKind = 'challenge' | 'credential' | 'rate-limit' | 'upstream';
-
-/**
- * Classify a failed (or non-JSON) UEX response WITHOUT retaining any of its bytes.
- * Exported for the pinning test — the three shapes are genuinely different actions:
- * a CDN challenge is fixed with UEX_API_BASE, a credential rejection with
- * UEX_API_KEY, and a 429 with UEX_REQUEST_DELAY_MS.
- */
-export function classifyUexFailure(status: number, contentType: string, body: string): UexFailureKind {
-    if (status === 429) return 'rate-limit';
-    const ct = contentType.toLowerCase();
-    const head = body.slice(0, 200).toLowerCase().trimStart();
-    // An interstitial arrives as HTML where the API contract promises JSON. Checked
-    // before the status codes because a challenge is normally served as 403.
-    if (ct.includes('html') || head.startsWith('<!doctype') || head.startsWith('<html') || head.includes('just a moment')) {
-        return 'challenge';
-    }
-    if (status === 401 || status === 403) return 'credential';
-    return 'upstream';
-}
-
-/**
- * Build the operator-facing failure message from classified fields ONLY. Nothing here
- * derives from the response body — see the call sites for why that matters.
- */
-export function uexFailureMessage(path: string, status: number, kind: UexFailureKind): string {
-    switch (kind) {
-        case 'challenge':
-            return `UEX API ${path} was blocked by an anti-bot challenge (HTTP ${status}, HTML instead of JSON). `
-                + `That is the upstream CDN refusing this server's IP, not a bad API key — curl from this same host can succeed while the app does not. `
-                + `Point UEX_API_BASE at an alternate host (https://api.uexcorp.uk/2.0) or at your own outbound proxy and retry. Server log has the cf-ray.`;
-        case 'credential':
-            return `UEX API ${path} rejected the credentials (HTTP ${status}). Check that UEX_API_KEY is a current Bearer token from https://uexcorp.space/api.`;
-        case 'rate-limit':
-            return `UEX API ${path} rate-limited this server (HTTP ${status}). Raise UEX_REQUEST_DELAY_MS and retry.`;
-        default:
-            return `UEX API ${path} returned HTTP ${status}. See the server log for the response details.`;
-    }
-}
-
-/**
  * Authenticated GET against the UEX API. Returns the parsed `data` field of
  * the response. Throws on missing API key, network error, non-2xx status, or
  * `status !== 'ok'` in the body.
  */
+// Per-request timeout. A single hung UEX socket must fail its one call (per-
+// category errors are already tolerated by the sweeps) rather than stall the
+// whole platform-admin sync indefinitely.
+const REQUEST_TIMEOUT_MS = 30000;
+
 async function uexFetch<T = unknown>(path: string): Promise<T> {
-    const key = process.env.UEX_API_KEY;
+    const key = await uexKey();
     if (!key) {
-        throw new Error('UEX_API_KEY environment variable is not set. Register an app at https://uexcorp.space/api and set the Bearer token.');
+        throw new Error('There is no UEX key.');
     }
     await throttle();
-    const base = getUexBase();
-    const url = `${base}${path}`;
-    const res = await fetch(url, {
-        method: 'GET',
-        headers: {
-            'Authorization': `Bearer ${key}`,
-            'Accept': 'application/json',
-            'User-Agent': UEX_USER_AGENT,
-        },
-        signal: AbortSignal.timeout(UEX_TIMEOUT_MS),
-    });
-    const contentType = res.headers.get('content-type') || '';
-
-    if (!res.ok) {
-        const body = await res.text().catch(() => '');
-        const kind = classifyUexFailure(res.status, contentType, body);
-        // Full detail goes to the SERVER log only, with the snippet scrubbed at the
-        // source (see redactUpstreamPreview — lib/log.ts does not value-scan plain
-        // string fields, so it cannot be relied on here).
-        log.warn('uex request failed', {
-            path, status: res.status, kind, contentType,
-            cfRay: res.headers.get('cf-ray'), bytes: body.length,
-            bodyPreview: redactUpstreamPreview(body.slice(0, 200)),
+    const url = `${UEX_BASE}${path}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+        const res = await fetch(url, {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${key}`,
+                'Accept': 'application/json',
+            },
+            signal: controller.signal,
         });
-        // The thrown message is CONSTRUCTED from classified fields and never derived
-        // from the response body. It reaches the browser twice — the dispatcher
-        // returns error.message on the throw path, and fetchAllUexItems below pushes
-        // it into `errors[]`, which rides a 200 OK all the way to the admin catalog
-        // tab — so third-party bytes must not get into it. A Cloudflare interstitial
-        // used to arrive as 300 characters of raw HTML in an admin toast.
-        throw new Error(uexFailureMessage(path, res.status, kind));
+        if (!res.ok) {
+            // Its status alone, whatever the body says: this reaches the operator's screen and the log.
+            throw new Error(`UEX API ${path} returned ${res.status}.`);
+        }
+        const json = await res.json().catch(() => null) as { status?: unknown; data?: T } | null;
+        if (json === null || typeof json !== 'object') throw new Error(`UEX API ${path} did not answer in JSON.`);
+        if (json.status && json.status !== 'ok') {
+            const word = typeof json.status === 'string' && /^[a-z_]{1,40}$/.test(json.status) ? json.status : 'unknown';
+            throw new Error(`UEX API ${path} refused the read (${word}).`);
+        }
+        return (json.data ?? []) as T;
+    } finally {
+        clearTimeout(timer);
     }
-
-    // A challenge/error page can also arrive with a 200. Guard before res.json(),
-    // whose SyntaxError has no code/errno and so is not opaque to lib/errors.ts —
-    // the raw parser message would cross the wire to the admin.
-    if (!contentType.includes('json')) {
-        const body = await res.text().catch(() => '');
-        const kind = classifyUexFailure(res.status, contentType, body);
-        log.warn('uex returned a non-JSON 2xx', {
-            path, status: res.status, kind, contentType,
-            cfRay: res.headers.get('cf-ray'), bytes: body.length,
-            bodyPreview: redactUpstreamPreview(body.slice(0, 200)),
-        });
-        throw new Error(uexFailureMessage(path, res.status, kind));
-    }
-
-    const json = await res.json() as { status?: string; data?: T; message?: string };
-    if (json.status && json.status !== 'ok') {
-        throw new Error(`UEX API ${path} status=${json.status}: ${json.message || ''}`);
-    }
-    return (json.data ?? []) as T;
 }
 
 // ---------------------------------------------------------------------------
@@ -302,18 +168,14 @@ export interface UexCommodity {
 // ---------------------------------------------------------------------------
 
 const CATEGORY_CACHE_TTL_MS = 60 * 60 * 1000;
-// Keyed on the resolved base as well as time: an operator who repoints UEX_API_BASE
-// mid-hour (the whole point of the knob) would otherwise keep being served categories
-// fetched from the host they just moved off.
-let categoryCache: { fetchedAt: number; base: string; data: UexCategory[] } | null = null;
+let categoryCache: { fetchedAt: number; data: UexCategory[] } | null = null;
 
 export async function fetchUexCategories(force = false): Promise<UexCategory[]> {
-    const base = getUexBase();
-    if (!force && categoryCache && categoryCache.base === base && Date.now() - categoryCache.fetchedAt < CATEGORY_CACHE_TTL_MS) {
+    if (!force && categoryCache && Date.now() - categoryCache.fetchedAt < CATEGORY_CACHE_TTL_MS) {
         return categoryCache.data;
     }
     const data = await uexFetch<UexCategory[]>('/categories');
-    categoryCache = { fetchedAt: Date.now(), base, data };
+    categoryCache = { fetchedAt: Date.now(), data };
     return data;
 }
 
@@ -321,14 +183,15 @@ export async function fetchUexItemsForCategory(categoryId: number): Promise<UexI
     return await uexFetch<UexItem[]>(`/items?id_category=${categoryId}`);
 }
 
-/**
- * Per-item attributes (EAV), keyed by id_item — which is the external_id stored on
- * quartermaster_catalog. Only the fields consumed here are typed.
- */
+// Per-item attributes (EAV). Keyed by id_item, which equals the external_id we
+// store on quartermaster_catalog. Only the fields we consume are typed.
 export interface UexItemAttribute {
     id: number;
     id_item: number;
     id_category?: number | null;
+    category_name?: string | null;
+    item_name?: string | null;
+    item_uuid?: string | null;
     attribute_name: string;
     value?: string | null;
     unit?: string | null;
@@ -536,43 +399,13 @@ export async function fetchUexPois(): Promise<UexPoi[]> {
     return await uexFetch<UexPoi[]>('/poi');
 }
 
-/**
- * Fetches every item across every UEX item-category. Per-category errors are
- * captured in the `errors` array rather than thrown — one bad category should
- * never abort an otherwise-successful sync.
- */
-export async function fetchAllUexItems(): Promise<{
-    categories: UexCategory[];
-    items: UexItem[];
-    errors: Array<{ categoryId: number; categoryName: string; message: string }>;
-}> {
-    const allCategories = await fetchUexCategories();
-    const itemCategories = allCategories.filter(c => c.type === 'item');
-
-    const items: UexItem[] = [];
-    const errors: Array<{ categoryId: number; categoryName: string; message: string }> = [];
-    // Bound total ingest — UEX is a trusted fixed host, but an upstream bug /
-    // spoofed response shouldn't drive an unbounded insert loop.
-    const MAX_UEX_ITEMS = 50_000;
-
-    for (const cat of itemCategories) {
-        if (items.length >= MAX_UEX_ITEMS) {
-            log.warn('uex item ceiling reached — truncating', { cap: MAX_UEX_ITEMS, fetched: items.length });
-            break;
-        }
-        try {
-            const batch = await fetchUexItemsForCategory(cat.id);
-            items.push(...batch);
-        } catch (e: unknown) {
-            const msg = e instanceof Error ? e.message : String(e);
-            errors.push({ categoryId: cat.id, categoryName: cat.name, message: msg });
-            log.warn('item category fetch failed', { categoryId: cat.id, categoryName: cat.name, message: msg });
-        }
-    }
-
-    log.info('fetched all uex items', { itemCount: items.length, categoryCount: itemCategories.length, errorCount: errors.length });
-    return { categories: itemCategories, items, errors };
-}
+// Both item sweeps (catalog + attributes) are CHUNKED by category in
+// lib/db/quartermaster.ts — ~66 item categories x the 600ms throttle is ~40s of
+// fetching, which took the old single-request sync past Cloudflare's 100s
+// origin-response budget (an HTML 524 the browser can't even parse into an error
+// message). Fetch one category at a time via fetchUexItemsForCategory /
+// fetchUexItemAttributesForCategory and let the caller bound how many it does per
+// request.
 
 // ---------------------------------------------------------------------------
 // Mappers — UEX shape → DB row shape.
@@ -615,17 +448,15 @@ export function mapUexItemToQmRow(
     if (!item.uuid) return null; // skip items without a stable uuid
     const platformCategoryId = item.id_category ? categoryFkLookup.get(item.id_category) ?? null : null;
     return {
+        organization_id: null,
         slug: item.slug || slugify(item.name),
-        name: cat(item.name) || 'Unknown',
+        name: item.name || 'Unknown',
         category: uexSectionToQmLegacy(item.section, item.category),
-        subcategory: cat(item.category || item.section),
-        // The attributes column is DELIBERATELY NOT WRITTEN HERE. It is owned by the
-        // separate syncPlatformItemAttributes() pass, and an upsert only sets the
-        // columns it provides — so omitting the key PRESERVES attribute data across
-        // item re-syncs. Writing an empty object here (as this file used to) means every
-        // press of "Sync from UEX" silently blanks every attribute the sweep just
-        // collected, and the armoury facets quietly empty out with nothing to show
-        // for it. The facets work exactly once, then stop.
+        subcategory: item.category || item.section || null,
+        // NB: `attributes` is deliberately NOT written here — it is owned by the
+        // separate syncPlatformItemAttributes() pass. Upsert only sets provided
+        // columns, so omitting it preserves attribute data across item re-syncs
+        // (new rows fall back to the column default '{}').
         source: 'platform',
         thumbnail_url: item.screenshot || null,
         wiki_url: null,
@@ -636,8 +467,8 @@ export function mapUexItemToQmRow(
         is_harvestable: !!item.is_harvestable,
         screenshot_url: item.screenshot || null,
         store_url: item.url_store || null,
-        company_name: cat(item.company_name),
-        vehicle_name: cat(item.vehicle_name),
+        company_name: item.company_name || null,
+        vehicle_name: item.vehicle_name || null,
         quality: typeof item.quality === 'number' ? item.quality : null,
         size_label: item.size || null,
         color: item.color || null,
@@ -665,9 +496,9 @@ export function mapUexCommodityToWarehouseRow(
         external_id: commodity.id,
         external_uuid: null,
         slug: commodity.slug || slugify(commodity.name),
-        name: cat(commodity.name) || 'Unknown',
-        code: cat(commodity.code, 60),
-        kind: cat(commodity.kind, 80),
+        name: commodity.name || 'Unknown',
+        code: commodity.code || null,
+        kind: commodity.kind || null,
         weight_scu: num(commodity.weight_scu),
         price_buy: num(commodity.price_buy),
         price_sell: num(commodity.price_sell),

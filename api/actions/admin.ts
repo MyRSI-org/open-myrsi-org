@@ -2,10 +2,19 @@
 import * as db from '../../lib/db.js';
 import * as discord from '../../lib/discord.js';
 import { assertIdArray } from '../../lib/pgrest.js';
+import { SecurityDenial, refusedDenial } from '../../lib/errors.js';
+import { permissionSatisfied } from '../../lib/permissionImplications.js';
 import { MAX_IMPORT_BATCH_SIZE } from '../../lib/db/system.js';
-import { SecurityDenial } from '../../lib/errors.js';
+import { sharingSaved } from '../../lib/link/index.js';
 import { stripActorFields } from '../services.js';
-import { invalidatePublicCache } from '../public.js';
+import { createNetAction, updateNetAction, deleteNetAction } from './comms.js';
+import { withdrawConductEntry } from '../../lib/db/conduct.js';
+import { mayActOnOwnRecord } from '../../lib/ownRecord.js';
+import { memberRolesSyncStatus, startMemberRolesSync, stopMemberRolesSync } from '../../lib/db/memberRolesSync.js';
+import { liftClientRequestLock } from '../../lib/db/clientRequestLock.js';
+import { answerMatchingSanctions, answerSanctionAction, assertSanctionAnswerable, noteDemotedFrom, rankHeldBy } from '../../lib/db/sanctions.js';
+import { BadRequest } from './badRequest.js';
+import { cleanDisplayName } from '../../lib/displayName.js';
 import type {
     User,
     BrandingConfig,
@@ -18,7 +27,6 @@ import type {
     AIConfig,
     HRConfig,
     ConductRecordType,
-    LocationType,
     OrganizationalUnit,
     Rank,
     Role,
@@ -30,141 +38,49 @@ import type {
     ServiceTypeConfig,
     Announcement,
 } from '../../types.js';
+import type { CommendationValueInput } from '../../lib/awards.js';
+
+/**
+ * The member a single-member writer changes: a positive whole number, refused before anything is written. A string or a
+ * fraction used to reach the write (Postgres matched "111" to member 111) and then fail after it, at the cut's signal.
+ */
+function requireTargetMember(targetUserId: unknown): asserts targetUserId is number {
+    if (typeof targetUserId !== 'number' || !Number.isSafeInteger(targetUserId) || targetUserId <= 0) throw new BadRequest('Choose a member.');
+}
 
 // ---------------------------------------------------------------------------
 // Payload shapes. Every handler receives the request body with the actor-id
-// field (userId/user) injected server-side by services.ts. user/role/unit/etc.
-// ids are integers. Config-update handlers forward a partial config tree, so
-// those payloads extend the relevant *Config type as a Partial.
+// fields (organizationId, userId/user) injected server-side by services.ts.
+// organizationId is a UUID string; user/role/unit/etc. ids are integers.
+// Config-update handlers strip organizationId and forward a partial config
+// tree, so those payloads extend the relevant *Config type as a Partial.
 // ---------------------------------------------------------------------------
 
-// Single-org: no per-org scoping. This empty base is retained so the many
-// payloads below keep a stable shared marker without churning every signature.
-type OrgScopedPayload = Record<never, never>;
-
-// The actor the dispatcher injects, as far as the apex gates care about it.
-// `isSystemAdmin` is role IDENTITY (lib/db/adminIdentity.ts), stamped by
-// getUserById from users.role_id against the system Admin role — deliberately NOT
-// `role`, which toUser infers from the role row's free-text NAME, so a
-// permissionless custom role called "Commander" (or literally "admin") cleared
-// every gate below. Absent ⇒ not Admin, which is the deny direction here.
-type AdminActor = { id?: number; rsiHandle?: string; roleId?: number; isSystemAdmin?: boolean; permissions?: string[] | null } | undefined;
-
-const NOT_ADMIN = 'Only an Admin may perform this action.';
-
-// Danger-Zone (full reset / full wipe) destroys ALL data. Defense beyond the
-// dispatcher's admin:db:destroy perm gate: require the genuine Admin role AND a
-// confirmation phrase validated server-side — the typed phrase must never be a
-// browser-only gate. Fails closed on a missing/incorrect phrase or non-Admin.
-// Deliberately SYNCHRONOUS: it must throw before any DB await, so the destructive
-// RPC is unreachable even in principle (pinned by tests/dangerZoneAuthz.test.ts).
-interface DangerZonePayload extends OrgScopedPayload {
-    user?: AdminActor;
-    confirmPhrase?: string;
+interface OrgScopedPayload {
+    organizationId: string;
 }
 
-function assertDangerZone(user: AdminActor, confirmPhrase: string | undefined, expected: string): void {
-    if (user?.isSystemAdmin !== true) {
-        throw new Error(NOT_ADMIN);
-    }
-    if (typeof confirmPhrase !== 'string' || confirmPhrase.trim() !== expected) {
-        throw new Error(`Confirmation phrase incorrect. Type "${expected}" exactly to proceed.`);
-    }
-}
-
-// Platform-lifecycle carve-out (mirrors assertDangerZone, no confirm phrase):
-// maintenance-mode toggle + force-logout-all are apex controls that can lock out
-// or sign out the entire platform. They must require the genuine Admin role, not
-// merely a delegated permission (admin:access was seeded to the non-Admin
-// Dispatcher). This is the load-bearing fail-closed gate even if the dispatcher's
-// permission mapping is ever loosened. The dispatcher injects `user`.
-function assertAdminRole(user: AdminActor): void {
-    if (user?.isSystemAdmin !== true) {
-        throw new Error(NOT_ADMIN);
-    }
-}
-
-// RECOVERY family (db check/repair/prune, the maintenance toggle, force-logout-all).
-// Same bar, but re-resolved CACHE-FREE. The stamped flag comes from getSystemRoles,
-// a 5-minute memo; lib/db/importer.ts full-table-deletes and rebuilds `roles`, and
-// repairDatabase is the tool that re-stamps is_system. Gating repair on the memo
-// repair exists to fix is the circularity that manufactures a lockout — an org
-// steered at "reset the database" by a failed import would be told
-// "Only an Admin may perform this action.", which is false. Accepts the stamped
-// answer when it is already true (no query for the ordinary case) and only pays the
-// round-trip on the deny path.
-async function assertAdminRoleFresh(user: AdminActor): Promise<void> {
-    if (user?.isSystemAdmin === true) return;
-    if (await db.resolveIsSystemAdminFresh(user?.roleId)) return;
-    throw new Error(NOT_ADMIN);
-}
-
-/** Records who saved or removed the Star Comms settings. The key is never passed in. Best-effort. */
-function auditStarCommsConfig(event: string, action: string, user: AdminActor, details: { baseUrl?: string }): void {
-    try {
-        // The label outlives the user row, which an org import can delete.
-        void db.recordSecurityEvent({ event, action, actorUserId: user?.id ?? null, actorLabel: user?.rsiHandle ?? null, outcome: 'allowed', details });
-    } catch { /* audit is best-effort; it must never fail the operation */ }
-}
-
-// Domain-scoped destructive resets (treasury / quartermaster wipes) sit on TWO
-// independent bars, both load-bearing. (1) The genuine Admin role, exactly as for
-// the rest of the admin:db:* family. (2) The domain's own management perm — the
-// competence bar the dispatcher's permission map used to carry alone ("a
-// finance-blind dashboard user must not erase the treasury"). That map value is
-// now the family's high-bar admin:db:destroy, because 'admin:' is NOT one of
-// OPTIONAL_FEATURE_NAMESPACES' prefixes: a domain perm there was the ONLY gate,
-// and it let any holder of finance:manage / qm:manage — delegable to a custom
-// role — wipe a module that had never even been enabled. Re-asserting the domain
-// perm HERE narrows and retires nothing.
-function assertDomainResetPerm(user: AdminActor, perm: string): void {
-    assertAdminRole(user);
-    if (Array.isArray(user?.permissions) && user.permissions.includes(perm)) return;
-    throw new SecurityDenial('You do not have permission to reset this module.', {
-        auditEvent: 'authz.db_reset.denied',
-        fields: { userId: user?.id, perm },
-    });
-}
-
-// The testimonial candidate list is a searchable dump of the SAME free-text
-// service_requests.client_feedback column that every other read path redacts
-// per-viewer via redactRequestFeedbackForViewer (lib/db/requests.ts), gated on
-// request:view:feedback. Its mapped perm, admin:config:branding, is a delegatable
-// comms/PR bucket — so branding alone would be a second route around that boundary.
-// The dispatcher denies this before the DB round-trip; asserting it here too keeps
-// the handler safe for any future in-process caller. Predicate matches
-// redactRequestFeedbackForViewer's maySee exactly (the perm alone — no role-name
-// bypass) so the two cannot drift.
-function assertMayReadClientFeedback(user: { id?: number; permissions?: string[] | null } | undefined): void {
-    if (Array.isArray(user?.permissions) && user.permissions.includes('request:view:feedback')) return;
-    throw new SecurityDenial('You do not have permission to read client feedback.', {
-        auditEvent: 'authz.feedback.denied',
-        fields: { userId: user?.id },
-    });
-}
-
-// Config-update handlers: spread `...rest` into the matching db.update*Config
-// call. rest is a partial config tree.
+// Config-update handlers: spread `...rest` (everything except organizationId)
+// into the matching db.update*Config call. rest is a partial config tree.
 type DiscordConfigPayload = OrgScopedPayload & Partial<DiscordConfig>;
 type HeroConfigPayload = OrgScopedPayload & Partial<HeroCardConfig>;
 type BrandingConfigPayload = OrgScopedPayload & Partial<BrandingConfig>;
 type PublicPageConfigPayload = OrgScopedPayload & Partial<PublicPageConfig>;
 type OpenGraphConfigPayload = OrgScopedPayload & Partial<OpenGraphConfig>;
 type AIConfigPayload = OrgScopedPayload & Partial<AIConfig>;
-// Voice-server (LiveKit) credentials — url/apiKey/apiSecret. The dispatcher
-// injects `user`; the handler asserts the genuine Admin role so this
-// credential-bearing write is not reachable via the operational radio:manage
-// perm (held by the non-Admin Dispatcher for channel CRUD / reboot).
-type RadioConfigPayload = OrgScopedPayload & Partial<RadioConfig> & { user?: AdminActor };
-interface StarCommsConfigPayload extends OrgScopedPayload { user?: AdminActor; baseUrl?: unknown; apiKey?: unknown }
-type WikiHomeConfigPayload = OrgScopedPayload & Partial<WikiHomeConfig>;
+type RadioConfigPayload = OrgScopedPayload & Partial<RadioConfig>;
+type WikiHomeConfigPayload = OrgScopedPayload & Partial<WikiHomeConfig> & { user?: User };
 
 interface ListTestimonialCandidatesPayload extends OrgScopedPayload {
     search?: string;
     limit?: number;
     offset?: number;
-    // Dispatcher-injected actor — read by assertMayReadClientFeedback, never client-supplied.
-    user?: AdminActor;
+    /** Dispatcher-injected authed user (api/services.ts sets payload.user). */
+    user?: { permissions?: string[] | null };
+}
+
+interface UpdateSystemConfigPayload extends OrgScopedPayload {
+    appUrl?: string;
 }
 
 interface IntelSharingConfigPayload extends OrgScopedPayload {
@@ -173,6 +89,18 @@ interface IntelSharingConfigPayload extends OrgScopedPayload {
 
 interface HRConfigPayload extends OrgScopedPayload {
     config: HRConfig;
+}
+
+interface UpdateFeaturesPayload extends OrgScopedPayload {
+    patch: Record<string, unknown>;
+    /** Dispatcher-forced: the admin who saved, never told of the offers their switch-off withdrew. */
+    userId?: number;
+}
+
+/** `userId` is dispatcher-forced (ACTOR_ID_FIELDS) — completedBy is never the client's. */
+interface CompleteSetupPayload extends OrgScopedPayload {
+    userId: number;
+    skipped?: unknown;
 }
 
 interface AddAnnouncementPayload extends OrgScopedPayload {
@@ -188,37 +116,37 @@ interface DeleteAnnouncementPayload extends OrgScopedPayload {
     noticeId: string;
 }
 
-interface AdjustRepPayload extends OrgScopedPayload {
-    targetUserId: number;
-    newReputation: number;
-    reason: string;
-    userId: number;
-}
-
 interface UpdateUserPayload extends OrgScopedPayload {
     targetUserId: number;
     user: User;
     [key: string]: unknown;
 }
 
+interface WriteOwedClearancePayload extends OrgScopedPayload {
+    targetUserId: number;
+    userId: number;
+    /** The level the owed row showed (compared with the owed level; never written on its own say). */
+    levelId?: unknown;
+}
+
 interface UpdateUserClearancePayload extends OrgScopedPayload {
     targetUserId: number;
     userId: number;
-    // Authenticated actor injected by services.ts — threaded so updateUserClearance
-    // can author-clamp the requested grant against the actor's own clearance.
-    user: User;
-    levelId: number | null;
+    /** Absent: the level is not changed (a marker edit). */
+    levelId?: number | null;
     markerIds: number[];
+    /** The granter's reason, the filed vetting case's decision line (optional; the held level with one is a renewal). */
+    reason?: unknown;
 }
 
 interface BulkUpdateUserClearancesPayload extends OrgScopedPayload {
     targetUserIds: number[];
     userId: number;
-    // Authenticated actor injected by services.ts — threaded for the clearance clamp.
-    user: User;
     levelId: number | null;
     markerIds: number[];
     markerMode: 'replace' | 'add';
+    reason?: unknown;
+    check?: unknown;
 }
 
 interface BulkUsersWithActorPayload extends OrgScopedPayload {
@@ -226,24 +154,38 @@ interface BulkUsersWithActorPayload extends OrgScopedPayload {
     user: User;
 }
 
+interface BulkSetRolePayload extends BulkUsersWithActorPayload {
+    roleId?: unknown;
+    /** true: judge the send whole and write nothing (the dialog checks every send before the first write). */
+    check?: unknown;
+}
+
 interface BulkSetFlagPayload extends OrgScopedPayload {
     targetUserIds: number[];
     value: boolean;
 }
 
+// `userId` on the three bulk assigns is the dispatcher-forced caller: the actor on every
+// member's record line for the move.
 interface BulkAssignUnitPayload extends OrgScopedPayload {
     targetUserIds: number[];
     unitId: number | null;
+    userId: number;
 }
 
 interface BulkAssignRankPayload extends OrgScopedPayload {
     targetUserIds: number[];
     rankId: number | null;
+    /** 066: required when a member moves from one rank to another; judged by bulkAssignUsersRank. */
+    rankReason?: unknown;
+    userId: number;
+    user?: { permissions?: string[] };
 }
 
 interface BulkAssignPositionPayload extends OrgScopedPayload {
     targetUserIds: number[];
     positionId: number | null;
+    userId: number;
 }
 
 interface BulkGrantCertificationPayload extends OrgScopedPayload {
@@ -263,27 +205,24 @@ interface TargetUserPayload extends OrgScopedPayload {
     targetUserId: number;
 }
 
-interface PromoteUserPayload extends OrgScopedPayload {
-    targetUserId: number;
-    // Authenticated actor injected by services.ts. promoteUserToMember is a bare
-    // role write with no guard of its own (it is also the HR hire primitive, called
-    // internally with no actor), so the target-side ceiling is asserted here.
-    user: User;
-}
-
-interface RepHistoryPayload {
-    targetUserId: number;
-}
-
-interface RatingHistoryPayload {
+/** The officer clearing another member's shift; `userId` is the dispatcher-forced actor. */
+interface ClearDutyPayload extends TargetUserPayload {
     userId: number;
 }
 
+interface RepHistoryPayload extends OrgScopedPayload {
+    targetUserId: number;
+}
+
+// 'admin:get_rating_history' REMOVED. It read `{ userId }`, which the dispatcher forces to the caller
+// (ACTOR_ID_FIELDS), so it showed every member the ADMIN's own ratings; and a rating is a score about
+// a member the record never renders. Its map entry went with it.
+
 // add/update unit & rank & radio channel: the whole payload IS the entity
-// data object.
+// data object, with organizationId read off it directly.
 type UnitPayload = Partial<OrganizationalUnit> & OrgScopedPayload;
 type RankPayload = Partial<Rank> & OrgScopedPayload;
-type RadioChannelPayload = Partial<RadioChannel> & OrgScopedPayload;
+type RadioChannelPayload = Partial<RadioChannel> & OrgScopedPayload & { userId?: number };
 
 interface DeleteUnitPayload extends OrgScopedPayload {
     unitId: number;
@@ -297,7 +236,7 @@ interface AddSpecializationPayload extends OrgScopedPayload {
     tagData: Partial<SpecializationTag>;
 }
 
-interface UpdateSpecializationPayload {
+interface UpdateSpecializationPayload extends OrgScopedPayload {
     tagData: Partial<SpecializationTag>;
 }
 
@@ -309,7 +248,7 @@ interface AddCertificationPayload extends OrgScopedPayload {
     certData: Partial<Certification>;
 }
 
-interface UpdateCertificationPayload {
+interface UpdateCertificationPayload extends OrgScopedPayload {
     certData: Partial<Certification>;
 }
 
@@ -326,14 +265,24 @@ interface AwardCertificationPayload extends OrgScopedPayload {
 interface RevokeCertificationPayload extends OrgScopedPayload {
     targetUserId: number;
     certificationId: number;
+    /** The officer (dispatcher-forced): the withdrawn line names them. */
+    userId: number;
+}
+
+/** An awarder's "Still holds it". */
+interface ReviewCertificationPayload extends OrgScopedPayload {
+    targetUserId: number;
+    certificationId: number;
+    userId: number;
+    user?: User;
 }
 
 interface AddCommendationPayload extends OrgScopedPayload {
-    commendData: Partial<Commendation>;
+    commendData: Partial<Commendation> & CommendationValueInput;
 }
 
-interface UpdateCommendationPayload {
-    commendData: Partial<Commendation>;
+interface UpdateCommendationPayload extends OrgScopedPayload {
+    commendData: Partial<Commendation> & CommendationValueInput;
 }
 
 interface DeleteCommendationPayload extends OrgScopedPayload {
@@ -347,19 +296,23 @@ interface AwardCommendationPayload extends OrgScopedPayload {
     userId: number;
 }
 
+/** `userId` is the dispatcher-forced caller (never told about their own withdrawal). */
 interface RevokeCommendationPayload extends OrgScopedPayload {
     awardedCommendationId: number;
+    userId: number;
 }
 
-interface AddConductEntryPayload {
+interface AddConductEntryPayload extends OrgScopedPayload {
     targetUserId: number;
     type: ConductRecordType;
     reason: string;
     userId: number;
 }
 
-interface DeleteConductEntryPayload extends OrgScopedPayload {
-    entryId: number;
+interface WithdrawConductEntryPayload extends OrgScopedPayload {
+    userId: number;
+    user?: { permissions?: string[] };
+    entryId: unknown;
 }
 
 interface PreviewImportPayload extends OrgScopedPayload {
@@ -373,6 +326,7 @@ interface BulkImportPayload extends OrgScopedPayload {
 }
 
 interface SyncDiscordRolesPayload {
+    organizationId?: string;
     userId?: number;
 }
 
@@ -391,7 +345,7 @@ interface AddRolePayload extends OrgScopedPayload {
     roleData: Partial<Role>;
 }
 
-interface UpdateRolePayload {
+interface UpdateRolePayload extends OrgScopedPayload {
     roleData: Partial<Role>;
 }
 
@@ -399,14 +353,38 @@ interface DeleteRolePayload extends OrgScopedPayload {
     roleId: number;
 }
 
-interface GetRoleDetailsPayload {
+interface GetRoleDetailsPayload extends OrgScopedPayload {
     roleId: number;
 }
 
+/** The dispatcher injects `user` (the authed actor); `baseVersion` is the one get_role_details returned. */
 interface UpdateRolePermissionsPayload extends OrgScopedPayload {
-    roleId: number;
-    permissionNames: string[];
+    roleId: unknown;
+    permissionNames: unknown;
+    baseVersion: unknown;
     user: User;
+}
+
+interface PreviewRolePermissionsPayload extends OrgScopedPayload {
+    roleId: unknown;
+    permissionNames: unknown;
+    user: User;
+}
+
+/** The org's office grant policy as proposed (the preview) or written (with the version the editor read). */
+interface OfficeGrantPolicyPayload extends OrgScopedPayload {
+    grantsEnabled: unknown;
+    released: unknown;
+    baseVersion?: unknown;
+    user: User;
+}
+
+/** `targetUserId` — never `userId`, which the dispatcher forces to the actor (ACTOR_ID_FIELDS). */
+interface TestRoleChangePayload extends OrgScopedPayload {
+    roleId: unknown;
+    permissionNames: unknown;
+    targetUserId: unknown;
+    permissions?: unknown;
 }
 
 type ServiceTypePayload = Partial<ServiceTypeConfig> & OrgScopedPayload;
@@ -415,7 +393,7 @@ interface DeleteServiceTypePayload extends OrgScopedPayload {
     id: number;
 }
 
-interface UpdateClearancePayload {
+interface UpdateClearancePayload extends OrgScopedPayload {
     id: number;
     name: string;
     description: string;
@@ -428,7 +406,7 @@ interface AddMarkerPayload extends OrgScopedPayload {
     syncRestricted: boolean;
 }
 
-interface UpdateMarkerPayload {
+interface UpdateMarkerPayload extends OrgScopedPayload {
     id: number;
     name: string;
     code: string;
@@ -444,7 +422,7 @@ interface AddToolPayload extends OrgScopedPayload {
     toolData: Partial<ExternalTool>;
 }
 
-interface UpdateToolPayload {
+interface UpdateToolPayload extends OrgScopedPayload {
     toolData: Partial<ExternalTool>;
 }
 
@@ -452,52 +430,21 @@ interface DeleteToolPayload extends OrgScopedPayload {
     toolId: number;
 }
 
-interface ReorderToolPayload {
+interface ReorderToolPayload extends OrgScopedPayload {
     toolId: number;
     sortOrder: number;
 }
 
-interface UpdateRadioChannelPayload {
-    id: string;
-    name: string;
-    color: string;
+// The legacy channel payloads. `userId` is the dispatcher-forced caller.
+interface UpdateRadioChannelPayload extends OrgScopedPayload {
+    userId?: number;
+    id: unknown;
+    name: unknown;
+    color?: unknown;
 }
 
 interface DeleteRadioChannelPayload extends OrgScopedPayload {
-    channelId: string;
-}
-
-interface AddLocationPayload extends OrgScopedPayload {
-    name: string;
-    type: LocationType;
-    parent_id?: number;
-}
-
-interface UpdateLocationPayload {
-    id: number;
-    name: string;
-    type: LocationType;
-    parent_id?: number;
-}
-
-interface DeleteLocationPayload extends OrgScopedPayload {
-    locationId: number;
-}
-
-// admin:db:* maintenance family. The dispatcher injects the authenticated `user`;
-// these handlers assert the genuine Admin role (fail-closed backstop beyond the
-// admin:db:destroy perm gate) before touching the DB.
-interface DbMaintenancePayload extends OrgScopedPayload {
-    user?: AdminActor;
-}
-interface DbPrunePayload extends DbMaintenancePayload {
-    retentionDays: number;
-    targets: string[];
-}
-
-interface ImportOrgPayload extends OrgScopedPayload {
-    /** Raw NDJSON text of a hosted org export. Parsed/validated server-side. */
-    ndjson: string;
+    channelId: unknown;
 }
 
 // Discord channel IDs are snowflakes — 17–19 digit numeric strings. Empty
@@ -523,353 +470,405 @@ function validateDiscordChannelIdField(data: { discordChannelId?: string | null 
 }
 
 export const adminActions = {
-    // --- SECURITY AUDIT TRAIL ---
-    // Read-only, and deliberately an RPC rather than an /api/query subset: the rows
-    // carry actor IPs and user ids, so keeping them off the state machinery entirely
-    // means they can never ride the boot bundle or a realtime slice by accident.
-    // Gated on admin:security:view_audit, NOT admin:access - admin:access is a
-    // DISPATCHER default (lib/roleDefaultPermissions.ts), and handing every dispatcher
-    // a queryable log of member IP addresses is not what the admin console implies.
-    'admin:security:list_events': async (payload: {
-        actorUserId?: number; event?: string; since?: string; until?: string;
-        limit?: number; beforeId?: number;
-    }) => db.listSecurityEvents(stripActorFields(payload)),
     // --- SETTINGS & CONFIG ---
-    'admin:update_discord_config': async (payload: DiscordConfigPayload) => { await db.updateDiscordSettings(stripActorFields(payload)); },
-    'admin:update_hero_config': async (payload: HeroConfigPayload) => { await db.updateHeroCardConfig(stripActorFields(payload)); },
-    'admin:update_branding_config': async (payload: BrandingConfigPayload) => { await db.updateBrandingConfig(stripActorFields(payload)); },
-    'admin:update_theme_config': async (payload: { enabled?: boolean; accent?: string }) => { await db.updateThemeConfig(stripActorFields(payload)); },
-    'admin:update_public_page_config': async (payload: PublicPageConfigPayload) => { await db.updatePublicPageConfig(stripActorFields(payload)); invalidatePublicCache(); },
-    'admin:list_testimonial_candidates': async ({ search, limit, offset, user }: ListTestimonialCandidatesPayload) => {
-        assertMayReadClientFeedback(user);
-        return db.getTestimonialCandidates({ search, limit, offset });
+    'admin:update_discord_config': async (payload: DiscordConfigPayload) => { const { organizationId, ...rest } = payload; await db.updateDiscordSettings(stripActorFields(rest), organizationId); },
+    'admin:update_hero_config': async (payload: HeroConfigPayload) => { const { organizationId, ...rest } = payload; await db.updateHeroCardConfig(stripActorFields(rest), organizationId); },
+    'admin:update_branding_config': async (payload: BrandingConfigPayload) => {
+        const { organizationId, ...rest } = payload;
+        await db.updateBrandingConfig(stripActorFields(rest), organizationId);
+        // The duty mode lives in this blob; a flip re-derives the legacy flag so nothing still
+        // reading is_duty claims anyone is up while the org is off. And reconciles crews and
+        // watches to the mode now set (reconcileDutyMode: below Elements the crews stand down
+        // and element hulls are released; below Watches the gaps resolve; live shifts kept on
+        // every path).
+        if ('dutyMode' in rest) await db.reconcileDutyMode(organizationId);
     },
-    'admin:update_intel_sharing_config': async ({ config }: IntelSharingConfigPayload) => { await db.updateIntelSharingConfig(config); },
-    'admin:update_hr_config': async ({ config }: HRConfigPayload) => { await db.updateHRConfig(config); },
-    'admin:get_intel_sharing_config': async () => { return db.getIntelSharingConfig(); },
-    'admin:update_opengraph_config': async (payload: OpenGraphConfigPayload) => { await db.updateOpenGraphConfig(stripActorFields(payload)); },
-    'admin:update_ai_config': async (payload: AIConfigPayload) => { await db.updateAIConfig(stripActorFields(payload)); },
-    'admin:update_radio_config': async (payload: RadioConfigPayload) => { assertAdminRole(payload.user); await db.updateRadioConfig(stripActorFields(payload)); },
-    // Star Comms shard settings. The key is write-only: the read says whether one is saved, no more.
-    'admin:get_starcomms_config': ({ user }: StarCommsConfigPayload) => db.getStarCommsConfigSummary(user?.isSystemAdmin === true),
-    'admin:update_starcomms_config': async ({ user, baseUrl, apiKey }: StarCommsConfigPayload) => {
-        assertAdminRole(user);
-        const saved = await db.updateStarCommsConfig({ baseUrl, apiKey });
-        auditStarCommsConfig('starcomms.config.saved', 'admin:update_starcomms_config', user, { baseUrl: saved.baseUrl });
-        return db.getStarCommsConfigSummary(true);
+    // The identity, saved on Admin console › Branding › Identity alone (lib/db/brandIdentity.ts). The payload is
+    // judged by its allowlist there (other keys ignored); the move's Undo and Done are this org's alone.
+    'admin:update_branding_identity': async (payload: { organizationId: string } & Record<string, unknown>) => {
+        const { organizationId, ...rest } = payload;
+        return db.saveBrandIdentity(organizationId, stripActorFields(rest));
     },
-    'admin:clear_starcomms_config': async ({ user }: StarCommsConfigPayload) => {
-        assertAdminRole(user);
-        await db.clearStarCommsConfig();
-        auditStarCommsConfig('starcomms.config.removed', 'admin:clear_starcomms_config', user, {});
-        return db.getStarCommsConfigSummary(true);
+    'admin:undo_branding_move': async (payload: { organizationId: string; field?: unknown }) =>
+        db.undoBrandingMove(payload.organizationId, payload.field),
+    'admin:dismiss_branding_move': async (payload: { organizationId: string }) =>
+        db.dismissBrandingMove(payload.organizationId),
+    'admin:update_theme_config': async (payload: { organizationId?: string; enabled?: boolean; accent?: string; surface?: 'dark' | 'light' }) => { const { organizationId, ...rest } = payload; await db.updateThemeConfig(stripActorFields(rest), organizationId); },
+    'admin:update_public_page_config': async (payload: PublicPageConfigPayload) => { const { organizationId, ...rest } = payload; await db.updatePublicPageConfig(stripActorFields(rest), organizationId); },
+    // Curating public testimonials is a branding job, but the candidate list is a
+    // searchable dump of the SAME free-text client_feedback column that lib/db.ts gates
+    // on request:view:feedback — so admin:config:branding alone would be a route around
+    // that boundary for a bespoke "marketing" role. Require BOTH. (The Admin role holds
+    // both, so no default tier is affected.)
+    'admin:list_testimonial_candidates': async ({ organizationId, search, limit, offset, user }: ListTestimonialCandidatesPayload) => {
+        if (!user?.permissions?.includes('request:view:feedback')) {
+            throw new SecurityDenial('You do not have permission to read client feedback.', {
+                auditEvent: 'authz.feedback.denied', fields: { organizationId },
+            });
+        }
+        return db.getTestimonialCandidates(organizationId, { search, limit, offset });
     },
-    'admin:update_wiki_home_config': async (payload: WikiHomeConfigPayload) => { await db.updateWikiHomeConfig(stripActorFields(payload)); },
+    'admin:update_system_config': async ({ appUrl, organizationId }: UpdateSystemConfigPayload) => { await db.updateSystemConfig({ appUrl }, organizationId); },
+    'admin:update_intel_sharing_config': async ({ config, organizationId }: IntelSharingConfigPayload) => { await db.updateIntelSharingConfig(config, organizationId); await sharingSaved(); },
+    'admin:update_hr_config': async ({ config, organizationId }: HRConfigPayload) => { await db.updateHRConfig(config, organizationId); },
+    'admin:get_intel_sharing_config': async ({ organizationId }: OrgScopedPayload) => { return db.getIntelSharingConfig(organizationId, { strict: true }); },
+    'admin:update_opengraph_config': async (payload: OpenGraphConfigPayload) => { const { organizationId, ...rest } = payload; await db.updateOpenGraphConfig(stripActorFields(rest), organizationId); },
+    'admin:update_ai_config': async (payload: AIConfigPayload) => { const { organizationId, ...rest } = payload; await db.updateAIConfig(stripActorFields(rest), organizationId); },
+    'admin:update_radio_config': async (payload: RadioConfigPayload) => { const { organizationId, ...rest } = payload; await db.updateRadioConfig(stripActorFields(rest), organizationId); },
+    'admin:update_wiki_home_config': async (payload: WikiHomeConfigPayload) => { const { organizationId, ...rest } = payload; await db.updateWikiHomeConfig(stripActorFields(rest), organizationId, payload.user); },
+
+    // --- FEATURE FLAGS ---
+    // patch is a partial feature tree; sibling flags are preserved by updateOrgFeatures.
+    'admin:update_features': ({ patch, organizationId, userId }: UpdateFeaturesPayload) => db.updateOrgFeatures(patch, organizationId, userId),
+    // The debrief window, 7-60 days; 041: the seat roles and the hull allowance. Any of the three, the others kept;
+    // refused, not clamped, outside their shape. A save that moves the split takes the paid marks set by hand on the
+    // unsettled operations it moves, the saver the log lines' author.
+    'admin:update_operations_config': async ({ debriefLockDays, seatRoles, hullAllowancePercent, organizationId, userId }: { debriefLockDays?: unknown; seatRoles?: unknown; hullAllowancePercent?: unknown; organizationId: string; userId: number }) =>
+        db.updateOperationsConfig(organizationId, { debriefLockDays, seatRoles, hullAllowancePercent }, userId),
+    'admin:get_features': async ({ organizationId }: OrgScopedPayload) => db.getOrgFeatures(organizationId),
+
+    // --- FIRST-TIME SETUP --- FINISH SETUP (skipped: false) or "Finish later in Admin"
+    // (skipped: true). Both end the wizard's routing; nothing else is written here —
+    // each step saved as it went (one card, one save). Refuses when setup was never
+    // started (updateSetupState).
+    'admin:complete_setup': async ({ userId, organizationId, skipped }: CompleteSetupPayload) =>
+        db.updateSetupState(organizationId, { completedAt: new Date().toISOString(), completedBy: userId, skipped: skipped === true }),
 
     // --- ANNOUNCEMENTS ---
-    'admin:add_announcement': ({ noticeData, userId }: AddAnnouncementPayload) => db.addAnnouncement(noticeData, userId),
-    'admin:update_announcement': ({ noticeData }: UpdateAnnouncementPayload) => db.updateAnnouncement(noticeData),
-    'admin:delete_announcement': ({ noticeId }: DeleteAnnouncementPayload) => db.deleteAnnouncement(noticeId),
+    'admin:add_announcement': ({ noticeData, userId, organizationId }: AddAnnouncementPayload) => db.addAnnouncement(noticeData, userId, organizationId),
+    'admin:update_announcement': ({ noticeData, organizationId }: UpdateAnnouncementPayload) => db.updateAnnouncement(noticeData, organizationId),
+    'admin:delete_announcement': ({ noticeId, organizationId }: DeleteAnnouncementPayload) => db.deleteAnnouncement(noticeId, organizationId),
 
-    // --- USERS & REPUTATION ---
-    'admin:adjust_rep': ({ targetUserId, newReputation, reason, userId }: AdjustRepPayload) => db.adminAdjustUserReputation(targetUserId, newReputation, userId, reason),
-    'admin:update_user': (payload: UpdateUserPayload) => {
-        const { targetUserId, user, ...rest } = payload;
-        // This handler only needs the weaker admin:user:update permission, so it
-        // must never change a user's clearance. Clearance can only be set through
-        // admin:update_user_clearance, which needs the stronger manage_clearance
-        // permission and records an audit entry. Remove it from the payload here;
-        // updateUser also re-checks clearance as a backstop for any other caller.
-        delete (rest as { clearanceLevelId?: unknown }).clearanceLevelId;
+    // --- admin:adjust_rep is retired; a client's reputation moves only with their requests.
+    'admin:update_user': async (payload: UpdateUserPayload) => {
+        const { targetUserId, organizationId, user, sanctionId, ...rest } = payload;
+        requireTargetMember(targetUserId);
         // Pass the authenticated actor (injected by services.ts) so updateUser
         // can enforce the role-escalation guard when `details.roleId` is set.
-        return db.updateUser(targetUserId, stripActorFields(rest), user);
+        const safe = stripActorFields(rest);
+        // Defense-in-depth: clearance is NOT settable through admin:update_user (which
+        // requires only the weaker admin:user:update perm). Drop clearanceLevelId so it
+        // can only ever change via the manage_clearance-gated, audited update_clearance
+        // path. updateUser also ignores the field; this strips it at the boundary too.
+        delete (safe as Record<string, unknown>).clearanceLevelId;
+        // Same treatment for rsiHandle, and for the same reason. It is an identity
+        // claim proven through initiateRsiHandleUpdate -> verifyRsiUpdate (a code the
+        // owner must publish in their RSI bio), not a profile field an admin:user:update
+        // holder may retype. updateUser ignores the field; this strips it at the
+        // boundary too, so a future re-add there cannot quietly reopen the path.
+        delete (safe as Record<string, unknown>).rsiHandle;
+        // And voiceChannelName: it is presence — the net a member's dock is on — not a profile
+        // field. Moving a member is comms:move (radio:manage), which loads the target in the org and
+        // refuses a room the TARGET could not join; this path checked neither and took any string.
+        delete (safe as Record<string, unknown>).voiceChannelName;
+        // The rank writer answers an owed rank demotion: the row is asserted first (in the org, open, a demotion about this
+        // member to this rank, not about the actor), so the save never runs on a row it would not answer; without one, a
+        // rank change answers any open demotion of this member to that rank.
+        const rankId = (safe as { rankId?: unknown }).rankId;
+        const owed = sanctionId === undefined ? null : await assertSanctionAnswerable(organizationId, sanctionId, user?.id, {
+            kinds: ['rank_demotion', 'rank_restore'], targetUserId, toRankId: typeof rankId === 'number' ? rankId : null,
+        });
+        // The sweep: the rank held before the save, kept on the demotion it answers, so an undo owes it back by name.
+        const fromRankId = typeof rankId === 'number' ? await rankHeldBy(organizationId, targetUserId) : null;
+        const result = await db.updateUser(targetUserId, safe, organizationId, user);
+        if (owed) {
+            await answerSanctionAction(organizationId, owed.id, user.id, 'done');
+            if (owed.kind === 'rank_demotion') await noteDemotedFrom(organizationId, owed, fromRankId);
+        } else if (typeof rankId === 'number') {
+            await answerMatchingSanctions(organizationId, user?.id, { kind: 'rank_demotion', targetUserId, toRankId: rankId, fromRankId });
+            // A rank owed back by a replacing appeal (a rank_restore) is answered by the rank change too.
+            await answerMatchingSanctions(organizationId, user?.id, { kind: 'rank_restore', targetUserId, toRankId: rankId });
+        }
+        return result;
     },
-    // Forward the authenticated actor (user) so the db layer can author-clamp
-    // the grant against the actor's own clearance/markers.
-    'admin:update_user_clearance': ({ targetUserId, userId, user, levelId, markerIds }: UpdateUserClearancePayload) => db.updateUserClearance(targetUserId, userId, levelId, markerIds, user),
-    // Bulk version. Loops the same per-user contract; returns
-    // { updated, total } so the UI can toast partial-success counts.
-    'admin:bulk_update_user_clearances': ({ targetUserIds, userId, user, levelId, markerIds, markerMode }: BulkUpdateUserClearancesPayload) => {
-        assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkUpdateUserClearances(targetUserIds, userId, levelId, markerIds, markerMode, user);
+    // Every grant files a vetting case decided in the same act and stamps the review (lib/db/users.ts).
+    'admin:update_user_clearance': async ({ targetUserId, userId, levelId, markerIds, organizationId, reason }: UpdateUserClearancePayload) => {
+        requireTargetMember(targetUserId);
+        // What the writer wrote is the accept's to read (lib/db/hrRecruitment.ts); the console's answer stays as it was.
+        await db.updateUserClearance(targetUserId, userId, levelId, markerIds, organizationId, reason);
     },
-    // Bulk demote N users to the org's Client system role. The db layer hoists
-    // assertCanAssignRole (fixed target role) and runs assertCanChangeUsersRole per
-    // target with blockPeers, so an Admin-tier row or the actor's own row is counted
-    // as `skipped` rather than written — matching the roster UI, which hides their
-    // checkboxes. Partial success is the contract: one refusal never aborts the batch.
-    'admin:bulk_demote_to_client': ({ targetUserIds, user }: BulkUsersWithActorPayload) => {
-        assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkDemoteUsersToClient(targetUserIds, user);
+    // The owed grant's row: set exactly the level a granted vetting owes, the markers kept (lib/db/users.ts).
+    'admin:write_owed_clearance': ({ targetUserId, userId, levelId, organizationId }: WriteOwedClearancePayload) => {
+        requireTargetMember(targetUserId);
+        return db.writeOwedClearance(organizationId, userId, targetUserId, levelId);
     },
-    // Bulk promote N Client/lower-tier users to Member.
-    'admin:bulk_promote_users': ({ targetUserIds, user }: BulkUsersWithActorPayload) => {
+    // #17: bulk version. Loops the same per-user contract; returns { updated, total } so the UI
+    // can toast partial-success counts. With check: true every whole-send refusal is judged and
+    // nothing is written.
+    'admin:bulk_update_user_clearances': ({ targetUserIds, userId, levelId, markerIds, markerMode, organizationId, reason, check }: BulkUpdateUserClearancesPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkPromoteUsersToMember(targetUserIds, user);
+        if (check !== undefined && typeof check !== 'boolean') throw new BadRequest('check is true or false.');
+        return db.bulkUpdateUserClearances(targetUserIds, userId, levelId, markerIds, markerMode, organizationId, reason, { check: check === true });
     },
-    // Bulk explicit setters for is_affiliate / is_vip flags. Bulk action
-    // takes a value (true/false) rather than toggling, since toggling
-    // mixed-state selections produces confusing outcomes.
-    'admin:bulk_set_affiliate': ({ targetUserIds, value }: BulkSetFlagPayload) => {
+    // Bulk demote N users to the org's Client system role. Wraps updateUser
+    // per-target so assertCanAssignRole's privilege guard applies; tier
+    // hierarchy permits demote-down. Used by the over-cap grace banner's
+    // bulk-demote tool to bring an org back under its tier's member cap.
+    'admin:bulk_demote_to_client': ({ targetUserIds, organizationId, user }: BulkUsersWithActorPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkSetUsersAffiliate(targetUserIds, !!value);
+        return db.bulkDemoteUsersToClient(targetUserIds, organizationId, user);
     },
-    'admin:bulk_set_vip': ({ targetUserIds, value }: BulkSetFlagPayload) => {
+    // Bulk promote N Client/lower-tier users to Member, respecting the
+    // tier member cap. Users beyond headroom are reported as capExceeded.
+    'admin:bulk_promote_users': ({ targetUserIds, organizationId, user }: BulkUsersWithActorPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkSetUsersVip(targetUserIds, !!value);
+        return db.bulkPromoteUsersToMember(targetUserIds, organizationId, user);
+    },
+    // Many members to another member permission set (never onto or off the Client set; that is the demote and the
+    // promote above). Judged and refused whole in bulkSetUsersRole before anything is written; with check: true judged
+    // only, nothing written.
+    'admin:bulk_set_role': ({ targetUserIds, roleId, check, organizationId, user }: BulkSetRolePayload) => {
+        assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
+        if (typeof roleId !== 'number' || !Number.isSafeInteger(roleId) || roleId <= 0) throw new BadRequest('Choose a permission set.');
+        if (check !== undefined && typeof check !== 'boolean') throw new BadRequest('check is true or false.');
+        return db.bulkSetUsersRole(targetUserIds, roleId, organizationId, user, { check: check === true });
+    },
+    // Bulk explicit setters for the is_affiliate / is_vip flags. Bulk action takes a value
+    // (true/false) rather than toggling, since toggling mixed-state selections produces
+    // confusing outcomes.
+    'admin:bulk_set_affiliate': ({ targetUserIds, value, organizationId }: BulkSetFlagPayload) => {
+        assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
+        return db.bulkSetUsersAffiliate(targetUserIds, !!value, organizationId);
+    },
+    'admin:bulk_set_vip': ({ targetUserIds, value, organizationId }: BulkSetFlagPayload) => {
+        assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
+        return db.bulkSetUsersVip(targetUserIds, !!value, organizationId);
     },
     // Bulk scalar field assignments — unit, rank, primary position. Pass
     // null to clear the field. These don't touch tier so no member-count
     // recompute is performed inside the loop.
-    'admin:bulk_assign_unit': ({ targetUserIds, unitId }: BulkAssignUnitPayload) => {
+    'admin:bulk_assign_unit': ({ targetUserIds, unitId, organizationId, userId }: BulkAssignUnitPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkAssignUsersUnit(targetUserIds, unitId ?? null);
+        return db.bulkAssignUsersUnit(targetUserIds, unitId ?? null, organizationId, userId);
     },
-    'admin:bulk_assign_rank': ({ targetUserIds, rankId }: BulkAssignRankPayload) => {
+    'admin:bulk_assign_rank': ({ targetUserIds, rankId, rankReason, organizationId, userId, user }: BulkAssignRankPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkAssignUsersRank(targetUserIds, rankId ?? null);
+        return db.bulkAssignUsersRank(targetUserIds, rankId ?? null, organizationId, userId, rankReason, { refuseOwn: !mayActOnOwnRecord(user?.permissions) });
     },
-    'admin:bulk_assign_position': ({ targetUserIds, positionId }: BulkAssignPositionPayload) => {
+    'admin:bulk_assign_position': ({ targetUserIds, positionId, organizationId, userId }: BulkAssignPositionPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkAssignUsersPosition(targetUserIds, positionId ?? null);
+        return db.bulkAssignUsersPosition(targetUserIds, positionId ?? null, organizationId, userId);
     },
-    // Bulk grant a single cert/commendation to N users. Allows duplicates
-    // — matches the single-user semantics. userId is the awardedBy actor.
-    'admin:bulk_grant_certification': ({ targetUserIds, certificationId, userId }: BulkGrantCertificationPayload) => {
+    // Bulk grant a single cert/commendation to N users. Allows duplicates — matches the single-user semantics.
+    // userId is the awardedBy actor. A commendation's citation is REQUIRED (bulkAwardCommendation refuses a blank
+    // one in words, before anything is written); the awarded members are told in one notice call. Every member a
+    // whole number: a numeric string matched the member at the write but slipped past the self-award refusal's
+    // compare.
+    'admin:bulk_grant_certification': ({ targetUserIds, certificationId, userId, organizationId }: BulkGrantCertificationPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkAwardCertification(targetUserIds, certificationId, userId);
+        for (const id of targetUserIds as unknown[]) requireTargetMember(id);
+        return db.bulkAwardCertification(targetUserIds, certificationId, userId, organizationId);
     },
-    'admin:bulk_grant_commendation': ({ targetUserIds, commendationId, reason, userId }: BulkGrantCommendationPayload) => {
+    'admin:bulk_grant_commendation': ({ targetUserIds, commendationId, reason, userId, organizationId }: BulkGrantCommendationPayload) => {
         assertIdArray(targetUserIds, MAX_IMPORT_BATCH_SIZE, 'targetUserIds');
-        return db.bulkAwardCommendation(targetUserIds, commendationId, reason ?? null, userId);
+        return db.bulkAwardCommendation(targetUserIds, commendationId, reason ?? null, userId, organizationId);
     },
-    // Target-side ceiling only. The action is already gated on
-    // admin:user:update_role and the role it grants is the fixed Member role, so
-    // the missing half was "who may be written OVER" — an unguarded promote is a
-    // demotion by another name against an Admin. assertCanAssignRole is
-    // deliberately NOT added: its tier ladder does not recognise admin:user:update_role
-    // or any hr:* permission, so a delegated Recruiter role scores tier 1 and the
-    // Clients-tab promote plus the HR case-file approval would both start failing.
-    'admin:promote_user': async ({ targetUserId, user }: PromoteUserPayload) => {
-        const sysRoles = await db.getSystemRoles();
-        if (!sysRoles.member) throw new Error('Cannot promote user: Member role not found');
-        await db.assertCanChangeUsersRole(user, targetUserId, sysRoles.member.id);
-        return db.promoteUserToMember(targetUserId);
+    // Live member-count snapshot for the bulk-promote modal preflight.
+    // Forces forceRecalculate=true so admins don't see stale cached counts.
+    'org:get_live_member_stats': ({ organizationId }: OrgScopedPayload) =>
+        db.getLiveMemberStats(organizationId),
+    // Client → Member, gated by admin:user:update_role in the permission map. The guard is on the TARGET, inside
+    // promoteUserToMember: only a Client moves, a Member is already done, and anyone else is refused, so this can never
+    // demote staff. The promoter must sit above the Client tier (the system Admin by role id excepted), as the hire's
+    // promote must. The Member set it gives is judged as the bulk promote's is (assertCanAssignRole, the not_held rule with
+    // it).
+    'admin:promote_user': async ({ targetUserId, organizationId, user }: TargetUserPayload & { user?: Partial<User> }) => {
+        await db.assertCanChangeRoleOf(user, targetUserId, organizationId);
+        await db.assertCanGiveMemberSet(user, organizationId);
+        return db.promoteUserToMember(targetUserId, organizationId);
     },
-    'admin:get_rep_history': ({ targetUserId }: RepHistoryPayload) => db.getReputationHistoryForUser(targetUserId),
-    'admin:get_rating_history': ({ userId }: RatingHistoryPayload) => db.getRatingHistoryForUser(userId),
-    'admin:toggle_duty': ({ targetUserId }: TargetUserPayload) => db.toggleUserDutyStatus(targetUserId),
-    'admin:toggle_affiliate': ({ targetUserId }: TargetUserPayload) => db.toggleUserAffiliateStatus(targetUserId),
-    'admin:toggle_vip': ({ targetUserId }: TargetUserPayload) => db.toggleUserVipStatus(targetUserId),
+    'admin:get_rep_history': ({ targetUserId, organizationId }: RepHistoryPayload) => db.getReputationHistoryForUser(targetUserId, organizationId),
+    // Nobody may SET another member's duty. The force-toggle (both directions,
+    // unattributed) is gone; an officer may only CLEAR a live shift, and the act is
+    // attributed on the row (cleared_by) and told to the member. targetUserId is not
+    // dispatcher-forced — clearShift asserts it is in the caller's org (BOLA).
+    'admin:clear_duty': ({ targetUserId, organizationId, userId }: ClearDutyPayload) => db.clearShift({ organizationId, targetUserId, clearedBy: userId }),
+    // The officer's crew stand-down, on request:dispatch as the clear is. Any live crew of this org (the id from the
+    // wire asserted in-org first), attributed (stood_down_by) and told; nobody's shift is touched.
+    'duty:stand_down_crew': ({ elementId, organizationId, userId }: { elementId?: unknown; organizationId: string; userId: number }) =>
+        db.standDownCrewByOfficer({ organizationId, elementId, actorId: userId }),
+    // The dispatcher brings another member on duty, on request:dispatch as the clear is. targetUserId is not
+    // dispatcher-forced (bringOnShift coerces it and asserts a live member of this org); the actor is the forced caller,
+    // named in the one audit record, never on the shift.
+    'duty:bring_on': ({ targetUserId, capability, organizationId, userId }: { targetUserId?: unknown; capability?: unknown; organizationId: string; userId: number }) =>
+        db.bringOnShift({ organizationId, targetUserId, actorId: userId, capability }),
+    'admin:toggle_affiliate': ({ targetUserId, organizationId }: TargetUserPayload) => db.toggleUserAffiliateStatus(targetUserId, organizationId),
+    'admin:toggle_vip': ({ targetUserId, organizationId }: TargetUserPayload) => db.toggleUserVipStatus(targetUserId, organizationId),
+    // The audited key to a client's request lock. targetUserId is not dispatcher-forced (the writer asserts a locked client
+    // of this org); the actor is the forced caller.
+    'admin:lift_request_lock': ({ targetUserId, reason, organizationId, userId }: { targetUserId?: unknown; reason?: unknown; organizationId: string; userId: number }) =>
+        liftClientRequestLock({ organizationId, actorId: userId, targetUserId, reason }),
+    'admin:revoke_user_sessions': ({ targetUserId, organizationId, userId }: TargetUserPayload & { userId: number }) =>
+        db.revokeSessionsAsManager({ organizationId, actorId: userId, targetUserId }),
 
     // --- UNITS & RANKS ---
-    'admin:add_unit': (unitData: UnitPayload) => db.addUnit(unitData),
-    'admin:update_unit': (unitData: UnitPayload) => db.updateUnit(unitData),
-    'admin:delete_unit': ({ unitId }: DeleteUnitPayload) => db.deleteUnit(unitId),
-    'admin:add_rank': (rankData: RankPayload) => db.addRank(rankData),
-    'admin:update_rank': (rankData: RankPayload) => db.updateRank(rankData),
-    'admin:delete_rank': ({ rankId }: DeleteRankPayload) => db.deleteRank(rankId),
+    'admin:add_unit': (unitData: UnitPayload) => db.addUnit(unitData, unitData.organizationId),
+    'admin:update_unit': (unitData: UnitPayload) => db.updateUnit(unitData, unitData.organizationId),
+    'admin:delete_unit': ({ unitId, organizationId }: DeleteUnitPayload) => db.deleteUnit(unitId, organizationId),
+    'admin:add_rank': (rankData: RankPayload) => db.addRank(rankData, rankData.organizationId),
+    'admin:update_rank': (rankData: RankPayload) => db.updateRank(rankData, rankData.organizationId),
+    'admin:delete_rank': ({ rankId, organizationId }: DeleteRankPayload) => db.deleteRank(rankId, organizationId),
 
     // --- SPECIALIZATIONS & CERTS ---
-    'admin:add_specialization': ({ tagData }: AddSpecializationPayload) => db.addSpecializationTag(tagData),
-    'admin:update_specialization': ({ tagData }: UpdateSpecializationPayload) => db.updateSpecializationTag(tagData),
-    'admin:delete_specialization': ({ tagId }: DeleteSpecializationPayload) => db.deleteSpecializationTag(tagId),
-    'admin:add_certification': ({ certData }: AddCertificationPayload) => db.addCertification(certData),
-    'admin:update_certification': ({ certData }: UpdateCertificationPayload) => db.updateCertification(certData),
-    'admin:delete_certification': ({ certId }: DeleteCertificationPayload) => db.deleteCertification(certId),
-    'admin:award_certification': ({ targetUserId, certificationId, userId }: AwardCertificationPayload) => db.awardCertification(targetUserId, certificationId, userId),
-    'admin:revoke_certification': ({ targetUserId, certificationId }: RevokeCertificationPayload) => db.revokeCertification(targetUserId, certificationId),
+    'admin:add_specialization': ({ tagData, organizationId }: AddSpecializationPayload) => db.addSpecializationTag(tagData, organizationId),
+    'admin:update_specialization': ({ tagData, organizationId }: UpdateSpecializationPayload) => db.updateSpecializationTag(tagData, organizationId),
+    'admin:delete_specialization': ({ tagId, organizationId }: DeleteSpecializationPayload) => db.deleteSpecializationTag(tagId, organizationId),
+    'admin:add_certification': ({ certData, organizationId }: AddCertificationPayload) => db.addCertification(certData, organizationId),
+    'admin:update_certification': ({ certData, organizationId }: UpdateCertificationPayload) => db.updateCertification(certData, organizationId),
+    'admin:delete_certification': ({ certId, organizationId }: DeleteCertificationPayload) => db.deleteCertification(certId, organizationId),
+    'admin:award_certification': ({ targetUserId, certificationId, userId, organizationId }: AwardCertificationPayload) => {
+        requireTargetMember(targetUserId);
+        return db.awardCertification(targetUserId, certificationId, userId, organizationId);
+    },
+    'admin:revoke_certification': ({ targetUserId, certificationId, organizationId, userId }: RevokeCertificationPayload) => db.revokeCertification(targetUserId, certificationId, organizationId, userId),
+    // Renews the member's holding (reviewed_at / reviewed_by); both ids asserted in-org. Your own is someone else's to
+    // renew, an admin's excepted (lib/ownRecord.ts).
+    'admin:review_certification': ({ targetUserId, certificationId, userId, organizationId, user }: ReviewCertificationPayload) =>
+        db.reviewCertification(targetUserId, certificationId, userId, organizationId, { refuseOwn: !mayActOnOwnRecord(user?.permissions) }),
 
     // --- COMMENDATIONS & CONDUCT ---
-    'admin:add_commendation': ({ commendData }: AddCommendationPayload) => db.addCommendation(commendData),
-    'admin:update_commendation': ({ commendData }: UpdateCommendationPayload) => db.updateCommendation(commendData),
-    'admin:delete_commendation': ({ commendId }: DeleteCommendationPayload) => db.deleteCommendation(commendId),
-    'admin:award_commendation': ({ targetUserId, commendationId, reason, userId }: AwardCommendationPayload) => db.awardCommendation(targetUserId, commendationId, reason, userId),
-    'admin:revoke_commendation': ({ awardedCommendationId }: RevokeCommendationPayload) => db.revokeCommendation(awardedCommendationId),
-    'admin:add_conduct_entry': ({ targetUserId, type, reason, userId }: AddConductEntryPayload) => db.addConductEntry(targetUserId, type, reason, userId),
-    'admin:delete_conduct_entry': ({ entryId }: DeleteConductEntryPayload) => db.deleteConductEntry(entryId),
+    'admin:list_commendation_values': ({ organizationId }: OrgScopedPayload) => db.listCommendationValues(organizationId as string),
+    'admin:add_commendation': ({ commendData, organizationId }: AddCommendationPayload) => db.addCommendation(commendData, organizationId),
+    'admin:update_commendation': ({ commendData, organizationId }: UpdateCommendationPayload) => db.updateCommendation(commendData, organizationId),
+    'admin:delete_commendation': ({ commendId, organizationId }: DeleteCommendationPayload) => db.deleteCommendation(commendId, organizationId),
+    'admin:award_commendation': ({ targetUserId, commendationId, reason, userId, organizationId }: AwardCommendationPayload) => db.awardCommendation(targetUserId, commendationId, reason, userId, organizationId),
+    'admin:revoke_commendation': ({ awardedCommendationId, organizationId, userId }: RevokeCommendationPayload) => db.revokeCommendation(awardedCommendationId, organizationId, userId),
+    'admin:add_conduct_entry': ({ targetUserId, type, reason, userId, organizationId }: AddConductEntryPayload) => db.addConductEntry(targetUserId, type, reason, userId, organizationId),
+    // withdrawn, never deleted (admin:delete_conduct_entry is retired into it); a judgment's entry is refused in words, 409 (only its appeal withdraws it,
+    // withdrawConductByJudgment), and so is one on the actor's own record, 403 (an admin's excepted, lib/ownRecord.ts).
+    'admin:withdraw_conduct_entry': ({ entryId, organizationId, userId, user }: WithdrawConductEntryPayload) =>
+        withdrawConductEntry(organizationId, userId, entryId, { refuseOwn: !mayActOnOwnRecord(user?.permissions) }),
 
     // --- ACHIEVEMENT CATALOG IMPORT (specializations / certifications / commendations) ---
     // Preview: pure read; computes "X new, Y will update, Z will skip" + diff
     // for the confirm step. Bulk: client-driven offset/limit chunks; server
     // clamps `limit` to MAX_IMPORT_BATCH_SIZE so misuse can't pin the request.
-    'admin:preview_specializations_import': ({ items }: PreviewImportPayload) => db.previewAchievementImport('specializations', items),
-    'admin:preview_certifications_import': ({ items }: PreviewImportPayload) => db.previewAchievementImport('certifications', items),
-    'admin:preview_commendations_import': ({ items }: PreviewImportPayload) => db.previewAchievementImport('commendations', items),
-    'admin:bulk_import_specializations': ({ items, offset, limit }: BulkImportPayload) => db.bulkUpsertAchievements('specializations', items, offset, limit),
-    'admin:bulk_import_certifications': ({ items, offset, limit }: BulkImportPayload) => db.bulkUpsertAchievements('certifications', items, offset, limit),
-    'admin:bulk_import_commendations': ({ items, offset, limit }: BulkImportPayload) => db.bulkUpsertAchievements('commendations', items, offset, limit),
+    'admin:preview_specializations_import': ({ items, organizationId }: PreviewImportPayload) => db.previewAchievementImport('specializations', items, organizationId),
+    'admin:preview_certifications_import': ({ items, organizationId }: PreviewImportPayload) => db.previewAchievementImport('certifications', items, organizationId),
+    'admin:preview_commendations_import': ({ items, organizationId }: PreviewImportPayload) => db.previewAchievementImport('commendations', items, organizationId),
+    'admin:bulk_import_specializations': ({ items, organizationId, offset, limit }: BulkImportPayload) => db.bulkUpsertAchievements('specializations', items, organizationId, offset, limit),
+    'admin:bulk_import_certifications': ({ items, organizationId, offset, limit }: BulkImportPayload) => db.bulkUpsertAchievements('certifications', items, organizationId, offset, limit),
+    'admin:bulk_import_commendations': ({ items, organizationId, offset, limit }: BulkImportPayload) => db.bulkUpsertAchievements('commendations', items, organizationId, offset, limit),
 
     // --- DISCORD & ROLES ---
-    'admin:sync_discord_roles': async (_payload: SyncDiscordRolesPayload) => {
-        return discord.syncDiscordRoles();
+    'admin:sync_discord_roles': async ({ organizationId, userId }: SyncDiscordRolesPayload) => {
+        if (!organizationId && userId) {
+            const user = await db.getUserById(userId);
+            organizationId = user?.organizationId || user?.organization_id;
+        }
+        if (!organizationId) throw new Error("Organization ID could not be determined for role sync.");
+        return discord.syncDiscordRoles(organizationId);
     },
-    'admin:sync_all_member_roles': () => db.syncAllMemberRoles(),
-    'admin:sync_user_roles': ({ targetUserId }: SyncUserRolesPayload) => db.syncUserRoles(targetUserId, { bypassCooldown: true }),
-    'admin:update_rank_mapping': async ({ discordRoleId, rankId, roleId, user }: UpdateRankMappingPayload) => {
+    // A server run, one per org under its lease, answered at once; the dialog reads its counts (lib/db/memberRolesSync.ts).
+    'admin:sync_all_member_roles': ({ organizationId }: OrgScopedPayload) => startMemberRolesSync(organizationId as string),
+    'admin:member_sync_status': async ({ organizationId }: OrgScopedPayload) => memberRolesSyncStatus(organizationId as string),
+    'admin:stop_member_sync': async ({ organizationId }: OrgScopedPayload) => stopMemberRolesSync(organizationId as string),
+    'admin:sync_user_roles': ({ targetUserId, organizationId }: SyncUserRolesPayload) => db.syncUserRoles(targetUserId, organizationId, { bypassCooldown: true }),
+    'admin:update_rank_mapping': async ({ discordRoleId: sentRoleId, rankId, organizationId, roleId, user }: UpdateRankMappingPayload) => {
+        // One form of the id for the check and the write: the writer trims it, so one sent with spaces would be looked up as
+        // a role with no mapping and then written over the one that has.
+        const discordRoleId = typeof sentRoleId === 'string' ? sentRoleId.trim() : sentRoleId;
         // When a roleId is being written, gate by assertCanAssignRole — a
         // Discord-role → platform-role mapping is an indirect role-write path
         // (the next sync escalates anyone holding the Discord role).
-        // assertRoleIsMappable additionally refuses the two roles the mapping
-        // dropdown has never offered: Client (shadows every other mapping on the
-        // account and pins its holder off the ladder) and Admin (a standing
-        // escalation primitive administered outside this app — assertCanAssignRole
-        // only blocks that for NON-Admin actors). Clearing a mapping (no rankId and
-        // no roleId) is untouched.
         if (roleId) {
-            await db.assertRoleIsMappable(roleId);
-            await db.assertCanAssignRole(user, parseInt(roleId.toString()));
+            await db.assertCanAssignRole(user, parseInt(roleId.toString()), organizationId);
+        } else if (!permissionSatisfied(user?.permissions, 'admin:user:update_role')
+            && (await db.rankMappingSetOf(discordRoleId, organizationId)) !== null) {
+            // A write without a set nulls the stored one (updateRankMapping writes both columns), so a rank change or a
+            // clear on a role that hands out a permission set is taking that set away — the set-mapper's to do, never a
+            // rank-only editor's (a stale Discord-page card, or a request posted without roleId).
+            throw refusedDenial('This Discord role hands out a permission set, so changing it needs admin:user:update_role.', {
+                auditEvent: 'authz.denied',
+                fields: { actorUserId: user?.id, organizationId },
+            });
         }
-        return db.updateRankMapping(discordRoleId, rankId, roleId);
+        // The writer goes on the row: the Discord sync moves nobody's role through it that this member could not move
+        // themselves, nor this member at all (lib/db/users.ts judgeMappedRoleMove).
+        return db.updateRankMapping(discordRoleId, rankId, organizationId, roleId, user?.id);
     },
-    'admin:add_role': ({ roleData }: AddRolePayload) => db.addRole(roleData),
-    'admin:update_role': ({ roleData }: UpdateRolePayload) => db.updateRole(roleData),
-    'admin:delete_role': async ({ roleId }: DeleteRolePayload) => {
-        const { data: role, error } = await db.supabase.from('roles').select('name, is_system').eq('id', roleId).single();
-        if (error || !role) throw new Error('Role not found');
-        if (role.is_system) {
-            throw new Error('Cannot delete protected system roles.');
-        }
-        return db.deleteRole(roleId);
-    },
-    'admin:get_role_details': ({ roleId }: GetRoleDetailsPayload) => db.getRoleDetails(roleId),
-    'admin:update_role_permissions': async ({ roleId, permissionNames, user }: UpdateRolePermissionsPayload) => {
-        // The Client role's permission set is code-owned. The predicate coerces the
-        // id and fails CLOSED on an unresolvable system role — the `if (sysRoles.client
-        // && …)` shape it replaces silently LIFTED the lock on a getSystemRoles read
-        // fault, which is the one state where it matters most. updateRolePermissions
-        // asserts the same predicate, so the two cannot drift.
-        await db.assertRoleIsNotClient(roleId);
-        // Privilege-escalation guard: a non-Admin role manager must not grant
-        // permissions they lack (e.g. admin:access) or edit a role at/above their tier.
-        await db.assertCanManageRolePermissions(user, roleId, permissionNames);
-        return db.updateRolePermissions(roleId, permissionNames);
-    },
+    'admin:add_role': ({ roleData, organizationId }: AddRolePayload) => db.addRole(roleData, organizationId),
+    'admin:update_role': ({ roleData, organizationId }: UpdateRolePayload) => db.updateRole(roleData, organizationId),
+    // deleteRole refuses a system role and a role any live member still holds.
+    'admin:delete_role': ({ roleId, organizationId }: DeleteRolePayload) => db.deleteRole(roleId, organizationId),
+    // The roles editor (lib/db/rolesEditor.ts). Every one is admin:config:roles; the reads name
+    // members by display name only and never name a Client.
+    'admin:get_role_details': ({ roleId, organizationId }: GetRoleDetailsPayload) => db.getRoleDetails(roleId, organizationId),
+    'admin:get_roles_overview': ({ organizationId }: OrgScopedPayload) => db.getRolesOverview(organizationId),
+    'admin:preview_role_permissions': ({ roleId, permissionNames, organizationId, user }: PreviewRolePermissionsPayload) =>
+        db.previewRolePermissions({ organizationId, roleId, permissionNames, actor: user }),
+    'admin:test_role_change': ({ roleId, permissionNames, targetUserId, permissions, organizationId }: TestRoleChangePayload) =>
+        db.testRoleChange({ organizationId, roleId, permissionNames, targetUserId, permissions }),
+    // The one write path: the Client lock (audited), unknown names, the escalation guard, a stale
+    // editor (409 STALE_PREVIEW) and the zero-holder rule (409 ZERO_HOLDER) are all enforced
+    // inside, in that order, against a freshly read matrix.
+    'admin:update_role_permissions': ({ roleId, permissionNames, baseVersion, organizationId, user }: UpdateRolePermissionsPayload) =>
+        db.updateRolePermissions(roleId, permissionNames, organizationId, { actor: user, baseVersion }),
+    // The org's office grant policy (lib/db/officeGrantPolicy.ts): both on admin:config:roles (never office-grantable),
+    // refused to a Client by the system Client ROLE ID (CLIENT_DENIED_ACTIONS). The read is the `office_grant_policy`
+    // subset. The preview names who would gain or lose which permission through which office; the write is validated
+    // the same way, a compare-and-set on baseVersion (409 STALE_PREVIEW), one audit, the fan-out.
+    'admin:preview_office_grant_policy': ({ grantsEnabled, released, organizationId, user }: OfficeGrantPolicyPayload) =>
+        db.previewOfficeGrantPolicy({ organizationId, grantsEnabled, released, actor: user }),
+    'admin:update_office_grant_policy': ({ grantsEnabled, released, baseVersion, organizationId, user }: OfficeGrantPolicyPayload) =>
+        db.updateOfficeGrantPolicy({ organizationId, grantsEnabled, released, baseVersion, actor: user }),
 
     // --- OTHER CONFIG ---
+    // A type's name is cleaned and bound to what the filing door accepts (lib/db/requests.ts offeredServiceTypeOf: 200), so a
+    // type the form offers can always be filed. An update that names no name keeps the one it has.
     'admin:add_service_type': (data: ServiceTypePayload) => {
         validateDiscordChannelIdField(data);
-        return db.addServiceType(data);
+        const name = cleanDisplayName(data.name, 4096);
+        if (!name) throw new BadRequest('A service type needs a name.');
+        if (name.length > 200) throw new BadRequest('A service type name is 200 characters at most.');
+        return db.addServiceType({ ...data, name }, data.organizationId);
     },
     'admin:update_service_type': (data: ServiceTypePayload) => {
         validateDiscordChannelIdField(data);
-        return db.updateServiceType(data);
+        if (data.name === undefined) return db.updateServiceType(data, data.organizationId);
+        const name = cleanDisplayName(data.name, 4096);
+        if (!name) throw new BadRequest('A service type needs a name.');
+        if (name.length > 200) throw new BadRequest('A service type name is 200 characters at most.');
+        return db.updateServiceType({ ...data, name }, data.organizationId);
     },
-    'admin:delete_service_type': ({ id }: DeleteServiceTypePayload) => db.deleteServiceType(id),
+    'admin:delete_service_type': ({ id, organizationId }: DeleteServiceTypePayload) => db.deleteServiceType(id, organizationId),
 
-    'admin:update_clearance': ({ id, name, description }: UpdateClearancePayload) => db.updateSecurityClearance(id, name, description),
-    'admin:add_marker': ({ name, code, description, syncRestricted }: AddMarkerPayload) => db.addLimitingMarker(name, code, description, syncRestricted),
-    'admin:update_marker': ({ id, name, code, description, syncRestricted }: UpdateMarkerPayload) => db.updateLimitingMarker(id, name, code, description, syncRestricted),
-    'admin:delete_marker': ({ id }: DeleteMarkerPayload) => db.deleteLimitingMarker(id),
+    'admin:update_clearance': ({ id, name, description, organizationId }: UpdateClearancePayload) => db.updateSecurityClearance(id, name, description, organizationId),
+    'admin:add_marker': ({ name, code, description, syncRestricted, organizationId }: AddMarkerPayload) => db.addLimitingMarker(name, code, description, syncRestricted, organizationId),
+    'admin:update_marker': ({ id, name, code, description, syncRestricted, organizationId }: UpdateMarkerPayload) => db.updateLimitingMarker(id, name, code, description, syncRestricted, organizationId),
+    'admin:delete_marker': ({ id, organizationId }: DeleteMarkerPayload) => db.deleteLimitingMarker(id, organizationId),
 
-    'admin:add_tool': ({ toolData }: AddToolPayload) => db.addExternalTool(toolData),
-    'admin:update_tool': ({ toolData }: UpdateToolPayload) => db.updateExternalTool(toolData),
-    'admin:delete_tool': ({ toolId }: DeleteToolPayload) => db.deleteExternalTool(toolId),
-    'admin:reorder_tool': ({ toolId, sortOrder }: ReorderToolPayload) => db.reorderExternalTool(toolId, sortOrder),
+    'admin:list_tool_audiences': () => db.listToolAudiences(),
+    'admin:add_tool': ({ toolData, organizationId }: AddToolPayload) => db.addExternalTool(toolData, organizationId),
+    'admin:update_tool': ({ toolData, organizationId }: UpdateToolPayload) => db.updateExternalTool(toolData, organizationId),
+    'admin:delete_tool': ({ toolId, organizationId }: DeleteToolPayload) => db.deleteExternalTool(toolId, organizationId),
+    'admin:reorder_tool': ({ toolId, sortOrder, organizationId }: ReorderToolPayload) => db.reorderExternalTool(toolId, sortOrder, organizationId),
 
-    'admin:add_radio_channel': (channelData: RadioChannelPayload) => db.addRadioChannel(channelData),
-    'admin:update_radio_channel': ({ id, name, color }: UpdateRadioChannelPayload) => db.updateRadioChannel(id, name, color),
-    'admin:delete_radio_channel': ({ channelId }: DeleteRadioChannelPayload) => db.deleteRadioChannel(channelId),
-
-    // --- LOCATIONS ---
-    'admin:add_location': ({ name, type, parent_id }: AddLocationPayload) => db.addLocation({ name, type, parent_id }),
-    'admin:update_location': ({ id, name, type, parent_id }: UpdateLocationPayload) => db.updateLocation({ id, name, type, parent_id }),
-    'admin:delete_location': ({ locationId }: DeleteLocationPayload) => db.deleteLocation(locationId),
-    'admin:seed_default_locations': () => db.seedDefaultLocations(),
+    // ALIASES onto the net writers (api/actions/comms.ts) for 16.0, removed in 16.1, so a client cached
+    // across the deploy keeps working. The server mints the slug from the name (the sent `id` is ignored),
+    // `color` and `sort_order` are no longer written (no per-net hue; comms:reorder_nets owns the order),
+    // and a delete is refused while the net is the start net or a unit links to it. Client-refused like
+    // the namespace they alias (CLIENT_DENIED_ACTIONS, api/services.ts).
+    'admin:add_radio_channel': async ({ organizationId, userId, name }: RadioChannelPayload) => {
+        const created = await createNetAction({ organizationId, userId, name, carrier: 'livekit' });
+        return { id: created.channelSlug, key: created.key };
+    },
+    'admin:update_radio_channel': ({ organizationId, userId, id, name }: UpdateRadioChannelPayload) =>
+        updateNetAction({ organizationId, userId, key: typeof id === 'string' ? `channel:${id}` : undefined, patch: { name } }),
+    'admin:delete_radio_channel': ({ organizationId, channelId }: DeleteRadioChannelPayload) =>
+        deleteNetAction({ organizationId, key: typeof channelId === 'string' ? `channel:${channelId}` : undefined }),
 
     // --- DB MAINTENANCE ---
-    // Genuine-Admin gate on the whole family (load-bearing fail-closed backstop to
-    // the admin:db:destroy perm enforced by the dispatcher): check is a count oracle
-    // over read-gated domains, repair re-seeds RBAC / promotes an Admin, prune
-    // issues raw mass DELETEs, and the two module resets delete every treasury /
-    // quartermaster row outright. None may be triggered by a non-Admin (e.g.
-    // Dispatcher).
-    'admin:db:check': async ({ user }: DbMaintenancePayload) => { await assertAdminRoleFresh(user); return db.runDatabaseHealthCheck(); },
-    'admin:db:repair': async ({ user }: DbMaintenancePayload) => { await assertAdminRoleFresh(user); return db.repairDatabase(); },
-    'admin:db:prune': async ({ user, retentionDays, targets }: DbPrunePayload) => { await assertAdminRoleFresh(user); return db.pruneDatabaseData(retentionDays, targets); },
-    // Re-encrypt every at-rest secret under the CURRENT SECRETS_ENCRYPTION_KEY, so the
-    // previous key can be removed from the environment. Same genuine-Admin bar as the rest
-    // of this family. Values that decrypt under NEITHER key are counted and SKIPPED, never
-    // written back — a rotation tool must not be able to destroy the credentials it was
-    // pointed at.
-    'admin:db:rotate_secrets': async ({ user }: DbMaintenancePayload) => {
-        await assertAdminRoleFresh(user);
-        const result = await db.rotateSecretsEncryption();
-        // Structural guard, same shape as the dispatcher's auditDenial: `void` protects a
-        // caller from a REJECTED promise, not from an absent export in a partial test double.
-        // A failed audit write must never fail the rotation that already happened.
-        try {
-            void db.recordSecurityEvent({
-                event: result.failed > 0 ? 'secrets.rotation.incomplete' : 'secrets.rotation.completed',
-                action: 'admin:db:rotate_secrets',
-                actorUserId: user?.id ?? null,
-                outcome: 'allowed',
-                details: { ...result },
-            });
-        } catch { /* audit is best-effort; it must never fail the operation */ }
-        return result;
-    },
-    // These two carried NO guard at all — only the dispatcher's map entry, and that
-    // entry was the domain perm rather than the family's high bar, so the comment
-    // above was false for exactly the two rawest DELETEs in it. Both bars now apply.
-    'admin:db:reset_finances': ({ user }: DbMaintenancePayload) => { assertDomainResetPerm(user, 'finance:manage'); return db.resetFinancesData(); },
-    'admin:db:reset_quartermaster': ({ user }: DbMaintenancePayload) => { assertDomainResetPerm(user, 'qm:manage'); return db.resetQuartermasterData(); },
-    // Danger Zone. userId is the dispatcher-injected acting admin (ACTOR_ID_FIELDS),
-    // never client-supplied — full_reset restores exactly that account. The typed
-    // confirmation phrase is validated HERE (server-side) — never trust the
-    // browser-only gate — and the action requires the genuine Admin role in
-    // addition to the admin:db:destroy perm enforced by the dispatcher.
-    'admin:db:full_reset': ({ userId, user, confirmPhrase }: DangerZonePayload & { userId: number }) => {
-        assertDangerZone(user, confirmPhrase, 'RESET');
-        return db.fullResetOrg(userId);
-    },
-    'admin:db:full_wipe': ({ user, confirmPhrase }: DangerZonePayload) => {
-        assertDangerZone(user, confirmPhrase, 'WIPE EVERYTHING');
-        return db.fullWipeOrg();
-    },
-
-    // --- Maintenance mode + force-logout (org-wide operational settings) ---
-    'admin:get_platform_settings': () => db.getPlatformSettings(),
-    'admin:update_platform_settings': async ({ user, maintenanceMode, maintenanceMessage }: { user?: AdminActor; maintenanceMode?: boolean; maintenanceMessage?: string }) => {
-        // Genuine-Admin gate: enabling maintenance mode locks out every non-Admin
-        // (including the actor) until a true Admin lifts it — a non-Admin must never
-        // be able to trigger that irreversible-to-them lockout.
-        await assertAdminRoleFresh(user);
-        const patch: Record<string, unknown> = {};
-        if (maintenanceMode !== undefined) patch.maintenance_mode = !!maintenanceMode;
-        if (maintenanceMessage !== undefined) patch.maintenance_message = String(maintenanceMessage);
-        return db.updatePlatformSettings(patch);
-    },
-    // Timestamp is set server-side (now) so a client can't backdate it; tokens
-    // issued before it are 401'd by the dispatcher/read-path enforcement. Advancing
-    // it kills EVERY live session platform-wide — genuine Admin only.
-    'admin:force_logout_all': async ({ user }: { user?: AdminActor }) => {
-        await assertAdminRoleFresh(user);
-        return db.updatePlatformSettings({ force_logout_timestamp: new Date().toISOString() });
-    },
-    // Revoke ONE user's live sessions (compromised/leaked token) without removing
-    // the account. targetUserId is a target-identity field (not actor-forced).
-    'admin:revoke_user_sessions': ({ targetUserId }: { targetUserId: number }) => db.revokeUserSessions(targetUserId),
-
-    // --- Optional module toggles (warehouse/quartermaster/finances/leaderboard/
-    // externalTools) — local on/off switches stored in the 'orgFeatures' blob,
-    // read back via getMainState → orgMeta.features. (Government has its own
-    // admin:update_governments_config path.)
-    'admin:update_features': ({ patch }: { patch: Record<string, unknown> }) => db.updateOrgFeatures(patch || {}),
-
-    // --- ORG IMPORT (self-hosted bootstrap from a hosted org export) ---
-    // One-time ingest of the customer-portal NDJSON export. The importer refuses
-    // if this instance already has org data; the actor is irrelevant (import is
-    // not attributed). The raw NDJSON is parsed/validated server-side.
-    'admin:import_org': async ({ ndjson }: ImportOrgPayload) => {
-        if (typeof ndjson !== 'string' || ndjson.trim().length === 0) {
-            throw new Error('No import data provided.');
-        }
-        // Hard cap to avoid OOM on a hostile payload (~64 MB of text).
-        if (ndjson.length > 64 * 1024 * 1024) {
-            throw new Error('Import file too large (max 64 MB).');
-        }
-        return db.importOrgData(ndjson);
-    },
+    // All four actions below are scoped to the caller's organization.
+    // organizationId is FORCED onto the payload by the dispatcher in api/services.ts
+    // (the "Inject Context into Payload" write plus the PAYLOAD INJECTION block) from
+    // the server-resolved request context, overwriting any client-supplied value; and
+    // because `admin:` is a PROTECTED_PREFIXES namespace a non-TENANT context is
+    // denied before dispatch, so the value here is always the subdomain-resolved
+    // tenant org — the DB function will throw if it's missing (defense in depth
+    // against any caller that forgets to pass it).
+    'admin:db:check': ({ organizationId }: OrgScopedPayload) => db.runDatabaseHealthCheck(organizationId),
+    // The steps that change who holds which permissions run only for the system Admin role (the forced actor).
+    'admin:db:repair': ({ organizationId, userId }: OrgScopedPayload & { userId: number }) => db.repairDatabase(organizationId, { id: userId }),
+    // `admin:db:prune` is RETIRED. Deleting old records is admin:data_purge (api/actions/console.ts).
 };

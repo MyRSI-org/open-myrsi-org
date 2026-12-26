@@ -1,5 +1,5 @@
 
-import React, { createContext, use, useState, useCallback, useEffect, useRef } from 'react';
+import React, { createContext, use, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { debugLog } from '../lib/debugLog';
 
 // ── Types ──
@@ -35,7 +35,6 @@ interface DevicePTTContextType {
     bindHID: () => Promise<void>;
     cancelBinding: () => void;
     unpair: () => void;
-    subscribePTT: (cb: (active: boolean) => void) => () => void;
 }
 
 const STORAGE_KEY = 'devicePTTBinding';
@@ -51,12 +50,18 @@ function loadBinding(): PTTBinding | null {
     }
 }
 
+// The binding is this browser's (with the key and the stack): storage that refuses — a private window, a full
+// quota — costs the member a re-bind next time, never the binding they are using now.
 function saveBinding(binding: PTTBinding) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(binding));
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(binding));
+    } catch { /* kept for this session only */ }
 }
 
 function clearBinding() {
-    localStorage.removeItem(STORAGE_KEY);
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+    } catch { /* nothing kept to clear */ }
 }
 
 function extractReportData(dataView: DataView): Uint8Array {
@@ -80,32 +85,19 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const isSupported = hasGamepadAPI || hasWebHID;
 
     const [isPTTActive, setIsPTTActive] = useState(false);
-    // PTT edge pub/sub: consumers register a handler that runs on each press/
-    // release EDGE, instead of watching isPTTActive in an effect (which would be
-    // a set-state-in-effect). The isPTTActive STATE is retained for render
-    // consumers (e.g. RadioWidget ACTIVE/IDLE dot). The edge dedupe here
-    // replaces each consumer's former prevHIDPTTRef guard.
-    const pttSubscribersRef = useRef(new Set<(active: boolean) => void>());
-    const lastPTTRef = useRef(false);
-    const setPTT = useCallback((active: boolean) => {
-        if (lastPTTRef.current === active) return; // edge dedupe
-        lastPTTRef.current = active;
-        setIsPTTActive(active);
-        pttSubscribersRef.current.forEach(cb => cb(active));
-    }, []);
-    const subscribePTT = useCallback((cb: (active: boolean) => void) => {
-        pttSubscribersRef.current.add(cb);
-        return () => { pttSubscribersRef.current.delete(cb); };
-    }, []);
-    const [pairedDeviceName, setPairedDeviceName] = useState<string | null>(() => {
-        const b = loadBinding();
-        if (!b) return null;
-        return b.type === 'gamepad' ? b.gamepadId : b.type === 'hid' ? (b.deviceName || null) : null;
-    });
-    const [boundButtonLabel, setBoundButtonLabel] = useState<string | null>(() => {
-        const b = loadBinding();
-        return b ? formatBindingLabel(b) : null;
-    });
+    // Restored binding is read once at mount (was loaded inside a mount effect);
+    // the derived display state is seeded via lazy initializers rather than a
+    // setState-in-effect.
+    const [restoredBinding] = useState<PTTBinding | null>(() => loadBinding());
+    const [pairedDeviceName, setPairedDeviceName] = useState<string | null>(() =>
+        restoredBinding
+            ? (restoredBinding.type === 'gamepad' ? restoredBinding.gamepadId
+                : restoredBinding.type === 'hid' ? (restoredBinding.deviceName || null) : null)
+            : null,
+    );
+    const [boundButtonLabel, setBoundButtonLabel] = useState<string | null>(() =>
+        restoredBinding ? formatBindingLabel(restoredBinding) : null,
+    );
     const [isBinding, setIsBinding] = useState(false);
     const [bindingPrompt, setBindingPrompt] = useState<string | null>(null);
     const [bindingError, setBindingError] = useState<string | null>(null);
@@ -137,10 +129,10 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             const gamepads = navigator.getGamepads();
             const gp = gamepads[binding.gamepadIndex];
             if (gp && gp.buttons[binding.buttonIndex]) {
-                setPTT(gp.buttons[binding.buttonIndex].pressed);
+                setIsPTTActive(gp.buttons[binding.buttonIndex].pressed);
             }
         }, GAMEPAD_POLL_MS);
-    }, [stopGamepadPoll, setPTT]);
+    }, [stopGamepadPoll]);
 
     // Start binding-mode gamepad polling: detect which button is pressed
     const startGamepadBindingPoll = useCallback(() => {
@@ -167,6 +159,7 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 for (let bi = 0; bi < gp.buttons.length; bi++) {
                     if (bi >= baseline.length) continue;
                     if (gp.buttons[bi].pressed && !baseline[bi]) {
+                        // This button was just pressed — bind it
                         const binding: GamepadBinding = {
                             type: 'gamepad',
                             gamepadIndex: gi,
@@ -269,9 +262,9 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
         if (data.length > binding.byteIndex) {
             const pressed = (data[binding.byteIndex] & binding.bitMask) !== 0;
-            setPTT(pressed);
+            setIsPTTActive(pressed);
         }
-    }, [setPTT]);
+    }, []);
 
     const cleanupHIDDevice = useCallback(() => {
         if (hidDeviceRef.current) {
@@ -395,9 +388,11 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     // ── Restore saved binding on mount ──
     useEffect(() => {
-        const binding = loadBinding();
+        const binding = restoredBinding;
         if (!binding) return;
 
+        // Display state (pairedDeviceName/boundButtonLabel) is seeded by the lazy
+        // initializers above; this effect only runs the reconnect side-effects.
         bindingRef.current = binding;
 
         if (binding.type === 'gamepad' && hasGamepadAPI) {
@@ -428,7 +423,7 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             }
             cleanupHIDDevice();
         };
-    }, [hasGamepadAPI, hasWebHID, startGamepadNormalPoll, openHIDDevice, cleanupHIDDevice]);
+    }, [restoredBinding, hasGamepadAPI, hasWebHID, startGamepadNormalPoll, openHIDDevice, cleanupHIDDevice]);
 
     // ── Gamepad connect/disconnect events ──
     useEffect(() => {
@@ -455,7 +450,7 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             if (hidDeviceRef.current && event.device === hidDeviceRef.current) {
                 hidDeviceRef.current = null;
                 setPairedDeviceName(prev => prev ? `${prev} (disconnected)` : null);
-                setPTT(false);
+                setIsPTTActive(false);
             }
         };
 
@@ -475,7 +470,7 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             navigator.hid.removeEventListener('connect', onConnect);
             navigator.hid.removeEventListener('disconnect', onDisconnect);
         };
-    }, [hasWebHID, openHIDDevice, setPTT]);
+    }, [hasWebHID, openHIDDevice]);
 
     // ── Shared actions ──
     const cancelBinding = useCallback(() => {
@@ -505,13 +500,14 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         clearBinding();
         setPairedDeviceName(null);
         setBoundButtonLabel(null);
-        setPTT(false);
+        setIsPTTActive(false);
         setIsBinding(false);
         setBindingPrompt(null);
         setBindingError(null);
-    }, [stopGamepadPoll, cleanupHIDDevice, setPTT]);
+    }, [stopGamepadPoll, cleanupHIDDevice]);
 
-    const value: DevicePTTContextType = {
+    // The value changes only when the pairing or the press does (every action is a stable callback).
+    const value = useMemo<DevicePTTContextType>(() => ({
         isSupported,
         isPTTActive,
         pairedDeviceName,
@@ -523,8 +519,7 @@ export const HIDPTTProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         bindHID,
         cancelBinding,
         unpair,
-        subscribePTT,
-    };
+    }), [isSupported, isPTTActive, pairedDeviceName, boundButtonLabel, isBinding, bindingPrompt, bindingError, bindGamepad, bindHID, cancelBinding, unpair]);
 
     return <HIDPTTContext value={value}>{children}</HIDPTTContext>;
 };

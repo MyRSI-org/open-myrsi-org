@@ -1,10 +1,14 @@
-
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ServiceRequestStatus, HydratedServiceRequest } from '../../types';
+import { useAuth } from '../../contexts/AuthContext';
 import { useRequests } from '../../contexts/RequestsContext';
-
-import WindowFrame from '../layout/WindowFrame';
-import { useNotification } from '../../contexts/NotificationContext';
+import { Modal, ActionButton, Field, Select, TextInput, TextArea, Segmented, StatusChip, refusalWords } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
+import {
+    allowedTransitions, canTransition, needsReason, requestWord,
+    COMPLETED_STATUSES, STAND_DOWN_REASON_MAX,
+} from '../../lib/requestStates';
+import { hasReputation } from '../../lib/reputation';
 
 interface UpdateRequestModalProps {
     isOpen: boolean;
@@ -12,187 +16,248 @@ interface UpdateRequestModalProps {
     request: HydratedServiceRequest;
 }
 
-const completionStatuses = [
-    ServiceRequestStatus.Success,
-    ServiceRequestStatus.Failed,
-    ServiceRequestStatus.Aborted,
-    ServiceRequestStatus.GameError,
-];
+const EYEBROW = 'Service request';
 
-interface RepButtonProps {
-    value: number;
-    label: string;
-    icon: React.ReactNode;
-    activeClass: string;
-    repChange: number;
-    isLoading: boolean;
-    onSelect: (value: number) => void;
-}
+/**
+ * The option text for a stored status. `requestWord` folds the three stand-downs into one
+ * word and Failed/GameError into another, which is right on a row and wrong in a menu —
+ * a dispatcher choosing between Cancelled and Refused needs to see both. The VALUE stays
+ * the enum; only the label is spelled out.
+ */
+const moveLabel = (s: ServiceRequestStatus): string => {
+    switch (s) {
+        case ServiceRequestStatus.Triaged: return 'Triaged';
+        case ServiceRequestStatus.Accepted: return 'Accepted';
+        case ServiceRequestStatus.InProgress: return 'En route';
+        case ServiceRequestStatus.Success: return 'Completed';
+        case ServiceRequestStatus.Failed: return 'Failed';
+        case ServiceRequestStatus.GameError: return 'Failed · game error';
+        case ServiceRequestStatus.Cancelled: return 'Stood down · cancelled';
+        case ServiceRequestStatus.Refused: return 'Stood down · refused';
+        case ServiceRequestStatus.Aborted: return 'Stood down · aborted';
+        default: return s;
+    }
+};
 
-const RepButton: React.FC<RepButtonProps> = ({ value, label, icon, activeClass, repChange, isLoading, onSelect }) => (
-    <button
-        type="button"
-        onClick={() => onSelect(value)}
-        disabled={isLoading}
-        className={`flex-1 flex flex-col items-center justify-center p-3 rounded-xl border transition-all disabled:opacity-50 ${repChange === value ? activeClass : 'border-slate-700 bg-slate-900/50 text-slate-500 hover:border-slate-600 hover:text-slate-300'}`}
-    >
-        <div className={`text-xl mb-1 ${repChange === value ? 'text-white' : ''}`}>{icon}</div>
-        <span className="text-[10px] font-black uppercase tracking-wider">{label}</span>
-    </button>
-);
+const CONDUCT_OPTIONS = [
+    { value: '1', label: 'Positive' },
+    { value: '0', label: 'Neutral' },
+    { value: '-1', label: 'Negative' },
+] as const;
 
+/**
+ * The manual status move. The menu is `allowedTransitions(current)` and nothing else —
+ * the same table the server refuses against, so the modal can never offer a move the
+ * server would throw on. A stand-down reveals a REQUIRED reason (the client reads it;
+ * "never stand down without a reason, or silently"); a completion reveals the outcome
+ * fields and goes through `completeRequest`, which is the only path that carries the
+ * conduct nudge to the server — the pre-v16 modal collected it and
+ * `request:update_status` dropped it on the floor.
+ */
 const UpdateRequestModal: React.FC<UpdateRequestModalProps> = ({ isOpen, onClose, request }) => {
-    const { updateRequestStatus } = useRequests();
-    const { addToast } = useNotification();
-    const [status, setStatus] = useState(request.status);
+    const discardQuestion = useDiscardQuestion();
+    const { currentUser } = useAuth();
+    const { updateRequestStatus, completeRequest } = useRequests();
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const [status, setStatus] = useState<ServiceRequestStatus | ''>('');
     const [notes, setNotes] = useState('');
+    const [reason, setReason] = useState('');
     const [uecEarned, setUecEarned] = useState(request.uecEarned?.toString() || '');
     const [medigelConsumed, setMedigelConsumed] = useState(request.medigelConsumed?.toString() || '');
     const [repChange, setRepChange] = useState<number>(0);
     const [isLoading, setIsLoading] = useState(false);
 
-    const isCompletion = completionStatuses.includes(status);
-
-    // Form-reset when the modal opens. React-documented "adjust state during render"
-    // pattern (previous-value tracker): re-seed the user-editable fields only on the
-    // closed -> open transition, exactly as the prior open-reset effect did. Reading
-    // request.* only here (not on every render) preserves the original behavior of NOT
-    // clobbering the user's in-progress edits when a realtime row update arrives while
-    // the modal is open.
-    const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
-    if (isOpen !== prevIsOpen) {
-        setPrevIsOpen(isOpen);
-        if (isOpen) {
-            setStatus(request.status);
-            setNotes('');
-            setUecEarned(request.uecEarned?.toString() || '');
-            setMedigelConsumed(request.medigelConsumed?.toString() || '');
-            setRepChange(0);
-            setIsLoading(false);
-        }
+    // Re-sync the form when the host hands this mounted modal a different request. The
+    // dialog's backdrop stops the list being clicked now, but `selectedRequest` is one slot
+    // shared with the detail view; tracked by id so a realtime update to the SAME row does
+    // not clobber in-progress edits.
+    const [prevRequestId, setPrevRequestId] = useState(request.id);
+    if (request.id !== prevRequestId) {
+        setPrevRequestId(request.id);
+        setStatus('');
+        setNotes('');
+        setReason('');
+        setUecEarned(request.uecEarned?.toString() || '');
+        setMedigelConsumed(request.medigelConsumed?.toString() || '');
+        setRepChange(0);
+        setIsLoading(false);
     }
 
-    const handleSubmit = useCallback(async (e: React.FormEvent) => {
-        e.preventDefault();
+    const moves = allowedTransitions(request.status);
+    const isCompletion = status !== '' && COMPLETED_STATUSES.includes(status);
+    // "Client conduct" only on a Client's request: the server sends a client's score only for a
+    // filer on the Client role, and ignores the nudge for anyone else or an ad-hoc client.
+    const showConduct = isCompletion && hasReputation(request.client?.reputation);
+    const isStandDown = status !== '' && needsReason(status);
+    const trimmedReason = reason.trim();
+    const reasonOk = trimmedReason.length > 0 && trimmedReason.length <= STAND_DOWN_REASON_MAX;
+    const legal = status !== '' && canTransition(request.status, status);
+    const canSubmit = legal && (!isStandDown || reasonOk) && (!isCompletion || !!currentUser) && !isLoading;
+    const dirty = status !== '' || notes !== '' || reason !== '' || repChange !== 0
+        || uecEarned !== (request.uecEarned?.toString() || '')
+        || medigelConsumed !== (request.medigelConsumed?.toString() || '');
 
-        let report;
-        if (isCompletion) {
-            report = {
-                uecEarned: Number(uecEarned) || 0,
-                medigelConsumed: request.serviceType === 'Rescue' ? (Number(medigelConsumed) || 0) : undefined,
-                clientReputationChange: repChange
-            };
-        }
-
+    const handleSubmit = useCallback(async () => {
+        // The guard is re-run here, not only on the button: Enter in a field submits the form.
+        if (status === '' || !canSubmit) return;
+        if (isCompletion && !currentUser) return;
+        const note = notes.trim() || undefined;
         setIsLoading(true);
+        setRefusal(null);
         try {
-            await updateRequestStatus(request.id, status, notes.trim(), report);
+            if (isCompletion && currentUser) {
+                await completeRequest(request.id, {
+                    outcome: status,
+                    notes: note,
+                    uecEarned: Number(uecEarned) || 0,
+                    medigelConsumed: request.serviceType === 'Rescue' ? (Number(medigelConsumed) || 0) : undefined,
+                    clientReputationChange: showConduct ? repChange : 0,
+                }, currentUser.id);
+            } else if (isStandDown) {
+                await updateRequestStatus(request.id, status, note, undefined, trimmedReason);
+            } else {
+                await updateRequestStatus(request.id, status, note);
+            }
             onClose();
         } catch (err) {
-            console.error("Failed to update status:", err);
-            addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while updating the status. Please try again." });
+            setRefusal(refusalWords(err, 'Status was not changed. Try again.'));
             setIsLoading(false);
         }
+    }, [canSubmit, status, notes, isCompletion, isStandDown, currentUser, completeRequest, updateRequestStatus, request.id, request.serviceType, uecEarned, medigelConsumed, repChange, showConduct, trimmedReason, onClose]);
 
-    }, [request, status, notes, updateRequestStatus, isCompletion, uecEarned, medigelConsumed, repChange, onClose, addToast]);
+    const shortId = request.id.split('-')[1] ?? request.id;
+    const primaryLabel = isCompletion ? 'Complete' : isStandDown ? 'Stand down' : 'Update status';
 
-    const inputClass = "w-full bg-slate-950/50 border border-slate-700 rounded-lg p-2.5 text-white text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500/50 outline-hidden transition-all";
-    const labelClass = "block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5";
+    // A closed request has no moves. Nothing to submit, so no submit — the body says why.
+    if (moves.length === 0) {
+        return (
+            <Modal
+                open={isOpen}
+                onClose={onClose}
+                eyebrow={EYEBROW}
+                title="Update status"
+                consequence={`REF-${shortId} · ${request.serviceType}`}
+                footer={<ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>}
+            >
+                <div className="flex items-center gap-2">
+                    <StatusChip word={requestWord(request)} size="sm" />
+                    <span className="text-mute">This request is closed. Nothing moves from here.</span>
+                </div>
+            </Modal>
+        );
+    }
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Update Status"
-            subtitle="Manual Log Entry"
-            icon="fa-solid fa-pen-to-square"
-            color="amber"
-            width="max-w-lg"
+            eyebrow={EYEBROW}
+            title="Update status"
+            consequence={`REF-${shortId} · ${request.serviceType}`}
+            tone={isStandDown ? 'warn' : 'info'}
+            dirty={dirty}
+            confirmDiscard={discardQuestion}
+            onSubmit={() => { void handleSubmit(); }}
+            busy={isLoading}
+            refusal={refusal}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton type="submit" loading={isLoading} disabled={!canSubmit}>{primaryLabel}</ActionButton>
+                </>
+            )}
         >
-            <form onSubmit={handleSubmit} className="flex flex-col h-full">
-                <div className="p-6 space-y-6">
-                    <div>
-                        <label className={labelClass}>Request Status</label>
-                        <select
-                            value={status}
-                            onChange={(e) => setStatus(e.target.value as ServiceRequestStatus)}
-                            className={inputClass}
-                            disabled={isLoading}
-                        >
-                            {Object.values(ServiceRequestStatus).map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                    </div>
-
-                    {isCompletion && (
-                        <div className="space-y-6 pt-6 border-t border-slate-800 animate-fade-in">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div>
-                                    <label className={labelClass}>UEC Earned</label>
-                                    <div className="relative">
-                                        <i className="fa-solid fa-coins absolute left-3 top-1/2 -translate-y-1/2 text-slate-600"></i>
-                                        <input
-                                            type="number"
-                                            value={uecEarned}
-                                            onChange={(e) => setUecEarned(e.target.value)}
-                                            placeholder="0"
-                                            className={`${inputClass} pl-10 font-mono`}
-                                            disabled={isLoading}
-                                        />
-                                    </div>
-                                </div>
-                                {request.serviceType === 'Rescue' && (
-                                    <div>
-                                        <label className={labelClass}>Medigel (L)</label>
-                                        <input
-                                            type="number"
-                                            step="0.1"
-                                            value={medigelConsumed}
-                                            onChange={(e) => setMedigelConsumed(e.target.value)}
-                                            placeholder="0.0"
-                                            className={`${inputClass} font-mono`}
-                                            disabled={isLoading}
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                            <div>
-                                <label className={labelClass}>Client Conduct</label>
-                                <div className="flex items-center space-x-3">
-                                    <RepButton value={1} label="Positive" icon={<i className="fa-solid fa-thumbs-up" />} activeClass="bg-green-500/20 border-green-500 text-green-400 shadow-lg shadow-green-900/20" repChange={repChange} isLoading={isLoading} onSelect={setRepChange} />
-                                    <RepButton value={0} label="Neutral" icon={<span className="font-mono text-lg font-bold">-</span>} activeClass="bg-slate-700 border-slate-500 text-white" repChange={repChange} isLoading={isLoading} onSelect={setRepChange} />
-                                    <RepButton value={-1} label="Negative" icon={<i className="fa-solid fa-thumbs-down" />} activeClass="bg-red-500/20 border-red-500 text-red-400 shadow-lg shadow-red-900/20" repChange={repChange} isLoading={isLoading} onSelect={setRepChange} />
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
-                    <div>
-                        <label className={labelClass}>
-                            {isCompletion ? 'After-Action Notes' : 'Log Entry Notes'}
-                        </label>
-                        <textarea
-                            value={notes}
-                            onChange={(e) => setNotes(e.target.value)}
-                            rows={4}
-                            placeholder={isCompletion ? "Detail the outcome of the mission..." : "Add any relevant notes for this status change..."}
-                            className={`${inputClass} resize-none`}
-                            disabled={isLoading}
-                        />
-                    </div>
+            <div className="space-y-5">
+                <div className="flex items-center gap-2">
+                    <span className="text-mute">Now</span>
+                    <StatusChip word={requestWord(request)} size="sm" />
                 </div>
 
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex justify-end gap-3 rounded-b-xl">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors" disabled={isLoading}>Cancel</button>
-                    <button
-                        type="submit"
-                        className="px-6 py-2 bg-amber-500/10 text-amber-400 border border-amber-500/50 hover:bg-amber-500/20 rounded-lg text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50"
+                <Field label="Move to" required>
+                    <Select
+                        value={status}
+                        onChange={(e) => setStatus(e.target.value as ServiceRequestStatus | '')}
                         disabled={isLoading}
                     >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Update Status'}
-                    </button>
-                </div>
-            </form>
-        </WindowFrame>
+                        <option value="">Choose the next stop</option>
+                        {moves.map(s => <option key={s} value={s}>{moveLabel(s)}</option>)}
+                    </Select>
+                </Field>
+
+                {isStandDown && (
+                    <Field
+                        label="Reason"
+                        required
+                        hint={`The client reads this. ${Math.max(0, STAND_DOWN_REASON_MAX - reason.length)} characters left.`}
+                        error={reason.length > 0 && !reasonOk ? 'A reason is one to five hundred characters.' : undefined}
+                    >
+                        <TextArea
+                            value={reason}
+                            onChange={(e) => setReason(e.target.value)}
+                            maxLength={STAND_DOWN_REASON_MAX}
+                            placeholder="Why the crew is not coming"
+                            disabled={isLoading}
+                        />
+                    </Field>
+                )}
+
+                {isCompletion && (
+                    <div className="space-y-5 pt-5 border-t border-line-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                            <Field label="UEC earned">
+                                <TextInput
+                                    type="number"
+                                    inputMode="numeric"
+                                    autoComplete="off"
+                                    min="0"
+                                    step="1"
+                                    value={uecEarned}
+                                    onChange={(e) => setUecEarned(e.target.value)}
+                                    placeholder="0"
+                                    className="font-mono"
+                                    disabled={isLoading}
+                                />
+                            </Field>
+                            {request.serviceType === 'Rescue' && (
+                                <Field label="Medigel (L)">
+                                    <TextInput
+                                        type="number"
+                                        inputMode="decimal"
+                                        autoComplete="off"
+                                        min="0"
+                                        step="0.1"
+                                        value={medigelConsumed}
+                                        onChange={(e) => setMedigelConsumed(e.target.value)}
+                                        placeholder="0.0"
+                                        className="font-mono"
+                                        disabled={isLoading}
+                                    />
+                                </Field>
+                            )}
+                        </div>
+                        {showConduct && (
+                            <Field label="Client conduct" control={false} hint="Nudges the client's reputation with this org.">
+                                <Segmented
+                                    label="Client conduct"
+                                    options={CONDUCT_OPTIONS}
+                                    value={String(repChange)}
+                                    onChange={(v) => setRepChange(Number(v))}
+                                />
+                            </Field>
+                        )}
+                    </div>
+                )}
+
+                <Field label={isCompletion ? 'After-action notes' : 'Log entry notes'} hint="Goes on the mission log with this move.">
+                    <TextArea
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder={isCompletion ? 'Detail the outcome of the mission…' : 'Anything relevant to this move…'}
+                        disabled={isLoading}
+                    />
+                </Field>
+            </div>
+        </Modal>
     );
 };
 

@@ -35,7 +35,7 @@ describe('previewWarehouseCatalogImport', () => {
             { name: 'Iron Ore', category: 'ore', qualityLabel: '90-100', unit: 'SCU', description: null, archived: false },
             { name: 'Copper',   category: 'ore', qualityLabel: null,     unit: 'SCU', description: null, archived: false },
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.newCount).toBe(2);
         expect(result.updateCount).toBe(0);
         expect(result.skipCount).toBe(0);
@@ -50,7 +50,7 @@ describe('previewWarehouseCatalogImport', () => {
         const items = [
             { name: 'Iron Ore', category: 'refined', qualityLabel: '90-100', unit: 'SCU', description: null, archived: false },
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.updateCount).toBe(1);
         expect(result.newCount).toBe(0);
         expect(result.skipCount).toBe(0);
@@ -66,7 +66,7 @@ describe('previewWarehouseCatalogImport', () => {
         const items = [
             { name: 'Iron Ore', category: 'ore', qualityLabel: '90-100', unit: 'SCU', description: 'rocks', archived: false },
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.skipCount).toBe(1);
         expect(result.newCount).toBe(0);
         expect(result.updateCount).toBe(0);
@@ -78,7 +78,7 @@ describe('previewWarehouseCatalogImport', () => {
             { name: '', category: 'ore', qualityLabel: null, unit: 'SCU' },
             { category: 'ore' }, // no name field at all
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.invalid).toHaveLength(2);
         expect(result.invalid[0].reason).toMatch(/name/i);
         expect(result.newCount).toBe(0);
@@ -89,7 +89,7 @@ describe('previewWarehouseCatalogImport', () => {
         const items = [
             { name: 'Frob', category: 'not-a-category', qualityLabel: null, unit: 'SCU' },
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.invalid).toHaveLength(1);
         expect(result.invalid[0].name).toBe('Frob');
         expect(result.invalid[0].reason).toMatch(/category/i);
@@ -101,7 +101,7 @@ describe('previewWarehouseCatalogImport', () => {
             { name: 'Iron Ore', category: 'ore', qualityLabel: '90-100', unit: 'SCU' },
             { name: 'Iron Ore', category: 'ore', qualityLabel: '90-100', unit: 'SCU' },
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.newCount).toBe(1);
         expect(result.invalid).toHaveLength(1);
         expect(result.invalid[0].reason).toMatch(/duplicate/i);
@@ -112,7 +112,7 @@ describe('previewWarehouseCatalogImport', () => {
             { name: 'Iron Ore', category: 'ore', qualityLabel: '90-100', unit: 'SCU' },
             { name: 'Iron Ore', category: 'ore', qualityLabel: '80-90',  unit: 'SCU' },
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.newCount).toBe(2);
         expect(result.invalid).toEqual([]);
     });
@@ -125,7 +125,7 @@ describe('previewWarehouseCatalogImport', () => {
         const items = [
             { name: 'Iron Ore', category: 'ore', qualityLabel: '80-90', unit: 'SCU' },
         ];
-        const result = await previewWarehouseCatalogImport(items);
+        const result = await previewWarehouseCatalogImport(ORG_ID, items);
         expect(result.newCount).toBe(1);
         expect(result.updateCount).toBe(0);
         expect(result.skipCount).toBe(0);

@@ -1,9 +1,12 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 import { useData } from '../../contexts/DataContext';
 import { useMembers } from '../../contexts/MembersContext';
 import { useConfig } from '../../contexts/ConfigContext';
-import WindowFrame from '../layout/WindowFrame';
+import { useAuth } from '../../contexts/AuthContext';
 import { useNotification } from '../../contexts/NotificationContext';
+import { ActionButton, Modal, SkeletonRows, TabStrip, refusalWords } from '../shared/ui';
+import { SKELETON_DELAY_MS } from '../shared/ui/surface/useShownAfter';
 
 export type AchievementKind = 'specializations' | 'certifications' | 'commendations';
 
@@ -32,7 +35,7 @@ interface ImportProgress {
 
 const KIND_META: Record<AchievementKind, { title: string; icon: string; previewAction: string; importAction: string; pluralLabel: string }> = {
     specializations: {
-        title: 'Specializations',
+        title: 'Specialisations',
         icon: 'fa-solid fa-tags',
         previewAction: 'admin:preview_specializations_import',
         importAction: 'admin:bulk_import_specializations',
@@ -63,6 +66,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
     const { rpcAction, refreshMainState } = useData();
     const { specializationTags, certifications, commendations } = useMembers();
     const { brandingConfig } = useConfig();
+    const { currentUser } = useAuth();
     const { addToast } = useNotification();
 
     const [tab, setTab] = useState<'export' | 'import'>('export');
@@ -74,7 +78,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
     const exportableItems = useMemo(() => {
         const source = kind === 'specializations' ? specializationTags
             : kind === 'certifications' ? certifications
-            : commendations;
+            : (commendations || []).filter((c) => c.catalogued !== false);
         return (source || []).map(it => ({
             name: it.name,
             description: it.description || null,
@@ -87,7 +91,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
         const envelope = {
             schemaVersion: 1,
             exportedAt: new Date().toISOString(),
-            exportedFromOrg: brandingConfig?.name || 'Organization',
+            exportedFromOrg: brandingConfig?.name || 'Organisation',
             type: kind,
             items: exportableItems,
         };
@@ -110,48 +114,51 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
     const [loadingPreview, setLoadingPreview] = useState(false);
     const [progress, setProgress] = useState<ImportProgress | null>(null);
     const [importing, setImporting] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const discardQuestion = useDiscardQuestion();
     const cancelRef = useRef(false);
 
-    // Reset transient state every time the modal opens or the kind changes,
-    // using React's "adjust state during render" pattern with previous-value
-    // trackers. This runs during render (before paint), so it is behaviourally
-    // equivalent to the old reset-in-effect: when isOpen flips true, or kind
-    // switches while open, the transient fields are re-seeded; a close (isOpen
-    // → false) only advances the trackers and resets nothing — matching the old
-    // effect's `if (!isOpen) return` guard.
+    // Reset transient state every time the modal opens/closes or kind changes.
+    // Done as a during-render previous-value sync (behaviour-equivalent to the
+    // prior reset effect) so it doesn't fire react-hooks/set-state-in-effect.
     const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
     const [prevKind, setPrevKind] = useState(kind);
-    if (isOpen !== prevIsOpen || kind !== prevKind) {
+    if (isOpen && (isOpen !== prevIsOpen || kind !== prevKind)) {
         setPrevIsOpen(isOpen);
         setPrevKind(kind);
-        if (isOpen) {
-            setTab('export');
-            setItems(null);
-            setPreview(null);
-            setProgress(null);
-            setImporting(false);
-            setLoadingPreview(false);
-            setFileName(null);
-        }
+        setTab('export');
+        setItems(null);
+        setPreview(null);
+        setProgress(null);
+        setImporting(false);
+        setLoadingPreview(false);
+        setFileName(null);
+        setRefusal(null);
+    } else if (isOpen !== prevIsOpen || kind !== prevKind) {
+        // Keep the trackers current even when closed so a later open is detected.
+        setPrevIsOpen(isOpen);
+        setPrevKind(kind);
     }
 
+    const orgId = currentUser?.organizationId;
     const loadPreview = useCallback(async (parsedItems: any[]) => {
         setLoadingPreview(true);
         try {
-            const result = await rpcAction(meta.previewAction, { items: parsedItems });
+            const result = await rpcAction(meta.previewAction, { items: parsedItems, organizationId: orgId });
             setPreview(result as PreviewResult);
         } catch (err: any) {
-            addToast('Preview Failed', <i className="fa-solid fa-xmark"></i>, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err?.message || 'Could not preview the import.' });
+            setRefusal(refusalWords(err, 'Could not preview the import.'));
             setPreview(null);
         } finally {
             setLoadingPreview(false);
         }
-    }, [rpcAction, meta.previewAction, addToast, setLoadingPreview, setPreview]);
+    }, [rpcAction, meta.previewAction, orgId]);
 
     const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
         setFileName(file.name);
+        setRefusal(null);
         const reader = new FileReader();
         reader.onload = () => {
             try {
@@ -165,7 +172,8 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                 setProgress(null);
                 loadPreview(parsed.items);
             } catch (err: any) {
-                addToast('Invalid File', <i className="fa-solid fa-xmark"></i>, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err?.message || 'Could not read JSON.' });
+                // A parse failure is said in our words, never the engine's ("Unexpected token ... is not valid JSON").
+                setRefusal(err instanceof SyntaxError ? 'Could not read the file as JSON.' : refusalWords(err, 'Could not read the file as JSON.'));
                 setItems(null);
                 setPreview(null);
             }
@@ -175,8 +183,9 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
     };
 
     const handleStartImport = async () => {
-        if (!items || items.length === 0) return;
+        if (!items || items.length === 0 || !currentUser?.organizationId) return;
         setImporting(true);
+        setRefusal(null);
         cancelRef.current = false;
         let offset = 0;
         let totalInserted = 0;
@@ -188,6 +197,7 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                 if (cancelRef.current) break;
                 const r: any = await rpcAction(meta.importAction, {
                     items,
+                    organizationId: currentUser.organizationId,
                     offset,
                     limit: CLIENT_BATCH_SIZE,
                 });
@@ -211,12 +221,12 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                 cancelRef.current ? 'Import Cancelled' : 'Import Complete',
                 <i className={`fa-solid ${cancelRef.current ? 'fa-ban' : 'fa-check'}`}></i>,
                 cancelRef.current
-                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/50'
-                    : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+                    ? 'bg-warn/10 text-warn border-warn/50'
+                    : 'bg-ok/10 text-ok border-ok/30',
                 { description: `${totalInserted} added, ${totalUpdated} updated${totalErrors.length ? `, ${totalErrors.length} errors` : ''}.` },
             );
         } catch (err: any) {
-            addToast('Import Failed', <i className="fa-solid fa-xmark"></i>, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err?.message || 'Import aborted.' });
+            setRefusal(refusalWords(err, 'The import stopped. Try again.'));
         } finally {
             setImporting(false);
         }
@@ -224,118 +234,125 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
 
     const handleCancelImport = () => { cancelRef.current = true; };
 
-    const headerLabel = `${meta.title} — Import / Export`;
-    const subtitle = 'Catalog only — per-user awards are not included.';
+    const canStartImport = !!items && !!preview && !importing && (preview.newCount + preview.updateCount > 0);
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title={headerLabel}
-            subtitle={subtitle}
-            icon={meta.icon}
-            color="purple"
-            width="max-w-2xl"
+            busy={loadingPreview || importing}
+            dirty={items !== null && progress === null}
+            confirmDiscard={discardQuestion}
+            refusal={refusal}
+            size="wide"
+            eyebrow={meta.title}
+            title="Import and export"
+            consequence="The catalogue only. Awards held by members are not included."
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose}>Close</ActionButton>
+                    {tab === 'export' ? (
+                        <ActionButton
+                            onClick={handleExport}
+                            data-testid="achievement-export"
+                            disabled={exportableItems.length === 0}
+                            icon={<i className="fa-solid fa-download" aria-hidden="true" />}
+                        >
+                            Download JSON
+                        </ActionButton>
+                    ) : importing ? (
+                        <ActionButton variant="danger" onClick={handleCancelImport} icon={<i className="fa-solid fa-ban" aria-hidden="true" />}>
+                            Stop import
+                        </ActionButton>
+                    ) : (
+                        <ActionButton onClick={() => { void handleStartImport(); }} disabled={!canStartImport} icon={<i className="fa-solid fa-play" aria-hidden="true" />}>
+                            Start import
+                        </ActionButton>
+                    )}
+                </>
+            )}
         >
-            <div className="flex flex-col h-full">
-                {/* Tabs */}
-                <div className="flex border-b border-slate-700/50">
-                    <button
-                        onClick={() => setTab('export')}
-                        className={`px-5 py-3 text-xs font-black uppercase tracking-widest transition-colors ${tab === 'export' ? 'text-slate-100 border-b-2 border-purple-400' : 'text-slate-500 hover:text-slate-300'}`}
-                    >
-                        <i className="fa-solid fa-file-arrow-down mr-2"></i> Export
-                    </button>
-                    <button
-                        onClick={() => setTab('import')}
-                        className={`px-5 py-3 text-xs font-black uppercase tracking-widest transition-colors ${tab === 'import' ? 'text-slate-100 border-b-2 border-purple-400' : 'text-slate-500 hover:text-slate-300'}`}
-                    >
-                        <i className="fa-solid fa-file-arrow-up mr-2"></i> Import
-                    </button>
-                </div>
+            <div className="flex flex-col gap-4">
+                <TabStrip
+                    items={[{ key: 'export', label: 'Export' }, { key: 'import', label: 'Import' }]}
+                    value={tab}
+                    onChange={(k) => setTab(k as 'export' | 'import')}
+                    idPrefix="achievement-io"
+                />
 
                 {/* Export tab */}
                 {tab === 'export' && (
-                    <div className="p-5 space-y-4">
-                        <p className="text-sm text-slate-300">
+                    <div className="flex flex-col gap-4">
+                        <p className="text-[13px] leading-[1.55] text-ink-2">
                             Downloads a JSON file containing every {meta.pluralLabel.slice(0, -1)} definition in this organisation
                             ({exportableItems.length} item{exportableItems.length === 1 ? '' : 's'}).
                             Server-managed fields like IDs and timestamps are stripped so the file imports cleanly into another org.
                         </p>
-                        <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30">
-                            <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest mb-2">File contents</p>
-                            <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside">
+                        <div className="rounded-lg border border-line bg-well/40 p-4">
+                            <p className={HEAD}>File contents</p>
+                            <ul className="list-inside list-disc space-y-1 font-mono text-[12px] text-ink-2">
                                 <li>name, description, icon, imageUrl</li>
                                 <li>schemaVersion, exportedAt, exportedFromOrg</li>
                             </ul>
-                        </div>
-                        <div className="flex justify-end">
-                            <button
-                                onClick={handleExport}
-                                disabled={exportableItems.length === 0}
-                                className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/30 text-[10px] font-bold uppercase tracking-wider hover:bg-purple-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                <i className="fa-solid fa-download"></i> Download JSON
-                            </button>
                         </div>
                     </div>
                 )}
 
                 {/* Import tab */}
                 {tab === 'import' && (
-                    <div className="p-5 space-y-4">
-                        <p className="text-sm text-slate-300">
-                            Upload a {meta.pluralLabel} JSON file (exported from this or another myRSI org). Existing entries are matched by <strong>name</strong> — descriptions, icons, and images update; missing names are added. Nothing is deleted.
+                    <div className="flex flex-col gap-4">
+                        <p className="text-[13px] leading-[1.55] text-ink-2">
+                            Upload a {meta.pluralLabel} JSON file (exported from this or another myRSI org). Existing entries are matched by <strong className="text-ink">name</strong>: descriptions, icons, and images update; missing names are added. Nothing is deleted.
                         </p>
 
                         <div className="flex items-center gap-3">
-                            <input ref={fileInputRef} type="file" accept=".json,application/json" onChange={handleFilePick} className="hidden" />
-                            <button
+                            <input ref={fileInputRef} type="file" accept=".json,application/json" onChange={handleFilePick} className="hidden" aria-hidden="true" tabIndex={-1} />
+                            <ActionButton
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={importing}
-                                className="flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800/60 text-slate-300 border border-slate-700 hover:text-white hover:border-purple-500/30 text-[10px] font-bold uppercase tracking-wider transition-colors disabled:opacity-50"
+                                icon={<i className="fa-solid fa-folder-open" aria-hidden="true" />}
                             >
-                                <i className="fa-solid fa-folder-open"></i> Pick JSON File
-                            </button>
-                            {fileName && <span className="text-xs text-slate-400 truncate">{fileName}</span>}
+                                Pick JSON file
+                            </ActionButton>
+                            {fileName && <span className="truncate text-[12px] text-mute">{fileName}</span>}
                         </div>
 
                         {loadingPreview && (
-                            <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30 flex items-center gap-2 text-xs text-slate-400">
-                                <i className="fa-solid fa-circle-notch animate-spin"></i> Computing diff…
-                            </div>
+                            <SkeletonRows rows={2} bar="h-12" label="Working out the changes" delay={SKELETON_DELAY_MS} className="rounded-lg border border-line bg-well/40 p-4" />
                         )}
 
                         {preview && !loadingPreview && (
-                            <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30 space-y-3">
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                    <Stat label="Total" value={preview.total} color="text-slate-200" />
-                                    <Stat label="New" value={preview.newCount} color="text-emerald-400" />
-                                    <Stat label="Update" value={preview.updateCount} color="text-amber-400" />
-                                    <Stat label="Skip" value={preview.skipCount} color="text-slate-500" />
+                            <div className="flex flex-col gap-3 rounded-lg border border-line bg-well/40 p-4">
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                    <Stat label="Total" value={preview.total} color="text-ink" />
+                                    <Stat label="New" value={preview.newCount} color="text-ok" />
+                                    <Stat label="Update" value={preview.updateCount} color="text-warn" />
+                                    <Stat label="Skip" value={preview.skipCount} color="text-mute" />
                                 </div>
                                 {preview.invalid.length > 0 && (
-                                    <details className="text-xs">
-                                        <summary className="text-amber-400 cursor-pointer">{preview.invalid.length} invalid row{preview.invalid.length === 1 ? '' : 's'} (will be skipped)</summary>
-                                        <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto custom-scrollbar text-slate-400">
+                                    <details className="text-[12px]">
+                                        <summary className="cursor-pointer text-warn">{preview.invalid.length} invalid row{preview.invalid.length === 1 ? '' : 's'} (will be skipped)</summary>
+                                        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-ink-2">
                                             {preview.invalid.map((bad) => (
-                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` — ${bad.name}` : ''}: {bad.reason}</li>
+                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` · ${bad.name}` : ''}: {bad.reason}</li>
                                             ))}
                                         </ul>
                                     </details>
                                 )}
                                 {preview.conflicts.length > 0 && (
-                                    <details className="text-xs">
-                                        <summary className="text-amber-400 cursor-pointer">{preview.conflicts.length} change{preview.conflicts.length === 1 ? '' : 's'} to existing entries</summary>
-                                        <ul className="mt-2 space-y-2 max-h-60 overflow-y-auto custom-scrollbar">
+                                    <details className="text-[12px]">
+                                        <summary className="cursor-pointer text-warn">{preview.conflicts.length} change{preview.conflicts.length === 1 ? '' : 's'} to existing entries</summary>
+                                        <ul className="mt-2 max-h-60 space-y-2 overflow-y-auto">
                                             {preview.conflicts.map((c) => (
-                                                <li key={c.name} className="bg-slate-900/60 rounded-md p-2 border border-slate-700/30">
-                                                    <p className="font-bold text-slate-200 mb-1">{c.name}</p>
+                                                <li key={c.name} className="rounded-md border border-line bg-well p-2">
+                                                    <p className="mb-1 font-semibold text-ink">{c.name}</p>
                                                     {Object.entries(c.changes).map(([field, change]) => (
-                                                        <div key={field} className="text-[11px] text-slate-400">
-                                                            <span className="font-mono text-slate-500">{field}:</span>{' '}
-                                                            <span className="text-red-300/80 line-through">{String(change.from ?? '∅').slice(0, 80)}</span>{' '}
-                                                            → <span className="text-emerald-300">{String(change.to ?? '∅').slice(0, 80)}</span>
+                                                        <div key={field} className="text-[11.5px] text-ink-2">
+                                                            <span className="font-mono text-mute">{field}:</span>{' '}
+                                                            <span className="text-risk line-through">{String(change.from ?? '∅').slice(0, 80)}</span>{' '}
+                                                            → <span className="text-ok">{String(change.to ?? '∅').slice(0, 80)}</span>
                                                         </div>
                                                     ))}
                                                 </li>
@@ -347,62 +364,52 @@ const AchievementImportExportModal: React.FC<AchievementImportExportModalProps> 
                         )}
 
                         {progress && (
-                            <div className="bg-slate-900/40 rounded-lg p-4 border border-slate-700/30 space-y-2">
-                                <div className="flex justify-between text-[10px] text-slate-400 uppercase tracking-widest font-black">
-                                    <span>Progress</span>
-                                    <span>{progress.processed} / {progress.total}</span>
+                            <div className="flex flex-col gap-2 rounded-lg border border-line bg-well/40 p-4">
+                                <div className="flex justify-between font-mono text-[10.5px] font-medium uppercase tracking-[0.14em]">
+                                    <span className="text-accent">Progress</span>
+                                    <span className="tabular-nums text-mute">{progress.processed} / {progress.total}</span>
                                 </div>
-                                <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div
+                                    className="h-2 overflow-hidden rounded-full bg-well"
+                                    role="progressbar"
+                                    aria-label="Import progress"
+                                    aria-valuemin={0}
+                                    aria-valuemax={progress.total}
+                                    aria-valuenow={progress.processed}
+                                >
                                     <div
-                                        className="h-full bg-purple-400 transition-all"
+                                        className="h-full bg-accent transition-[width] duration-300"
                                         style={{ width: `${Math.min(100, Math.round((progress.processed / Math.max(1, progress.total)) * 100))}%` }}
                                     />
                                 </div>
-                                <p className="text-[11px] text-slate-400">
+                                <p className="text-[12px] text-ink-2">
                                     {progress.inserted} added, {progress.updated} updated{progress.errors.length ? `, ${progress.errors.length} error${progress.errors.length === 1 ? '' : 's'}` : ''}.
                                 </p>
                                 {progress.errors.length > 0 && (
-                                    <details className="text-xs">
-                                        <summary className="text-amber-400 cursor-pointer">View errors</summary>
-                                        <ul className="mt-2 space-y-1 max-h-40 overflow-y-auto custom-scrollbar text-slate-400">
+                                    <details className="text-[12px]">
+                                        <summary className="cursor-pointer text-warn">View errors</summary>
+                                        <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-ink-2">
                                             {progress.errors.map((bad) => (
-                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` — ${bad.name}` : ''}: {bad.reason}</li>
+                                                <li key={bad.index}>Row {bad.index + 1}{bad.name ? ` · ${bad.name}` : ''}: {bad.reason}</li>
                                             ))}
                                         </ul>
                                     </details>
                                 )}
                             </div>
                         )}
-
-                        <div className="flex justify-end gap-3">
-                            {importing ? (
-                                <button
-                                    onClick={handleCancelImport}
-                                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 text-[10px] font-bold uppercase tracking-wider transition-colors"
-                                >
-                                    <i className="fa-solid fa-ban"></i> Cancel
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={handleStartImport}
-                                    disabled={!items || !preview || importing || (preview.newCount + preview.updateCount === 0)}
-                                    className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/30 text-[10px] font-bold uppercase tracking-wider hover:bg-purple-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    <i className="fa-solid fa-play"></i> Start Import
-                                </button>
-                            )}
-                        </div>
                     </div>
                 )}
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 
+const HEAD = 'mb-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent';
+
 const Stat: React.FC<{ label: string; value: number; color: string }> = ({ label, value, color }) => (
-    <div className="bg-slate-800/40 rounded-md p-2 border border-slate-700/30">
-        <p className="text-[9px] text-slate-500 uppercase tracking-widest font-black">{label}</p>
-        <p className={`text-lg font-bold ${color}`}>{value}</p>
+    <div className="rounded-md border border-line bg-well p-2">
+        <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-mute">{label}</p>
+        <p className={`font-mono text-[17px] font-semibold tabular-nums ${color}`}>{value}</p>
     </div>
 );
 

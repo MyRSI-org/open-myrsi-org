@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { useBulkSelection } from '../hooks/useBulkSelection';
@@ -55,5 +56,16 @@ describe('useBulkSelection', () => {
         act(() => result.current.clear());
         expect(result.current.count).toBe(0);
         expect(result.current.isSelected(1)).toBe(false);
+    });
+
+    test('addMany keeps the rest; removeMany takes out only its ids (a page ticked, then unticked)', () => {
+        const { result } = renderHook(() => useBulkSelection<number>());
+
+        act(() => result.current.setMany([1, 2]));
+        act(() => result.current.addMany([2, 3, 4]));
+        expect([...result.current.selected].sort()).toEqual([1, 2, 3, 4]);
+
+        act(() => result.current.removeMany([3, 4, 9]));
+        expect([...result.current.selected].sort()).toEqual([1, 2]);
     });
 });

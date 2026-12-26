@@ -1,148 +1,205 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { ActionButton, Banner, ChoiceCard, Modal } from '../../../shared/ui';
+import Field, { TextArea, TextInput } from '../../../shared/ui/surface/Field';
 import { useData } from '../../../../contexts/DataContext';
-import WindowFrame from '../../../layout/WindowFrame';
-import type { WarehouseStock, WarehouseReasonCategory } from '../../../../types';
 import { useNotification } from '../../../../contexts/NotificationContext';
+import type { WarehouseStock, WarehouseReasonCategory } from '../../../../types';
+import LinePicker from '../../logistics/LinePicker';
+import { WITHDRAWAL_NOTES_MAX } from '../../../../lib/logistics/rules';
+import { available, grouped, STOCK_READ_CAP } from '../warehouseModel';
+import { useDiscardQuestion } from '../../../shared/useDiscardQuestion';
 
-const REASONS: { key: WarehouseReasonCategory; label: string; description: string }[] = [
-    { key: 'sale',      label: 'Sale',                description: 'Selling the stock for aUEC.' },
-    { key: 'craft',     label: 'Crafting',            description: 'Material consumed in crafting / manufacturing.' },
-    { key: 'transport', label: 'Transport',           description: 'Hauling between warehouses or to a partner.' },
-    { key: 'other',     label: 'Other',               description: 'Anything else — explain in notes.' },
+const REASONS: { value: WarehouseReasonCategory; title: string; sentence: string }[] = [
+    { value: 'sale', title: 'Sale', sentence: 'Selling the stock for aUEC.' },
+    { value: 'craft', title: 'Crafting', sentence: 'Material used up in crafting or making something.' },
+    { value: 'transport', title: 'Transport', sentence: 'Hauling between warehouses or to a partner.' },
+    { value: 'other', title: 'Other', sentence: 'Anything else. Say what in the notes.' },
 ];
 
 interface Props {
     isOpen: boolean;
+    /** The line asked against; null with `pickFrom` opens on a picker first. */
     stock: WarehouseStock | null;
     onClose: () => void;
     onSubmitted: () => void;
+    /**
+     * The lines a member may pick from when opened without one (the Overview's Warehouse door); the Warehouse store's
+     * own read (its bundle, warehouse:view on the server), never a wider one. Null while it is out or failed.
+     */
+    pickFrom?: readonly WarehouseStock[] | null;
+    /** The read behind `pickFrom`. */
+    pickState?: 'loading' | 'ok' | 'unavailable';
+    /** That read stopped at its size (STOCK_READ_CAP lines): the list is a floor, never "nothing". */
+    pickCut?: boolean;
+    onRetryPick?: () => void;
 }
 
-export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSubmitted }: Props) {
+const nameOf = (s: WarehouseStock) => s.catalog?.name || 'Commodity';
+const unitOf = (s: WarehouseStock) => s.catalog?.unit || 'units';
+
+/**
+ * Withdraw commodities (`warehouse:request_withdrawal`, warehouse:request): how much, why, and a note. An officer
+ * approves and hands it over; on the kit Modal, and, opened from the Overview's Warehouse door with no line, it
+ * starts with a picker over the stock lines that have some free (the Stock page's own rule for its Withdraw button),
+ * so a member asks in two steps.
+ */
+export default function WhWithdrawalRequestDialog({ isOpen, stock, onClose, onSubmitted, pickFrom = null, pickState = 'ok', pickCut = false, onRetryPick }: Props) {
+    const discardQuestion = useDiscardQuestion();
     const { rpcAction } = useData();
     const { addToast } = useNotification();
-
+    const picks = stock === null;
+    const [picked, setPicked] = useState<WarehouseStock | null>(stock);
+    const [search, setSearch] = useState('');
     const [quantity, setQuantity] = useState('');
     const [reason, setReason] = useState<WarehouseReasonCategory>('sale');
     const [notes, setNotes] = useState('');
+    const [tried, setTried] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    // Reset the editable form fields when the dialog opens or the target stock
-    // changes, mirroring the old [isOpen, stock?.id] effect. Done during render
-    // via a previous-value tracker (React re-renders before paint, so this is
-    // behavior-equivalent to the effect-reset): the reset fires on any change to
-    // the (isOpen, stock?.id) tuple that lands with the dialog open.
-    const openKey = `${isOpen ? 1 : 0}:${stock?.id ?? ''}`;
-    const [prevOpenKey, setPrevOpenKey] = useState(openKey);
-    if (openKey !== prevOpenKey) {
-        setPrevOpenKey(openKey);
+    // Reset the form whenever the dialog opens or targets a different stock (the during-render sync pattern).
+    const [prevOpen, setPrevOpen] = useState(isOpen);
+    const [prevStockId, setPrevStockId] = useState(stock?.id);
+    if (isOpen !== prevOpen || stock?.id !== prevStockId) {
+        setPrevOpen(isOpen);
+        setPrevStockId(stock?.id);
         if (isOpen) {
+            setPicked(stock);
+            setSearch('');
             setQuantity('');
             setReason('sale');
             setNotes('');
+            setTried(false);
             setSubmitting(false);
+            setError(null);
         }
     }
 
-    if (!isOpen || !stock) return null;
+    const choices = useMemo(() => {
+        const q = search.trim().toLowerCase();
+        return (pickFrom ?? [])
+            .filter((s) => available(s) > 0)
+            .filter((s) => !q || [nameOf(s), s.catalog?.qualityLabel ?? '', s.location?.name ?? ''].join(' ').toLowerCase().includes(q))
+            .sort((a, b) => nameOf(a).localeCompare(nameOf(b)) || (a.location?.name ?? '').localeCompare(b.location?.name ?? ''));
+    }, [pickFrom, search]);
 
-    const itemName = stock.catalog?.name || 'Commodity';
-    const quality = stock.catalog?.qualityLabel ? ` · ${stock.catalog.qualityLabel}` : '';
-    const unit = stock.catalog?.unit || 'units';
-    const qtyNum = parseInt(quantity, 10);
-    let validationError: string | null = null;
-    if (!Number.isFinite(qtyNum) || qtyNum <= 0) validationError = 'Quantity must be positive.';
-    else if (qtyNum > stock.quantityOnHand) validationError = `Only ${stock.quantityOnHand} ${unit} on hand.`;
-    else if (reason === 'other' && !notes.trim()) validationError = 'Notes are required when reason is "Other".';
+    if (!isOpen) return null;
+    if (!picked && !picks) return null;
 
-    const handleSubmit = async () => {
-        if (validationError) return;
+    if (!picked) {
+        return (
+            <Modal
+                open
+                onClose={onClose}
+                size="standard"
+                title="Withdraw commodities"
+                // Back at the pick, what was typed for the last one is still held.
+                dirty={quantity !== '' || notes.trim() !== '' || reason !== 'sale'}
+                confirmDiscard={discardQuestion}
+                data-testid="withdraw-dialog"
+                footer={<div className="flex w-full justify-end"><ActionButton variant="ghost" size="sm" onClick={onClose}>Cancel</ActionButton></div>}
+            >
+                <LinePicker
+                    label="Stock you can draw from"
+                    searchLabel="Find a commodity"
+                    searchPlaceholder="Commodity, quality or place"
+                    search={search}
+                    onSearch={setSearch}
+                    status={pickState === 'ok' && pickFrom === null ? 'loading' : pickState}
+                    options={choices.map((s) => ({
+                        key: String(s.id),
+                        title: nameOf(s),
+                        sub: [s.location?.name ?? 'No place', s.catalog?.qualityLabel ?? null].filter(Boolean).join(' · '),
+                        aside: `${grouped(available(s))} ${unitOf(s)} free`,
+                    }))}
+                    cut={pickCut}
+                    cutEmptyWords={`None of the ${grouped(STOCK_READ_CAP)} lines read ${search.trim() ? 'matches with some free' : 'has any free'}.`}
+                    onRetry={() => onRetryPick?.()}
+                    onPick={(key) => setPicked(choices.find((s) => String(s.id) === key) ?? null)}
+                    emptyWords={search.trim() ? 'No stock matches.' : 'Nothing held to draw from.'}
+                    testId="withdraw-picker"
+                />
+            </Modal>
+        );
+    }
+
+    const s = picked;
+    const unit = unitOf(s);
+    const qtyNum = /^\d{1,9}$/.test(quantity.trim()) ? Number(quantity.trim()) : NaN;
+    let problem: string | null = null;
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) problem = 'A whole number, 1 or more.';
+    // The free figure is what an approval can meet (on hand less what other open asks hold, the server's own rule).
+    else if (qtyNum > available(s)) {
+        problem = available(s) < s.quantityOnHand
+            ? `Only ${grouped(available(s))} ${unit} free. The rest of the ${grouped(s.quantityOnHand)} on hand is held for other asks.`
+            : `Only ${grouped(available(s))} ${unit} free.`;
+    }
+    const notesProblem = reason === 'other' && !notes.trim() ? 'Say what it is for.' : null;
+
+    const submit = async () => {
         setSubmitting(true);
+        setError(null);
         try {
             await rpcAction('warehouse:request_withdrawal', {
-                stockId: stock.id,
+                stockId: s.id,
                 requestedQuantity: qtyNum,
                 reasonCategory: reason,
                 reasonNotes: notes.trim() || undefined,
             });
-            addToast('Request submitted',
-                <i className="fa-solid fa-check" />,
-                'bg-emerald-500/10 text-emerald-400 border-emerald-500/50',
-                { description: 'An officer will review and fulfil it.' });
+            addToast('Request sent', null, '', { variant: 'success', description: 'A warehouse manager approves and hands it over.' });
             onSubmitted();
             onClose();
-        } catch (err: any) {
-            addToast('Request failed',
-                <i className="fa-solid fa-xmark" />,
-                'bg-red-500/10 text-red-400 border-red-500/50',
-                { description: err?.message });
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'The request was not sent.');
         } finally {
             setSubmitting(false);
         }
     };
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open
             onClose={onClose}
-            title={`${itemName}${quality}`}
-            subtitle={`Withdraw · ${stock.location?.name || '—'} · ${stock.quantityOnHand} ${unit}`}
-            icon="fa-solid fa-paper-plane"
-            color="sky"
-            width="max-w-lg"
-        >
-            <div className="flex flex-col h-full">
-                <div className="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Quantity</label>
-                        <input type="number" min={1} max={stock.quantityOnHand} value={quantity} onChange={(e) => setQuantity(e.target.value)}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base font-mono text-white focus:ring-2 focus:ring-sky-500 outline-hidden" autoFocus />
-                    </div>
-
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Reason</label>
-                        <div className="space-y-1.5">
-                            {REASONS.map((r) => (
-                                <label key={r.key} className={`flex items-start gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${
-                                    reason === r.key ? 'bg-sky-500/10 border-sky-500/40' : 'bg-slate-900/40 border-slate-700/40 hover:border-slate-600'
-                                }`}>
-                                    <input type="radio" name="wh-withdraw-reason" value={r.key} checked={reason === r.key} onChange={() => setReason(r.key)} className="mt-0.5 accent-sky-500" />
-                                    <div className="flex-1">
-                                        <div className="text-xs font-bold text-white">{r.label}</div>
-                                        <div className="text-[11px] text-slate-400">{r.description}</div>
-                                    </div>
-                                </label>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">
-                            Notes {reason === 'other' && <span className="text-red-400">*</span>}
-                        </label>
-                        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
-                            placeholder={reason === 'other' ? 'Required — describe the reason' : 'Optional context for the officer'}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 focus:ring-2 focus:ring-sky-500 outline-hidden resize-none" />
-                    </div>
-
-                    {validationError && (
-                        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                            <i className="fa-solid fa-triangle-exclamation mr-2" />{validationError}
-                        </div>
+            size="standard"
+            title={`Withdraw ${nameOf(s)}${s.catalog?.qualityLabel ? ` · ${s.catalog.qualityLabel}` : ''}`}
+            eyebrow={`${s.location?.name || 'No place'} · ${grouped(s.quantityOnHand)} ${unit} on hand`}
+            dirty={quantity !== '' || notes.trim() !== '' || reason !== 'sale' || picked.id !== stock?.id}
+            confirmDiscard={discardQuestion}
+            onSubmit={(e) => {
+                e.preventDefault();
+                setTried(true);
+                if (!problem && !notesProblem) void submit();
+            }}
+            data-testid="withdraw-dialog"
+            footer={(
+                <div className="flex w-full flex-wrap items-center justify-end gap-2">
+                    {picks && (
+                        <ActionButton
+                            variant="link"
+                            size="sm"
+                            className="mr-auto"
+                            icon={<i className="fa-solid fa-arrow-left text-[10px]" aria-hidden="true" />}
+                            onClick={() => { setPicked(null); setTried(false); setError(null); }}
+                            data-testid="withdraw-repick"
+                        >
+                            Pick another
+                        </ActionButton>
                     )}
+                    <ActionButton variant="ghost" size="sm" onClick={onClose} disabled={submitting}>Cancel</ActionButton>
+                    <ActionButton variant="primary" size="sm" type="submit" loading={submitting}>Send request</ActionButton>
                 </div>
-
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex justify-end gap-3 rounded-b-xl">
-                    <button onClick={onClose} disabled={submitting}
-                        className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-colors disabled:opacity-50">
-                        Cancel
-                    </button>
-                    <button onClick={handleSubmit} disabled={submitting || !!validationError}
-                        className="flex items-center gap-2 px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-white bg-sky-600 hover:bg-sky-500 border border-sky-500/40 rounded-lg shadow-lg shadow-sky-900/30 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                        {submitting ? <><i className="fa-solid fa-spinner fa-spin" />Submitting…</> : <><i className="fa-solid fa-paper-plane" />Submit Request</>}
-                    </button>
-                </div>
+            )}
+        >
+            <div className="flex flex-col gap-4">
+                {error && <Banner tone="risk" variant="boxed" title="Not sent" role="alert">{error}</Banner>}
+                <Field label={`How much (${unit})`} error={tried && problem ? problem : undefined} hint={`${grouped(available(s))} ${unit} free`}>
+                    <TextInput inputMode="numeric" autoComplete="off" value={quantity} onChange={(e) => setQuantity(e.target.value)} data-testid="withdraw-qty" autoFocus />
+                </Field>
+                <ChoiceCard name="wh-withdraw-reason" legend="What it is for" legendStyle="label" options={REASONS} value={reason} onChange={setReason} columns={2} />
+                <Field label="Notes" error={tried && notesProblem ? notesProblem : undefined}>
+                    <TextArea rows={2} maxLength={WITHDRAWAL_NOTES_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={reason === 'other' ? 'What it is for' : 'Anything the officer should know'} data-testid="withdraw-notes" />
+                </Field>
             </div>
-        </WindowFrame>
+        </Modal>
     );
 }

@@ -1,401 +1,180 @@
-
 import * as db from '../../lib/db.js';
-import * as ai from '../../lib/ai.js';
-import * as discord from '../../lib/discord.js';
-import { sendPushToStaff } from '../../lib/push.js';
-import { assertAiRateLimit } from '../../lib/aiRateLimit.js';
+import { aiSummaryLimiter } from '../../lib/authRateLimit.js';
 import { IntelThreatLevel } from '../../types.js';
-import type {
-    IntelBulletin,
-    IntelSubjectType,
-    DossierData,
-    DiscordConfig,
-    BrandingConfig,
-} from '../../types.js';
-import { log as baseLog } from '../../lib/log.js';
+import type { IntelSubjectType, User } from '../../types.js';
+import { securityAudit } from '../../lib/audit.js';
+import {
+    fileRecord, updateReport, withdrawReport, deleteReport, bulkDelete, previewAccept, acceptReport, rejectReport, reopenReport, moveReport, askReport,
+    answerQuestion, overrideStanding, clearOverride, type IntelActor, type FilePayload, type UpdatePayload,
+} from '../../lib/db/intelRecords.js';
+import {
+    issueAdvisory, amendAdvisory, rescindAdvisory, keepAdvisory, deleteAdvisory, addAdvisoryNote,
+    type IssuePayload, type AmendPayload,
+} from '../../lib/db/intelAdvisories.js';
+import { raiseBulletin, renewBulletin, endBulletin, deleteBulletin, bulletinSeen, type RaisePayload } from '../../lib/db/intelBulletins.js';
+import {
+    postTask, takeTask, leaveTask, closeTask, reopenTask, askForEyes, answerEyes, dismissEyes, watchSubject, unwatchSubject, type PostTaskPayload,
+} from '../../lib/db/intelTasks.js';
+import { setSourceTier, ensureFeedTiers, updateFeed, deleteFeed, type FeedUpdate } from '../../lib/db/intelSources.js';
+import { generateAiRead } from '../../lib/db/intelAiRead.js';
+import { intelRefusal } from '../../lib/db/intelCommon.js';
 
-const log = baseLog.child({ module: 'actions.intel' });
+// =============================================================================
+// Intelligence: every Intelligence write. Each lives in `intel:` (PROTECTED, Client-denied by the Client ROLE ID, behind the
+// module switch: api/services.ts), mapped in fullPermissionMap; the advisory writers sit on `warrant:create` /
+// `warrant:manage` and also need `intel:view` (checked in lib/db/intelAdvisories.ts). The member is ALWAYS the dispatcher's
+// resolved `payload.user` (their office grants included), never a client field; the org is ALWAYS the dispatcher's.
+//
+// The v15 names that no longer mean anything answer RETIRED_ACTION_WORDS in api/services.ts (400 in words): every
+// `warrant:` action, the v15 reads (intel:list, get_dossier, get_reports, get_recent, hub_stats, get_stats, get_bulletins,
+// update_affiliation, alliance:get_dossier), the `admin:` feed actions, which moved here behind the switch, and
+// intel:deduplicate.
+// =============================================================================
 
-// The org settings rows we read for bulletin notifications. Both values are
-// stored as JSON blobs keyed by settings.key.
-interface IntelNotificationSettings {
-    discordConfig?: DiscordConfig;
-    brandingConfig?: BrandingConfig;
+/** The dispatcher's resolved caller as an Intelligence actor (their id forced, their clearance and markers read once). */
+function actorOf(payload: { user?: User; userId?: number }): IntelActor {
+    const u = payload.user;
+    if (!u || typeof u.id !== 'number' || u.id !== payload.userId) throw new Error('intel: no resolved member');
+    return u as unknown as IntelActor;
 }
-
-// Minimal shape of a Discord embed used for the bulletin notification.
-interface DiscordEmbedField {
-    name: string;
-    value: string;
-    inline?: boolean;
-}
-interface DiscordEmbed {
-    title: string;
-    description: string;
-    color: number;
-    fields: DiscordEmbedField[];
-    timestamp: string;
-    footer: {
-        text: string;
-        icon_url?: string;
-    };
-}
-
-// --- Payload interfaces (dispatcher types handlers as (payload: any, ...)) ---
-
-// The dispatcher injects the authenticated user onto every payload. Intel reads
-// use it for server-side clearance/limiting-marker filtering.
-// `role` is deliberately absent: it is the NAME-derived display tier and must not
-// be passable into a clearance or duty decision. `isSystemAdmin` is the stamped
-// role IDENTITY the clearance module reads (lib/db/adminIdentity.ts).
-type ActorUser = { user?: { id?: number; clearanceLevel?: { level?: number } | null; limitingMarkers?: unknown[]; isSystemAdmin?: boolean; permissions?: string[] } };
-
-// The request-BOLA predicate, replicated from lib/db.ts canSeeAllRequests
-// (private there, not cleanly importable). Holders of a request-duty permission
-// (the dispatch-board audience) may see service-request bodies; everyone else may
-// not. NO ROLE-NAME BYPASS — see the lib/db.ts original. Keep in lock-step with it;
-// if it gains/loses a duty permission, mirror it.
-function canSeeAllRequests(user?: ActorUser['user'] | null): boolean {
-    if (!user) return false;
-    const perms = Array.isArray(user.permissions) ? user.permissions : [];
-    return perms.includes('request:dispatch') || perms.includes('request:triage') || perms.includes('request:accept');
-}
-
-interface WarrantCreatePayload {
-    userId?: number;
-    [key: string]: unknown;
-}
-interface WarrantUpdatePayload {
-    warrantId: string;
-    [key: string]: unknown;
-}
-interface WarrantIdPayload {
-    warrantId: string;
-}
-interface WarrantGenerateReportPayload {
-    warrantId: string;
-    userId: number;
-}
-interface WarrantAddNotePayload {
-    warrantId: string;
-    content: string;
-    userId: number;
-}
-
-interface IntelCreateReportPayload {
-    [key: string]: unknown;
-}
-interface IntelUpdateReportPayload {
-    id: string;
-    updates: Record<string, unknown>;
-}
-interface IntelTargetPayload {
-    targetId: string;
-}
-interface IntelRecentPayload {
-    subjectType?: IntelSubjectType;
-}
-interface IntelListPayload {
-    limit?: number;
-    cursor?: string | null;
-    threatLevel?: IntelThreatLevel;
-    subjectType?: IntelSubjectType;
-    tag?: string;
-    warrantsOnly?: boolean;
-    q?: string;
-}
-interface IntelDeleteReportPayload {
-    reportId: string;
-}
-interface IntelSearchPayload {
-    query: string;
-    subjectType?: IntelSubjectType;
-}
-interface IntelUpdateAffiliationPayload {
-    targetId: string;
-    affiliatedOrg: string;
-}
-interface IntelBulkUpdateAffiliationPayload {
-    reportIds: string[];
-    affiliatedOrg: string;
-}
-interface IntelBulkAddTagsPayload {
-    reportIds: string[];
-    tags: string[];
-}
-interface IntelBulkDeletePayload {
-    reportIds: string[];
-}
-interface IntelSyncFeedsPayload {
-    force?: boolean;
-}
-interface IntelGenerateSummaryPayload {
-    dossier: DossierData;
-    userId?: number;
-}
-
-interface IntelCreateBulletinPayload {
-    sharedWithAllies?: boolean;
-    [key: string]: unknown;
-}
-interface BulletinIdPayload {
-    bulletinId: string;
-}
-
-interface TrustedFeedFilterOptions {
-    syncReports?: boolean;
-    syncWarrants?: boolean;
-    syncBulletins?: boolean;
-    inboundMaxClearance?: number;
-}
-interface AdminAddTrustedFeedPayload {
-    label: string;
-    url: string;
-    apiKey: string;
-}
-interface AdminTrustedFeedIdPayload {
-    feedId: string;
-}
-interface AdminUpdateTrustedFeedPayload {
-    feedId: string;
-    updates: TrustedFeedFilterOptions;
-}
-interface AdminSyncWarrantsPayload {
-    adminId: number;
-}
+const orgOf = (payload: { organizationId?: string }): string => {
+    if (!payload.organizationId) throw new Error('intel: organizationId is required');
+    return payload.organizationId;
+};
 
 /**
- * Sends a Discord embed notification for a new intel bulletin.
- *
- * `restricted` is REQUIRED and comes from db.bulletinIsRestricted — the one
- * fail-closed predicate the push fan-out uses too, so the two egress paths
- * cannot drift. The returned bulletin's own classificationLevel is not enough:
- * it carries no limiting markers (the insert select embeds none).
+ * The authed member AS the gate sees them: the dispatcher opened the action on their resolved set, so the clearance reads
+ * below read the same, their live office grants included. Undefined when there is no member.
  */
-async function notifyDiscordIntelBulletin(
-    bulletin: IntelBulletin,
-    restricted: boolean,
-) {
-    try {
-        const { data: settingsData } = await db.supabase.from('settings').select('key, value').in('key', ['discordConfig', 'brandingConfig']);
-        const settings: IntelNotificationSettings = settingsData?.reduce(
-            (acc: IntelNotificationSettings, curr: { key: string; value: unknown }) =>
-                ({ ...acc, [curr.key]: curr.value }),
-            {} as IntelNotificationSettings,
-        ) || {};
-
-        const channelId = settings.discordConfig?.intelChannelId;
-        const branding: BrandingConfig = settings.brandingConfig || { name: 'Organization', iconUrl: '' };
-
-        if (!channelId) return;
-
-        const threatColorMap: Record<string, number> = {
-            [IntelThreatLevel.Critical]: 0xef4444, // red
-            [IntelThreatLevel.High]: 0xf97316,     // orange
-            [IntelThreatLevel.Medium]: 0xf59e0b,   // amber
-            [IntelThreatLevel.Low]: 0x38bdf8,      // sky blue
-        };
-
-        const safeValue = (val: unknown, fallback = 'N/A', maxLength = 1024) => {
-            if (val === null || val === undefined) return fallback;
-            const str = String(val).trim();
-            if (str.length === 0) return fallback;
-            return str.length > maxLength ? str.substring(0, maxLength - 3) + '...' : str;
-        };
-
-        // A Discord channel can be visible to members who lack the
-        // clearance/markers required to read a RESTRICTED bulletin in-app. Never
-        // post the title/body/location of a restricted bulletin to Discord — only
-        // a generic "view it in the terminal" notice. Only unrestricted bulletins
-        // (level 0 AND no limiting marker) post in full.
-        //
-        // The notice states a level only when the level IS the restriction: a
-        // marker-only bulletin reads "Level 0" otherwise, which is both wrong and
-        // a hint that a compartment exists. The marker itself is never named, and
-        // the colour is fixed slate rather than the threat colour, because the
-        // threat level is content of a bulletin the channel may not read (see the
-        // broadcast note in lib/db/intel.ts createIntelBulletin).
-        const level = bulletin.classificationLevel ?? 0;
-        const embed: DiscordEmbed = restricted
-            ? {
-                title: '📡 CLASSIFIED INTEL BULLETIN',
-                description: level > 0
-                    ? `A Level ${level} intel bulletin was posted. Access it in the operations terminal (clearance required).`
-                    : 'A restricted intel bulletin was posted. Access it in the operations terminal (clearance required).',
-                color: 0x64748b, // slate — matches the restricted operation notice (lib/discord.ts)
-                fields: [
-                    { name: 'Classification', value: level > 0 ? `Level ${level}` : 'Restricted', inline: true },
-                ],
-                timestamp: new Date().toISOString(),
-                footer: {
-                    text: `${branding.name || 'Organization'} Intel Division`,
-                    ...(branding.iconUrl && branding.iconUrl.startsWith('http') ? { icon_url: branding.iconUrl } : {}),
-                },
-            }
-            : {
-                title: `📡 INTEL BULLETIN: ${safeValue(bulletin.title, 'Untitled')}`,
-                description: safeValue(bulletin.body, 'No details provided.'),
-                color: threatColorMap[bulletin.threatLevel] || 0x64748b,
-                fields: [
-                    { name: 'Threat Level', value: safeValue(bulletin.threatLevel), inline: true },
-                    ...(bulletin.location ? [{ name: 'Location', value: safeValue(bulletin.location), inline: true }] : []),
-                    { name: 'Classification', value: 'Unclassified', inline: true },
-                    // The bulletin is the MAPPED IntelBulletin (camelCase). A pinned
-                    // bulletin is durationMinutes 0 with a 9999-12-31 sentinel expiry; the
-                    // old snake_case read was always undefined, so it posted "Expires 9999".
-                    { name: 'Duration', value: bulletin.durationMinutes === 0 ? 'Indefinite (Pinned)' : bulletin.expiresAt ? `Expires ${new Date(bulletin.expiresAt).toUTCString()}` : 'No expiry', inline: false },
-                ],
-                timestamp: new Date().toISOString(),
-                footer: {
-                    text: `${branding.name || 'Organization'} Intel Division`,
-                    ...(branding.iconUrl && branding.iconUrl.startsWith('http') ? { icon_url: branding.iconUrl } : {}),
-                },
-            };
-
-        await discord.sendDiscordChannelMessage(channelId, { embeds: [embed] });
-    } catch (err) {
-        log.error('intel bulletin discord notification failed', { err });
-    }
+async function actingViewer(userId: number | undefined, organizationId: string | undefined, resolved?: User) {
+    if (!userId) return undefined;
+    if (resolved && resolved.id === userId && organizationId && resolved.organizationId === organizationId) return resolved;
+    return (await db.resolveActingUser(await db.getUserById(userId, organizationId))) ?? undefined;
 }
 
+interface Base { user?: User; userId?: number; organizationId?: string }
+interface IntelSearchPayload extends Base {
+    query: string;
+    subjectType?: IntelSubjectType;
+    threatLevel?: unknown;
+    classifiedOnly?: unknown;
+}
+const INTEL_THREAT_LEVELS: readonly string[] = Object.values(IntelThreatLevel);
+
+/** intel:search's threat filter. Absent means every level; an unknown value is refused, never silently widened. */
+function searchThreatLevel(raw: unknown): IntelThreatLevel | undefined {
+    if (raw === undefined || raw === null) return undefined;
+    if (typeof raw === 'string' && INTEL_THREAT_LEVELS.includes(raw)) return raw as IntelThreatLevel;
+    throw new Error('Unknown threat level.');
+}
+
+/** v15's update_report sent `{ id, updates }`; v16 sends the fields beside `reportId`. */
+const updateFieldsOf = (p: Record<string, unknown>): UpdatePayload =>
+    (p.updates && typeof p.updates === 'object' ? p.updates : p) as UpdatePayload;
+
 export const intelActions = {
-    // --- WARRANT ACTIONS ---
-    'warrant:create': (payload: WarrantCreatePayload) => db.createWarrant(payload, payload.userId),
-    'warrant:update': (payload: WarrantUpdatePayload) => db.updateWarrant(payload.warrantId, payload),
-    'warrant:delete': ({ warrantId }: WarrantIdPayload) => db.deleteWarrant(warrantId),
-    'warrant:generate_report': ({ warrantId, userId }: WarrantGenerateReportPayload) => {
-        assertAiRateLimit(userId); // per-user Gemini throttle
-        return db.generateReportFromWarrant(warrantId, userId);
+    // ── Records: filing, the encounter, the filer's own edit and withdrawal ──────────────────────
+    'intel:file_report': (p: Base & FilePayload) => fileRecord(orgOf(p), actorOf(p), p, { kind: 'report' }),
+    'intel:log_encounter': (p: Base & FilePayload) => fileRecord(orgOf(p), actorOf(p), p, { kind: 'encounter' }),
+    // The stale-tab alias until 16.1: its level becomes the suggestion and read gate, its caveats are kept through the same
+    // ceiling; its threat, tags and evidence are ignored.
+    'intel:create_report': (p: Base & FilePayload) => fileRecord(orgOf(p), actorOf(p), p, { kind: 'report', alias: true }),
+    'intel:update_report': (p: Base & { id?: string; reportId?: string } & Record<string, unknown>) =>
+        updateReport(orgOf(p), actorOf(p), p.reportId ?? p.id, updateFieldsOf(p)),
+    'intel:withdraw_report': (p: Base & { reportId?: string }) => withdrawReport(orgOf(p), actorOf(p), p.reportId),
+    'intel:delete_report': async (p: Base & { reportId?: string }) => {
+        const out = await deleteReport(orgOf(p), actorOf(p), p.reportId);
+        securityAudit({ event: 'intel.record.deleted', outcome: 'allowed', organizationId: p.organizationId, actorUserId: p.userId, reportId: out.id });
+        return out;
     },
-    // Append-only notes thread with author attribution.
-    'warrant:add_note': ({ warrantId, content, userId }: WarrantAddNotePayload) => db.addWarrantNote(warrantId, content, userId),
-    'warrant:get_notes': ({ warrantId }: WarrantIdPayload) => db.getWarrantNotes(warrantId),
+    'intel:bulk_add_tags': ({ reportIds, tags, organizationId }: Base & { reportIds?: unknown; tags?: unknown }) => db.bulkAddIntelTags(reportIds, tags, organizationId),
+    'intel:bulk_update_affiliation': ({ reportIds, affiliatedOrg, organizationId }: Base & { reportIds: string[]; affiliatedOrg: string }) =>
+        db.bulkUpdateIntelAffiliation(reportIds, affiliatedOrg, organizationId),
+    'intel:bulk_delete_reports': async (p: Base & { reportIds?: unknown; advisoryIds?: unknown }) => {
+        const out = await bulkDelete(orgOf(p), actorOf(p), p);
+        securityAudit({ event: 'intel.record.bulk_deleted', outcome: 'allowed', organizationId: p.organizationId, actorUserId: p.userId, ...out });
+        return out;
+    },
 
-    // --- INTEL ACTIONS ---
-    'intel:create_report': (reportData: IntelCreateReportPayload) =>
-        db.createIntelReport({ ...reportData }),
-    'intel:update_report': ({ id, updates }: IntelUpdateReportPayload) => db.updateIntelReport(id, updates),
-    'intel:get_reports': ({ targetId, user }: IntelTargetPayload & ActorUser) =>
-        db.getIntelReportsForTarget(targetId).then((r) => db.filterIntelByClearance(r, user)),
-    'intel:get_dossier': async ({ targetId, user }: IntelTargetPayload & ActorUser) => {
-        // getDossier filters its derived surfaces (affiliates, operations,
-        // cached AI summary) against the viewer server-side — never call it
-        // without the authenticated user.
-        const dossier = await db.getDossier(targetId, user);
-        // Warrant/KOS records require warrant:view — they must NOT ride the
-        // dossier under intel:view alone. Reports are filtered by clearance.
-        // Permission only — no role-name bypass (see lib/db/intel.ts getIntelStats).
-        const canViewWarrants = Array.isArray(user?.permissions) && user.permissions.includes('warrant:view');
-        // dossier.requests are service_requests bodies (description/location/
-        // threat/PII) matched by the subject's RSI handle. They MUST honour the
-        // same request-BOLA gate the requests read-path enforces (lib/db.ts
-        // canSeeAllRequests) — intel:view alone is NOT request-duty. Replicated
-        // inline (canSeeAllRequests is private to lib/db.ts and not cleanly
-        // importable); keep these predicates in sync.
-        return {
-            ...dossier,
-            reports: db.filterIntelByClearance(dossier.reports, user),
-            warrants: canViewWarrants ? dossier.warrants : [],
-            requests: canSeeAllRequests(user) ? dossier.requests : [],
-        };
+    // ── Review (intel:verify) and the filer's answer ────────────────────────────────────────────
+    'intel:preview_accept': (p: Base & { reportId?: unknown; level?: unknown; markerIds?: unknown }) => previewAccept(orgOf(p), actorOf(p), p),
+    'intel:accept_report': (p: Base & { reportId?: unknown; fromSubjectId?: unknown; level?: unknown; markerIds?: unknown; subjectKind?: unknown }) => acceptReport(orgOf(p), actorOf(p), p),
+    'intel:reject_report': (p: Base & { reportId?: unknown; fromSubjectId?: unknown; reason?: unknown }) => rejectReport(orgOf(p), actorOf(p), p),
+    // A decided report back to unverified (the verifiers owe it again; its filer is told).
+    'intel:reopen_report': (p: Base & { reportId?: unknown }) => reopenReport(orgOf(p), actorOf(p), p),
+    // One report filed under the wrong handle, onto the right subject: both subjects are named in the audit by id.
+    'intel:move_report': async (p: Base & { reportId?: unknown; fromSubjectId?: unknown; subjectId?: unknown; handle?: unknown; subjectKind?: unknown }) => {
+        const out = await moveReport(orgOf(p), actorOf(p), p);
+        securityAudit({ event: 'intel.record.moved', outcome: 'allowed', organizationId: p.organizationId, actorUserId: p.userId, reportId: out.id, fromSubjectId: out.fromSubjectId, toSubjectId: out.subjectId });
+        return out;
     },
-    'intel:get_recent': (payload: IntelRecentPayload & ActorUser) =>
-        db.getRecentIntelReports(payload?.subjectType).then((r) => db.filterIntelByClearance(r, payload?.user)),
-    'intel:list': async (payload: IntelListPayload & ActorUser) => {
-        // warrantsOnly IS A WARRANT READ, filtered or not. The flag narrows the list to
-        // subjects carrying an ACTIVE WARRANT, so the result set itself discloses which
-        // targets are under warrant — the exact fact intel:get_dossier withholds two
-        // handlers above unless the caller holds warrant:view. Reached through a filter
-        // rather than a field, it bypassed that gate entirely: any intel:view holder
-        // could set the flag and read the warrant list off the response.
-        //
-        // Dropped rather than refused, so the action keeps working for a caller who
-        // simply is not entitled to that filter — they get the ordinary intel list.
-        const canViewWarrants = Array.isArray(payload?.user?.permissions)
-            && payload.user.permissions.includes('warrant:view');
-        const result = await db.listIntelReports({
-            limit: payload.limit,
-            cursor: payload.cursor,
-            threatLevel: payload.threatLevel,
-            subjectType: payload.subjectType,
-            tag: payload.tag,
-            warrantsOnly: canViewWarrants ? payload.warrantsOnly : undefined,
-            q: payload.q,
-            viewer: payload?.user, // SQL clearance-level ceiling (markers still filtered below)
+    'intel:ask_report': (p: Base & { reportId?: unknown; question?: unknown }) => askReport(orgOf(p), actorOf(p), p),
+    'intel:answer_question': (p: Base & { questionId?: unknown; answer?: unknown }) => answerQuestion(orgOf(p), actorOf(p), p),
+    'intel:override_standing': (p: Base & { subjectId?: unknown; word?: unknown; reason?: unknown; level?: unknown }) => overrideStanding(orgOf(p), actorOf(p), p),
+    'intel:clear_override': (p: Base & { subjectId?: unknown }) => clearOverride(orgOf(p), actorOf(p), p),
+
+    // ── Advisories (warrant:create / warrant:manage, plus intel:view) ───────────────────────────
+    'intel:issue_advisory': (p: Base & IssuePayload) => issueAdvisory(orgOf(p), actorOf(p), p),
+    'intel:amend_advisory': (p: Base & AmendPayload) => amendAdvisory(orgOf(p), actorOf(p), p),
+    'intel:rescind_advisory': (p: Base & { advisoryId?: unknown; reason?: unknown }) => rescindAdvisory(orgOf(p), actorOf(p), p),
+    'intel:keep_advisory': (p: Base & { advisoryId?: unknown; reviewDueAt?: unknown }) => keepAdvisory(orgOf(p), actorOf(p), p),
+    'intel:delete_advisory': async (p: Base & { advisoryId?: unknown }) => {
+        const out = await deleteAdvisory(orgOf(p), actorOf(p), p);
+        securityAudit({ event: 'intel.advisory.deleted', outcome: 'allowed', organizationId: p.organizationId, actorUserId: p.userId, advisoryId: out.id });
+        return out;
+    },
+    'intel:add_advisory_note': (p: Base & { advisoryId?: unknown; content?: unknown }) => addAdvisoryNote(orgOf(p), actorOf(p), p),
+
+    // ── Bulletins ───────────────────────────────────────────────────────────────────────────────
+    'intel:create_bulletin': (p: Base & RaisePayload) => raiseBulletin(orgOf(p), actorOf(p), p),
+    'intel:renew_bulletin': (p: Base & { bulletinId?: unknown; durationMinutes?: unknown }) => renewBulletin(orgOf(p), actorOf(p), p),
+    'intel:end_bulletin': (p: Base & { bulletinId?: unknown }) => endBulletin(orgOf(p), actorOf(p), p),
+    'intel:delete_bulletin': (p: Base & { bulletinId?: unknown }) => deleteBulletin(orgOf(p), actorOf(p), p),
+    'intel:bulletin_seen': (p: Base & { bulletinId?: unknown }) => bulletinSeen(orgOf(p), actorOf(p), p),
+
+    // ── Collection, eyes and the watchlist ──────────────────────────────────────────────────────
+    'intel:post_task': (p: Base & PostTaskPayload) => postTask(orgOf(p), actorOf(p), p),
+    'intel:take_task': (p: Base & { taskId?: unknown }) => takeTask(orgOf(p), actorOf(p), p),
+    // The member's own name off an open task.
+    'intel:leave_task': (p: Base & { taskId?: unknown }) => leaveTask(orgOf(p), actorOf(p), p),
+    'intel:close_task': (p: Base & { taskId?: unknown }) => closeTask(orgOf(p), actorOf(p), p),
+    'intel:reopen_task': (p: Base & { taskId?: unknown; windowEndsAt?: unknown }) => reopenTask(orgOf(p), actorOf(p), p),
+    'intel:ask_for_eyes': (p: Base & { subjectId?: unknown; note?: unknown }) => askForEyes(orgOf(p), actorOf(p), p),
+    'intel:answer_eyes': (p: Base & { eyesId?: unknown; taskId?: unknown }) => answerEyes(orgOf(p), actorOf(p), p),
+    'intel:dismiss_eyes': (p: Base & { eyesId?: unknown }) => dismissEyes(orgOf(p), actorOf(p), p),
+    'intel:watch': (p: Base & { subjectId?: unknown }) => watchSubject(orgOf(p), actorOf(p), p),
+    'intel:unwatch': (p: Base & { subjectId?: unknown }) => unwatchSubject(orgOf(p), actorOf(p), p),
+
+    // ── Sources and partner feeds (intel:manage; the feeds moved here from admin: so the switch gates them) ──
+    'intel:set_source_tier': (p: Base & { partnerOrganizationId?: unknown; feedId?: unknown; tier?: unknown }) => setSourceTier(orgOf(p), actorOf(p), p),
+    'intel:add_feed': async (p: Base & { label: string; url: string; apiKey: string }) => {
+        const org = orgOf(p);
+        await db.addTrustedFeed(p.label, p.url, p.apiKey, org);
+        await ensureFeedTiers(org);
+    },
+    'intel:update_feed': (p: Base & { feedId?: unknown; updates?: FeedUpdate }) => updateFeed(orgOf(p), p.feedId, p.updates),
+    'intel:delete_feed': (p: Base & { feedId?: unknown }) => deleteFeed(orgOf(p), p.feedId, p.userId),
+    'intel:sync_feeds': (p: Base & { adminId?: number; force?: boolean }) => db.syncTrustedFeeds(p.adminId, p.force, p.organizationId),
+    // intel:deduplicate is RETIRED (RETIRED_ACTION_WORDS): v15's dedupe deleted members' encounters and accepted reports by
+    // handle and summary alone, with no recompute; the import rebuild brings a dedupe of imported rows only.
+
+    // ── Kept as they were ───────────────────────────────
+    // Returns IntelSearchResult, rebuilt field by field in searchIntelReports.
+    'intel:search': async ({ query, subjectType, threatLevel, classifiedOnly, organizationId, userId, user }: IntelSearchPayload) => {
+        const threat = searchThreatLevel(threatLevel);
+        const u = await actingViewer(userId, organizationId, user);
+        return db.searchIntelReports(query, subjectType, organizationId, u || undefined, {
+            threatLevel: threat,
+            classifiedOnly: classifiedOnly === true,
         });
-        return { ...result, items: db.filterIntelByClearance(result.items, payload?.user) };
     },
-    'intel:hub_stats': ({ user }: ActorUser) => db.getIntelHubStats(user),
-    // 'intel:get_top_entities' removed — dead action calling a non-existent RPC
-    // (get_intel_analytics), no client caller. See lib/db/intel.ts note.
-    'intel:delete_report': ({ reportId }: IntelDeleteReportPayload) => db.deleteIntelReport(reportId),
-    'intel:search': ({ query, subjectType, user }: IntelSearchPayload & ActorUser) =>
-        db.searchIntelReports(query, subjectType).then((r) => db.filterIntelByClearance(r, user)),
-    'intel:update_affiliation': ({ targetId, affiliatedOrg }: IntelUpdateAffiliationPayload) => db.updateIntelAffiliation(targetId, affiliatedOrg),
-    'intel:bulk_update_affiliation': ({ reportIds, affiliatedOrg }: IntelBulkUpdateAffiliationPayload) => db.bulkUpdateIntelAffiliation(reportIds, affiliatedOrg),
-    'intel:bulk_add_tags': ({ reportIds, tags }: IntelBulkAddTagsPayload) => db.bulkAddIntelTags(reportIds, tags),
-    'intel:bulk_delete_reports': ({ reportIds }: IntelBulkDeletePayload) => db.bulkDeleteIntelReports(reportIds),
-    // Pass the viewer so report counts / threat breakdown / warrant aggregation
-    // are clearance-ceilinged server-side (mirrors intel:hub_stats →
-    // getIntelHubStats). Dropping the user here leaks classified-activity volume
-    // to any intel:view member.
-    'intel:get_stats': ({ user }: ActorUser) => db.getIntelStats(user),
-    'intel:sync_feeds': (payload: IntelSyncFeedsPayload) => db.syncTrustedFeeds(payload?.force),
-    'intel:generate_summary': async ({ dossier, user }: IntelGenerateSummaryPayload & ActorUser) => {
-        // Per-user throttle on the metered Gemini key.
-        assertAiRateLimit(user?.id);
-        // The client-supplied dossier is NOT trusted. generateDossierSummary
-        // caches its result globally per target (dossier_summaries, keyed only by
-        // target_id) and managers read it back — so an unprivileged caller could
-        // forge the "official" AI synthesis. Refetch the clearance-filtered
-        // dossier server-side from the target id, so the AI only ever sees data
-        // the requester is cleared for and the cache cannot be poisoned. Gated at
-        // intel:manage (the only population that can read the cached summary back).
-        const targetId = typeof dossier?.targetId === 'string' ? dossier.targetId.trim() : '';
-        if (!targetId) throw new Error('A target is required to generate a summary.');
-        const fresh = await db.getDossier(targetId, user);
-        return ai.generateDossierSummary(fresh);
+    // The subject file's AI read (lib/db/intelAiRead.ts). Only the subject id is read from the client: the records are the
+    // server's, at the requester's own clearance and caveats, and nothing else of the payload reaches the AI.
+    'intel:generate_summary': async (p: Base & { subjectId?: unknown }) => {
+        const org = orgOf(p);
+        const actor = actorOf(p);
+        const gate = aiSummaryLimiter.check(org);
+        if (!gate.ok) throw intelRefusal(`Too many AI reads for this organisation just now. Try again in ${gate.retryAfter}s.`, 'AI_READ_LIMIT', 429, { organizationId: org });
+        return generateAiRead(org, actor, { subjectId: p.subjectId });
     },
-
-    // --- BULLETIN ACTIONS ---
-    'intel:create_bulletin': async (payload: IntelCreateBulletinPayload) => {
-        const bulletin = await db.createIntelBulletin(payload);
-        // ONE fail-closed probe gates BOTH unfiltered egress paths below, so they
-        // cannot disagree. Level AND limiting markers: a Level-0 bulletin carrying
-        // a marker is hidden in-app from non-holders, so it is restricted here too.
-        // A throw is treated as restricted (the bulletin already exists — failing
-        // the action now would only hide a successful create from its author).
-        const restricted = await db.bulletinIsRestricted(bulletin.id).catch(() => true);
-        try {
-            // sendPushToStaff fans out to ALL staff with no clearance filter, and
-            // push payloads surface on lock screens. Never put a restricted
-            // bulletin's title/body in the push — send a generic notice and let
-            // the recipient open the clearance-gated terminal.
-            await sendPushToStaff({
-                title: restricted ? 'New Classified Intel Bulletin' : `Intel Bulletin: ${bulletin.title}`,
-                body: restricted ? 'A classified bulletin was posted — view it in the terminal (clearance required).' : bulletin.body.substring(0, 120),
-                tag: `bulletin-${bulletin.id}`,
-                data: { type: 'bulletin', bulletinId: bulletin.id }
-            });
-        } catch (err) {
-            log.error('bulletin push notification failed', { err });
-        }
-        // Discord notification (non-blocking)
-        notifyDiscordIntelBulletin(bulletin, restricted).catch(err => {
-            log.error('bulletin discord notification failed', { err });
-        });
-        return bulletin;
-    },
-    'intel:delete_bulletin': ({ bulletinId }: BulletinIdPayload) => db.deleteIntelBulletin(bulletinId),
-    'intel:get_bulletins': ({ user }: ActorUser) =>
-        db.getActiveBulletins().then((b) => db.filterIntelByClearance(b, user)),
-
-    // --- ADMIN INTEL ---
-    'admin:get_trusted_feeds': () => db.getTrustedFeeds(),
-    'admin:add_trusted_feed': ({ label, url, apiKey }: AdminAddTrustedFeedPayload) => db.addTrustedFeed(label, url, apiKey),
-    'admin:delete_trusted_feed': ({ feedId }: AdminTrustedFeedIdPayload) => db.deleteTrustedFeed(feedId),
-    'admin:update_trusted_feed': ({ feedId, updates }: AdminUpdateTrustedFeedPayload) => db.updateTrustedFeed(feedId, updates),
-    'admin:sync_warrants_to_reports': ({ adminId }: AdminSyncWarrantsPayload) => db.syncWarrantsToReports(adminId),
-    'admin:deduplicate_warrants': () => db.deduplicateWarrants(),
-    'admin:deduplicate_intel': () => db.deduplicateIntelReports(),
 };

@@ -1,69 +1,238 @@
 import { supabase } from './common.js';
 import { cache } from '../cache.js';
+import { dropDocumentSettings } from './publicCaches.js';
+import { afterBrandingWrite, seedBrandingCopy, writeSettingsBlobAtRev } from './brandIdentity.js';
+import { isRetiredPermission } from '../retiredPermissions.js';
 import { CLIENT_DEFAULT_PERMS } from '../clientRolePermissions.js';
-import { MEMBER_DEFAULT_PERMS, DISPATCHER_DEFAULT_PERMS } from '../roleDefaultPermissions.js';
-import { markOptionalModuleDefaultsApplied } from './roleDefaults.js';
+import { planSeedRoles, ROLE_READ_CAP, SEEDED_ROLE_NAME, type SeededSlot } from '../clientRolePlacement.js';
+import { PIPELINE_PRESETS } from '../peopleOps.js';
 import { log as baseLog } from '../log.js';
+import { PlatformRefusal } from '../errors.js';
 import type { Tables } from './rows.js';
 
 const log = baseLog.child({ module: 'db.seeder' });
 
-export async function seedInstall() {
-    log.info('seeding install (single-org)');
+/**
+ * Default permissions for the Member and Dispatcher system roles on a NEWLY
+ * created org.
+ *
+ * Those migrations backfill an optional module's permissions onto EXISTING orgs'
+ * roles when they're run once at deploy; this array is the only thing that
+ * grants them to orgs created AFTERWARDS. They drifted apart before:
+ * marketplace, qm, warehouse and finance were added to the migrations but never
+ * here, so every org created after those deploys had Member and Dispatcher roles
+ * with no access to four shipped modules — only Admin worked (it takes every
+ * permission via `adminPerms`) and the org owner (who bypasses the check
+ * entirely), which is exactly the pair of accounts a maintainer tests with.
+ *
+ * Adding an optional module ⇒ add its Member/Dispatcher perms to BOTH places.
+ *
+ * academy:* was the standing exception ("deliberately Admin-only"), and it stopped
+ * being true when academy:view became the MEMBER BASELINE rung of the academy ladder
+ * — the permission that gates My Academy self-service, the academy_my subset and the
+ * nav entry. Leaving it out here would have reproduced the exact bug this comment
+ * describes; they are the staff rungs, opt-in per org.
+ */
+// Members see the partners and what they show us. No default set names alliance:manage or alliance:sign: of the seeded roles,
+// Admin alone holds them (the catalogue line below).
+export const MEMBER_DEFAULT_PERMS: readonly string[] = [
+    'user:receive:eam', 'fleet:view', 'fleet:manage_own', 'hr:view',
+    'intel:view', 'intel:view:clearance', 'intel:create', 'operations:view',
+    'request:create', 'request:create_adhoc', 'request:accept', 'request:start', 'request:complete',
+    'request:cancel', 'request:rate', 'user:toggle_duty', 'user:view:roster', 'user:manage:self',
+    'wiki:view', 'gov:view', 'gov:participate',
+    // Optional modules — mirrors the rn = 2 grants in the migrations below.
+    'marketplace:view', 'marketplace:list', 'marketplace:contract',
+    'qm:view', 'qm:request',
+    'warehouse:view', 'warehouse:request',
+    'finance:view', 'finance:deposit', 'finance:withdraw_request',
+    'blueprint:view', 'blueprint:register', 'blueprint:request',
+    'blueprint:craft',
+    'alliance:view',
+    'academy:view',
+] as const;
+
+export const DISPATCHER_DEFAULT_PERMS: readonly string[] = [
+    'alliance:view', 'radio:manage', 'admin:broadcast:eam', 'user:receive:eam', 'fleet:view',
+    'fleet:manage_own', 'fleet:manage', 'hr:view', 'hr:recruiter', 'hr:manager', 'hr:admin',
+    'hr:manage:positions', 'admin:manage:documents', 'intel:view', 'intel:view:clearance',
+    'intel:create', 'intel:manage', 'intel:verify', 'warrant:create', 'warrant:manage',
+    'operations:view', 'operations:create', 'operations:manage', 'unit:manage:own',
+    'request:create', 'request:create_adhoc', 'request:triage', 'request:dispatch', 'request:accept',
+    'request:start', 'request:complete', 'request:cancel', 'request:delete',
+    'request:manage_responders', 'request:set_lead', 'request:update', 'request:rate',
+    'request:view:feedback', 'admin:access', 'admin:config:notices', 'admin:view:roster',
+    'admin:view:clients', 'user:manage:conduct_record', 'user:toggle_duty',
+    'admin:award:certification', 'admin:award:commendation', 'user:view:roster', 'user:manage:self',
+    'wiki:view', 'wiki:add_page', 'wiki:edit_page', 'wiki:delete_page',
+    'gov:view', 'gov:participate', 'gov:electoral_officer', 'gov:manage',
+    // Optional modules — mirrors the rn = 3 grants in the migrations below.
+    'marketplace:view', 'marketplace:list', 'marketplace:contract',
+    'qm:view', 'qm:request', 'qm:manage',
+    'warehouse:view', 'warehouse:request', 'warehouse:manage',
+    'finance:view', 'finance:deposit', 'finance:withdraw_request',
+    'finance:approve', 'finance:manage',
+    'blueprint:view', 'blueprint:register', 'blueprint:request',
+    'blueprint:craft', 'blueprint:manage',
+    'academy:view',
+] as const;
+
+/**
+ * The four system-role rows exactly as seedNewOrganization inserts them, in SLOT ORDER.
+ *
+ * Exported because the row SHAPE is a contract, not a detail: getSystemRoles
+ * (lib/db/common.ts) places the Client by this row's marker (is_system, named 'Client') and
+ * the other three by name first, else positionally — `is_system = true ORDER BY id` (never onto
+ * the Client: lib/clientRolePlacement.ts placeSystemRoleSlots) — so any path that creates a system role outside the seeder
+ * (platform:recreate_client_role, lib/db/platform.ts) must write the identical row and
+ * must only ever do so when it will land in the right slot. One builder, two callers,
+ * no drift. Index 0 is the Client row.
+ */
+export function systemRoleSeedRows(organizationId: string): Array<Pick<Tables<'roles'>, 'name' | 'description' | 'organization_id' | 'is_system'>> {
+    return [
+        { name: 'Client', description: 'System role. Standard access for creating requests.', organization_id: organizationId, is_system: true },
+        { name: 'Member', description: 'System role. Operational access for responding to requests.', organization_id: organizationId, is_system: true },
+        { name: 'Dispatcher', description: 'System role. Management access for triaging and assigning requests.', organization_id: organizationId, is_system: true },
+        { name: 'Admin', description: 'System role. Full system access.', organization_id: organizationId, is_system: true },
+    ];
+}
+
+/** A step's failure: our label and the database's code, never its words. */
+const logSeedError = (organizationId: string, label: string, error: { code?: string } | null) => {
+    if (error) log.error(`${label} seed failed`, { organizationId, code: error.code ?? null });
+};
+
+/**
+ * Runs inside org:create while the customer watches the wizard's spinner, so it is
+ * shaped for latency. Each step reports its own `{ error }` and is logged rather than
+ * thrown, so one failed table never aborts the rest; only "no roles at all", an
+ * unreadable roles list and "no permissions table" throw, because nothing downstream
+ * works without them. Safe to re-run — every write is an upsert with ignoreDuplicates or
+ * an exists-check.
+ *
+ * A new org gets the four seeded rows; a re-seed (Repair, the portal's repair, a repeated
+ * checkout) never writes a role that exists, never flags one, and never inserts a seeded
+ * name while a role carrying another name may be that one renamed, so it can never move
+ * the Client. `withheld` in the answer names the seeded rows it left out for that reason.
+ * `grantsFailed`: the one write of every role's defaults was refused (logged and gone on,
+ * as each step is), so a re-seed's caller can tell a role re-created holding nothing from
+ * one that took its set.
+ */
+export async function seedNewOrganization(organizationId: string) {
+    log.info('seeding new organization', { organizationId });
 
     // 1. Seed Service Types
     const serviceTypes = [
-        { name: 'Security', icon: 'fa-solid fa-shield-halved', color: '#38bdf8', description: 'Armed escort and protection services.', is_active: true},
-        { name: 'Rescue', icon: 'fa-solid fa-truck-medical', color: '#f87171', description: 'Medical extraction and personnel recovery.', is_active: true},
-        { name: 'Logistics', icon: 'fa-solid fa-box-open', color: '#fb923c', description: 'Cargo transport and salvage operations.', is_active: true}
+        { name: 'Security', icon: 'fa-solid fa-shield-halved', color: '#38bdf8', description: 'Armed escort and protection services.', is_active: true, organization_id: organizationId },
+        { name: 'Rescue', icon: 'fa-solid fa-truck-medical', color: '#f87171', description: 'Medical extraction and personnel recovery.', is_active: true, organization_id: organizationId },
+        { name: 'Logistics', icon: 'fa-solid fa-box-open', color: '#fb923c', description: 'Cargo transport and salvage operations.', is_active: true, organization_id: organizationId }
     ];
-    // Use Upsert (requires unique (name))
-    const { error: stError } = await supabase.from('service_types').upsert(serviceTypes, { onConflict: 'name', ignoreDuplicates: true });
-    if (stError) log.error('service types seed failed', { err: stError });
-
     // 2. Seed Security Clearances
     const clearances = [
-        { level: 0, name: 'Unclassified', description: 'Public access level.'},
-        { level: 1, name: 'Official', description: 'Internal organization access.'},
-        { level: 2, name: 'Official Sensitive', description: 'Operational details and sensitive data.'},
-        { level: 3, name: 'Protected', description: 'Command-level strategic information.'},
-        { level: 4, name: 'Secret', description: 'High-level executive intelligence.'},
-        { level: 5, name: 'Top Secret', description: 'Eyes-only special access programs.'}
+        { level: 0, name: 'Unclassified', description: 'Public access level.', organization_id: organizationId },
+        { level: 1, name: 'Official', description: 'Internal organization access.', organization_id: organizationId },
+        { level: 2, name: 'Official Sensitive', description: 'Operational details and sensitive data.', organization_id: organizationId },
+        { level: 3, name: 'Protected', description: 'Command-level strategic information.', organization_id: organizationId },
+        { level: 4, name: 'Secret', description: 'High-level executive intelligence.', organization_id: organizationId },
+        { level: 5, name: 'Top Secret', description: 'Eyes-only special access programs.', organization_id: organizationId }
     ];
-    const { error: scError } = await supabase.from('security_clearances').upsert(clearances, { onConflict: 'level', ignoreDuplicates: true });
-    if (scError) log.error('clearances seed failed', { err: scError });
+    // 3. Roles & Permissions — the slot-ordered rows come from the shared builder (Client first) so
+    //    platform:recreate_client_role writes the same shape; which of them are written is the roles step's.
 
-    // 3. Seed Roles & Permissions
-    const rolesData = [
-        { name: 'Client', description: 'System role. Standard access for creating requests.', is_system: true },
-        { name: 'Member', description: 'System role. Operational access for responding to requests.', is_system: true },
-        { name: 'Dispatcher', description: 'System role. Management access for triaging and assigning requests.', is_system: true },
-        { name: 'Admin', description: 'System role. Full system access.', is_system: true }
+    // 4. Default Rank & Unit, 6–8. Specializations / Certifications / Commendations
+    const ranksData = [
+        { name: 'Recruit', sort_order: 0, icon_url: '/media/rank-1.png', organization_id: organizationId },
+        { name: 'Member', sort_order: 1, icon_url: '/media/rank-2.png', organization_id: organizationId },
+        { name: 'Officer', sort_order: 2, icon_url: '/media/rank-3.png', organization_id: organizationId },
+        { name: 'Command', sort_order: 3, icon_url: '/media/rank-4.png', organization_id: organizationId }
+    ];
+    const specializationsData = [
+        { name: 'Combat', description: 'Combat and tactical operations expertise.', icon: 'fa-solid fa-crosshairs', organization_id: organizationId },
+        { name: 'Medical', description: 'Medical and rescue operations expertise.', icon: 'fa-solid fa-user-doctor', organization_id: organizationId },
+        { name: 'Engineering', description: 'Engineering and technical expertise.', icon: 'fa-solid fa-wrench', organization_id: organizationId },
+        { name: 'Logistics', description: 'Cargo and logistics operations expertise.', icon: 'fa-solid fa-truck', organization_id: organizationId },
+        { name: 'Piloting', description: 'Advanced flight and navigation expertise.', icon: 'fa-solid fa-jet-fighter', organization_id: organizationId }
+    ];
+    const certificationsData = [
+        { name: 'Flight Certified', description: 'Certified for flight operations.', icon: 'fa-solid fa-plane', organization_id: organizationId },
+        { name: 'Combat Qualified', description: 'Qualified for combat operations.', icon: 'fa-solid fa-shield', organization_id: organizationId },
+        { name: 'Medical Technician', description: 'Certified medical responder.', icon: 'fa-solid fa-briefcase-medical', organization_id: organizationId }
+    ];
+    const commendationsData = [
+        { name: 'Star of Valor', description: 'Awarded for exceptional bravery in the line of duty.', icon: 'fa-solid fa-star', organization_id: organizationId },
+        { name: 'Distinguished Service', description: 'Awarded for outstanding service and dedication.', icon: 'fa-solid fa-medal', organization_id: organizationId },
+        { name: 'Lifesaver Award', description: 'Awarded for saving lives in critical situations.', icon: 'fa-solid fa-heart-pulse', organization_id: organizationId }
     ];
 
-    // Upsert Roles
-    const { data: createdRoles, error: rolesError } = await supabase.from('roles')
-        .upsert(rolesData, { onConflict: 'name' })
-        .select('id');
+    // ── Wave 1: everything that needs only the org id, at once. No `public.locations` rows are
+    // seeded: an operation's location is a platform-catalogue path, and an org's places are its own
+    // quartermaster_locations.
+    const [
+        serviceTypesRes, clearancesRes, rolesRead, permissionsRes, orgRes, existingUnitRes,
+        ranksRes, specRes, certRes, commRes, existingChannelRes, hrSettingsRes, existingStageRes,
+    ] = await Promise.all([
+        supabase.from('service_types').upsert(serviceTypes, { onConflict: 'organization_id,name', ignoreDuplicates: true }),
+        supabase.from('security_clearances').upsert(clearances, { onConflict: 'organization_id,level', ignoreDuplicates: true }),
+        // The org's roles as they stand (none in a new org): the roles step below decides from them alone what to insert.
+        supabase.from('roles').select('id, name, is_system').eq('organization_id', organizationId)
+            .order('id', { ascending: true }).limit(ROLE_READ_CAP + 1),
+        supabase.from('permissions').select('id, name'),
+        supabase.from('organizations').select('name').eq('id', organizationId).single(),
+        supabase.from('units').select('id').eq('name', 'Headquarters').eq('organization_id', organizationId).maybeSingle(),
+        supabase.from('ranks').upsert(ranksData, { onConflict: 'organization_id,name', ignoreDuplicates: true }),
+        supabase.from('specialization_tags').upsert(specializationsData, { onConflict: 'organization_id,name', ignoreDuplicates: true }),
+        supabase.from('certifications').upsert(certificationsData, { onConflict: 'organization_id,name', ignoreDuplicates: true }),
+        supabase.from('commendations').upsert(commendationsData, { onConflict: 'organization_id,name', ignoreDuplicates: true }),
+        supabase.from('radio_channels').select('id').eq('organization_id', organizationId).eq('id', 'dispatch').maybeSingle(),
+        // People Ops' settings row (the column defaults) and whether the org has a pipeline yet. 028 seeds both for the
+        // orgs that existed when it was pasted; an org created afterwards gets them here.
+        supabase.from('hr_settings').upsert({ organization_id: organizationId }, { onConflict: 'organization_id', ignoreDuplicates: true }),
+        supabase.from('hr_pipeline_stages').select('id').eq('organization_id', organizationId).limit(1),
+    ]);
+    logSeedError(organizationId, 'service types', serviceTypesRes.error);
+    logSeedError(organizationId, 'people ops settings', hrSettingsRes.error);
+    logSeedError(organizationId, 'clearances', clearancesRes.error);
+    logSeedError(organizationId, 'ranks', ranksRes.error);
+    logSeedError(organizationId, 'specializations', specRes.error);
+    logSeedError(organizationId, 'certifications', certRes.error);
+    logSeedError(organizationId, 'commendations', commRes.error);
 
-    if (rolesError || !createdRoles) {
-        log.error('roles seed failed', { err: rolesError });
-        // Do not throw, try to proceed if roles exist
+    // The roles step: an unreadable list writes no role at all (a blind insert by name could add a second Client beside a
+    // renamed one). Otherwise insert what the plan allows (ON CONFLICT DO NOTHING: an existing row is never touched, and only
+    // the rows inserted come back), and map each seeded name to the role that takes its defaults: the rows inserted, and
+    // the existing placed slots that carry their own name. A failed insert is logged and the existing slots still get theirs.
+    if (rolesRead.error) {
+        log.error('roles read failed; no role seeded', { organizationId, code: rolesRead.error.code ?? null });
+        throw new Error('Roles could not be read; no role was seeded.');
     }
-
-    // Map Roles to IDs (Fetch all to ensure we have IDs even if upsert ignored)
-    const { data: currentRoles } = await supabase.from('roles').select('id, name');
-    if (!currentRoles || currentRoles.length === 0) {
+    const existingRoles: Array<Pick<Tables<'roles'>, 'id' | 'name' | 'is_system'>> = rolesRead.data ?? [];
+    const rolesPlan = planSeedRoles(existingRoles.slice(0, ROLE_READ_CAP), existingRoles.length <= ROLE_READ_CAP);
+    const roleMap: Record<string, number> = {};
+    // The roles write refused: a seeded role the plan needed is not there, and the answer says so (rolesFailed).
+    let rolesFailed = false;
+    for (const [slot, id] of Object.entries(rolesPlan.grant) as Array<[SeededSlot, number]>) roleMap[SEEDED_ROLE_NAME[slot]] = id;
+    if (rolesPlan.insert.length > 0) {
+        const wanted = new Set<string>(rolesPlan.insert.map((s) => SEEDED_ROLE_NAME[s]));
+        const rows = systemRoleSeedRows(organizationId)
+            .filter((r) => wanted.has(r.name))
+            .map((r) => ({ ...r, is_system: rolesPlan.insertSystem }));
+        const { data: inserted, error: insertError } = await supabase.from('roles')
+            .upsert(rows, { onConflict: 'organization_id,name', ignoreDuplicates: true })
+            .select('id, name');
+        logSeedError(organizationId, 'roles', insertError);
+        rolesFailed = !!insertError;
+        for (const r of (insertError ? [] : inserted ?? []) as Array<Pick<Tables<'roles'>, 'id' | 'name'>>) {
+            if (wanted.has(r.name)) roleMap[r.name] = r.id;
+        }
+    }
+    if (rolesPlan.withheld.length > 0) {
+        log.warn('seed left seeded roles out: another role may be one of them renamed', { organizationId, withheld: rolesPlan.withheld });
+    }
+    if (existingRoles.length === 0 && Object.keys(roleMap).length === 0) {
         throw new Error('Roles missing after seed attempt.');
     }
 
-    const roleMap = currentRoles.reduce(
-        (acc: Record<string, number>, curr: Pick<Tables<'roles'>, 'id' | 'name'>) => ({ ...acc, [curr.name]: curr.id }),
-        {} as Record<string, number>
-    );
-
-    // Fetch Global Permissions
-    const { data: permissions } = await supabase.from('permissions').select('id, name');
+    const permissions = permissionsRes.data;
     if (!permissions) throw new Error('Failed to fetch global permissions');
     const permMap = permissions.reduce(
         (acc: Record<string, number>, curr: Pick<Tables<'permissions'>, 'id' | 'name'>) => ({ ...acc, [curr.name]: curr.id }),
@@ -72,374 +241,171 @@ export async function seedInstall() {
 
     const rolePerms: Tables<'role_permissions'>[] = [];
 
-    // Define Permission Sets (single source of truth: lib/roleDefaultPermissions.ts,
-    // shared with the one-shot repair backfill so the two cannot drift into two lists)
+    // Define Permission Sets
     const clientPerms = [...CLIENT_DEFAULT_PERMS];
     const memberPerms = [...MEMBER_DEFAULT_PERMS];
     const dispatcherPerms = [...DISPATCHER_DEFAULT_PERMS];
-    const adminPerms = permissions.map(p => p.name);
+    // Admin gets every catalogue row except a retired one (lib/retiredPermissions.ts): it gates nothing, and a role that
+    // already holds one keeps it only for a rollback. 028's three (hr:case:break_glass, hr:case:override_recusal,
+    // personnel:record_departure) go to the roles holding admin:config:roles / admin:user:update_role: of the seeded roles,
+    // Admin alone, through this line; no default set below names them.
+    const adminPerms = permissions.map(p => p.name).filter((n) => !isRetiredPermission(n));
 
+    // A default name the catalogue does not hold (a module's migration missing) is granted to nobody, and said: its count and
+    // names, never an id.
+    const unresolved = new Set<string>();
     const assign = (roleName: string, permNames: string[]) => {
         const rId = roleMap[roleName];
         if (!rId) return;
         permNames.forEach(pName => {
             const pId = permMap[pName];
             if (pId) rolePerms.push({ role_id: rId, permission_id: pId });
+            else unresolved.add(pName);
         });
     };
 
-    // The Member/Dispatcher defaults are a STARTING POINT, not a definition, so seed
-    // them only onto a tier that holds nothing yet. seedInstall is re-entered from
-    // repairDatabase's catastrophic branch (roleCount < 4, or an Admin role holding
-    // < 5 perms — reachable through the Roles UI, which has no floor) and this upsert
-    // is purely additive, so without the freshness check a Repair click would restore
-    // every default the operator had deliberately revoked. Admin keeps its
-    // unconditional grant — that branch fires precisely BECAUSE Admin is short — and
-    // Client keeps its, since repair clamps that tier back to CLIENT_DEFAULT_PERMS
-    // anyway. Fails CLOSED: an unreadable count is treated as "already populated".
-    const freshTiers = new Set<string>();
-    for (const tier of ['Member', 'Dispatcher']) {
-        const rId = roleMap[tier];
-        if (!rId) continue;
-        const { count, error } = await supabase.from('role_permissions')
-            .select('role_id', { count: 'exact', head: true }).eq('role_id', rId);
-        if (error) { log.error('role permission freshness check failed; skipping tier', { tier, err: error }); continue; }
-        if (count === 0) freshTiers.add(tier);
-        else log.info('tier already holds permissions; leaving its grants alone', { tier, count });
-    }
-
     assign('Client', clientPerms);
-    if (freshTiers.has('Member')) assign('Member', memberPerms);
-    if (freshTiers.has('Dispatcher')) assign('Dispatcher', dispatcherPerms);
+    assign('Member', memberPerms);
+    assign('Dispatcher', dispatcherPerms);
     assign('Admin', adminPerms);
-
-    let seededBothTiers = false;
-    if (rolePerms.length > 0) {
-        // Upsert permissions (role_id, permission_id) is PK
-        const { error: rpError } = await supabase.from('role_permissions').upsert(rolePerms, { ignoreDuplicates: true });
-        if (rpError) log.error('role permissions seed failed', { err: rpError });
-        else seededBothTiers = freshTiers.size === 2;
+    if (unresolved.size > 0) {
+        log.warn('seed: default permissions the catalogue does not hold were granted to nobody', { organizationId, count: unresolved.size, names: [...unresolved].sort() });
     }
 
-    // A fresh install is BORN with the optional-module defaults, so the one-shot
-    // repair backfill must never fire on it — otherwise the first Repair after an
-    // operator revokes finance:view from Member hands it straight back, and Repair is
-    // step 3 of every upgrade in DEPLOYMENT_GUIDE.md. Stamped only when BOTH tiers
-    // actually took the full default set; a partial or skipped seed leaves the
-    // backfill re-armable.
-    if (seededBothTiers) await markOptionalModuleDefaultsApplied();
-
-    // 4. Seed Default Rank & Unit
-    // Check if exists first
-    const { data: existingUnit } = await supabase.from('units').select('id').eq('name', 'Headquarters').maybeSingle();
-
-    if (!existingUnit) {
-        await supabase.from('units').insert({
-            name: 'Headquarters',
-            description: 'The Headquarters provides organisational command and control.',
-            motto: 'Semper Vigilans'
-        });
-    }
-
-    const ranksData = [
-        { name: 'Recruit', sort_order: 0, icon_url: '/media/rank-1.png'},
-        { name: 'Member', sort_order: 1, icon_url: '/media/rank-2.png'},
-        { name: 'Officer', sort_order: 2, icon_url: '/media/rank-3.png'},
-        { name: 'Command', sort_order: 3, icon_url: '/media/rank-4.png'}
-    ];
-    const { error: rError } = await supabase.from('ranks').upsert(ranksData, { onConflict: 'name', ignoreDuplicates: true });
-    if (rError) log.error('ranks seed failed', { err: rError });
-
-    // 5. Seed Settings
-    const orgName = 'Operations';
+    // 5. Settings — branding carries the org's name
+    const orgName = orgRes.data?.name || 'Operations';
     const defaultLogo = '/media/cross-swords.png';
 
     const defaultSettings = [
-        { key: 'brandingConfig', value: {
+        { organization_id: organizationId, key: 'brandingConfig', value: {
             name: orgName,
             iconUrl: defaultLogo,
             dutyTimeoutMinutes: 30,
-            bootSoundUrl: 'https://www.myinstants.com/media/sounds/death-stranding-build-open.mp3',
-            newRequestSoundUrl: 'https://www.myinstants.com/media/sounds/police-radio-chirp.mp3',
-            assignmentSoundUrl: 'https://www.myinstants.com/media/sounds/formula-1-radio-notification.mp3',
-            eamSoundUrl: 'https://www.myinstants.com/media/sounds/google-pixel-emergency-sos-sound.mp3',
-            radioMicCueUrl: 'https://www.myinstants.com/media/sounds/tick-deepfrozenapps-397275646-2.mp3',
-            radioSquelchUrl: 'https://www.myinstants.com/media/sounds/rto.mp3'
+            // No `eamSoundUrl` and no `eamTone`: the emergency tone is never hot-linked from a third
+            // party, and there is none until the org chooses the built-in tone or its own file in Admin
+            // Console › Public face › Identity (lib/eamTone.ts).
         } },
-        { key: 'discordConfig', value: { enabled: false } },
-        { key: 'systemConfig', value: { appUrl: '', welcomeMessage: 'Welcome to the dashboard.' } }
+        { organization_id: organizationId, key: 'discordConfig', value: { enabled: false } },
+        { organization_id: organizationId, key: 'systemConfig', value: { appUrl: '', welcomeMessage: 'Welcome to the dashboard.' } }
     ];
-    const { error: settingsError } = await supabase.from('settings').upsert(defaultSettings, { onConflict: 'key', ignoreDuplicates: true });
-    if (settingsError) log.error('settings seed failed', { err: settingsError });
+    // The Standard pipeline (Applied · Read · Chat · Decided), the one 028 gives an org with no applications, and only to an
+    // org with no stage yet: a re-seed never touches a pipeline the org has set. An exists-check, not an upsert: the
+    // position key is DEFERRABLE, which ON CONFLICT cannot arbitrate. A failed check seeds nothing (logged).
+    logSeedError(organizationId, 'people ops pipeline check', existingStageRes.error);
+    const seedPipeline = !existingStageRes.error && ((existingStageRes.data ?? []) as unknown[]).length === 0;
+    const pipelineRows = PIPELINE_PRESETS.standard.map((s, i) => ({
+        organization_id: organizationId, name: s.name, stage_type: s.stageType, position: i + 1,
+    }));
 
-    // 6. Seed Specializations
-    const specializationsData = [
-        { name: 'Combat', description: 'Combat and tactical operations expertise.', icon: 'fa-solid fa-crosshairs'},
-        { name: 'Medical', description: 'Medical and rescue operations expertise.', icon: 'fa-solid fa-user-doctor'},
-        { name: 'Engineering', description: 'Engineering and technical expertise.', icon: 'fa-solid fa-wrench'},
-        { name: 'Logistics', description: 'Cargo and logistics operations expertise.', icon: 'fa-solid fa-truck'},
-        { name: 'Piloting', description: 'Advanced flight and navigation expertise.', icon: 'fa-solid fa-jet-fighter'}
-    ];
-    const { error: specError } = await supabase.from('specialization_tags').upsert(specializationsData, { onConflict: 'name', ignoreDuplicates: true });
-    if (specError) log.error('specializations seed failed', { err: specError });
+    const [rolePermsRes, unitRes, settingsRes, channelRes, pipelineRes] = await Promise.all([
+        rolePerms.length > 0
+            ? supabase.from('role_permissions').upsert(rolePerms, { ignoreDuplicates: true })
+            : Promise.resolve({ error: null }),
+        existingUnitRes.data
+            ? Promise.resolve({ error: null })
+            : supabase.from('units').insert({
+                name: 'Headquarters',
+                description: 'The Headquarters provides organisational command and control.',
+                motto: 'Semper Vigilans',
+                organization_id: organizationId
+            }),
+        supabase.from('settings').upsert(defaultSettings, { onConflict: 'organization_id,key', ignoreDuplicates: true }),
+        existingChannelRes.data
+            ? Promise.resolve({ error: null })
+            : supabase.from('radio_channels').insert({
+                id: 'dispatch',
+                name: 'Dispatch',
+                color: '#38bdf8',
+                type: 'voice',
+                sort_order: 0,
+                organization_id: organizationId
+            }),
+        seedPipeline
+            ? supabase.from('hr_pipeline_stages').insert(pipelineRows)
+            : Promise.resolve({ error: null }),
+    ]);
+    logSeedError(organizationId, 'role permissions', rolePermsRes.error);
+    logSeedError(organizationId, 'people ops pipeline', pipelineRes.error);
+    logSeedError(organizationId, 'headquarters unit', unitRes.error);
+    logSeedError(organizationId, 'settings', settingsRes.error);
+    logSeedError(organizationId, 'default radio channel', channelRes.error);
 
-    // 7. Seed Certifications
-    const certificationsData = [
-        { name: 'Flight Certified', description: 'Certified for flight operations.', icon: 'fa-solid fa-plane'},
-        { name: 'Combat Qualified', description: 'Qualified for combat operations.', icon: 'fa-solid fa-shield'},
-        { name: 'Medical Technician', description: 'Certified medical responder.', icon: 'fa-solid fa-briefcase-medical'}
-    ];
-    const { error: certError } = await supabase.from('certifications').upsert(certificationsData, { onConflict: 'name', ignoreDuplicates: true });
-    if (certError) log.error('certifications seed failed', { err: certError });
-
-    // 8. Seed Commendations
-    const commendationsData = [
-        { name: 'Star of Valor', description: 'Awarded for exceptional bravery in the line of duty.', icon: 'fa-solid fa-star'},
-        { name: 'Distinguished Service', description: 'Awarded for outstanding service and dedication.', icon: 'fa-solid fa-medal'},
-        { name: 'Lifesaver Award', description: 'Awarded for saving lives in critical situations.', icon: 'fa-solid fa-heart-pulse'}
-    ];
-    const { error: commError } = await supabase.from('commendations').upsert(commendationsData, { onConflict: 'name', ignoreDuplicates: true });
-    if (commError) log.error('commendations seed failed', { err: commError });
-
-    // 9. Seed Default Radio Channel
-    const { data: existingChannel } = await supabase.from('radio_channels')
-        .select('id').eq('id', 'dispatch').maybeSingle();
-    if (!existingChannel) {
-        const { error: rcError } = await supabase.from('radio_channels').insert({
-            id: 'dispatch',
-            name: 'Dispatch',
-            color: '#38bdf8',
-            type: 'voice',
-            sort_order: 0
-        });
-        if (rcError) log.error('default radio channel seed failed', { err: rcError });
-    }
-
-    // 10. Seed Locations
-    await seedDefaultLocations();
-
-    // 11. Seed Marketplace categories (reference taxonomy; seeded here — not in
-    // schema.sql — so a full-reset reseed restores them).
-    await seedMarketplaceCategories();
+    // An org with no profile row gets the dismissed `moved` record and its Branding copy (unlisted), each insert-if-absent, so
+    // its first Branding save and Our face's switches never wait on the move. An org with a row gets neither (the move records
+    // it). Never throws: a failure is logged and the first save does it.
+    await seedBrandingCopy(organizationId);
 
     // Bust any cached system-role lookup that may have been written by a parallel
     // request that ran while seeding was mid-flight. Without this, getSystemRoles
     // can serve a stale "no roles found" entry for the full 5-minute TTL even
     // after seeding finishes successfully.
-    cache.invalidate('system_roles');
+    cache.invalidate(`system_roles:${organizationId}`);
+    dropDocumentSettings(organizationId);
 
-    log.info('install seeding complete', { roles: Object.keys(roleMap) });
-    return { success: true, roles: roleMap };
+    log.info('organization seeding complete', { organizationId, roles: Object.keys(roleMap) });
+    return { success: true, organizationId, roles: roleMap, withheld: rolesPlan.withheld.map((s) => SEEDED_ROLE_NAME[s]), rolesFailed, grantsFailed: !!rolePermsRes.error };
 }
 
-/** Seed the marketplace category taxonomy (top-level + children, idempotent by
- *  slug). Two-pass so children can resolve their parent_id. */
-export async function seedMarketplaceCategories() {
-    const tops = [
-        { slug: 'ships-vehicles', name: 'Ships & Vehicles', listing_kind: 'item', icon: 'fa-solid fa-rocket', sort_order: 0 },
-        { slug: 'components', name: 'Ship Components', listing_kind: 'item', icon: 'fa-solid fa-microchip', sort_order: 1 },
-        { slug: 'weapons-armor', name: 'Weapons & Armor', listing_kind: 'item', icon: 'fa-solid fa-gun', sort_order: 2 },
-        { slug: 'cargo-commodities', name: 'Cargo & Commodities', listing_kind: 'item', icon: 'fa-solid fa-boxes-stacked', sort_order: 3 },
-        { slug: 'consumables', name: 'Consumables & Gear', listing_kind: 'item', icon: 'fa-solid fa-kit-medical', sort_order: 4 },
-        { slug: 'services', name: 'Services', listing_kind: 'service', icon: 'fa-solid fa-handshake-angle', sort_order: 5 },
-        { slug: 'other', name: 'Other', listing_kind: 'both', icon: 'fa-solid fa-ellipsis', sort_order: 6 },
-    ];
-    const { error: topErr } = await supabase.from('marketplace_categories').upsert(tops, { onConflict: 'slug', ignoreDuplicates: true });
-    if (topErr) { log.error('marketplace categories (top) seed failed', { err: topErr }); return; }
+/**
+ * The owner's Repair structure, when the re-seed or the org's name could not be written or read: words, never a success. Both
+ * throws come after the seed has written, so the refusal is `attempted`: the portal files its FAILED row and
+ * org:repair_structure its `portal.structure.repair_failed` line.
+ */
+export const STRUCTURE_REPAIR_REFUSED_WORDS = 'The structure could not be put back. Try Repair structure again.';
+const structureRepairRefused = () => new PlatformRefusal(STRUCTURE_REPAIR_REFUSED_WORDS, { httpStatus: 503, clientCode: 'STRUCTURE_REPAIR_FAILED', attempted: true });
 
-    const { data: parents } = await supabase.from('marketplace_categories').select('id, slug').is('parent_id', null);
-    const bySlug = new Map(((parents as { id: number; slug: string }[]) || []).map((p) => [p.slug, p.id]));
-    const c = (parentSlug: string, slug: string, name: string, kind: string, icon: string, sort: number) => ({
-        slug, name, listing_kind: kind, icon, sort_order: sort, parent_id: bySlug.get(parentSlug),
-    });
-    const children = [
-        c('services', 'svc-hauling', 'Hauling & Logistics', 'service', 'fa-solid fa-truck', 0),
-        c('services', 'svc-escort', 'Escort & Security', 'service', 'fa-solid fa-shield-halved', 1),
-        c('services', 'svc-mining', 'Mining', 'service', 'fa-solid fa-gem', 2),
-        c('services', 'svc-salvage', 'Salvage', 'service', 'fa-solid fa-recycle', 3),
-        c('services', 'svc-medical', 'Medical & Rescue', 'service', 'fa-solid fa-truck-medical', 4),
-        c('services', 'svc-refuel-repair', 'Refuel & Repair', 'service', 'fa-solid fa-gas-pump', 5),
-        c('components', 'cmp-power', 'Power Plants', 'item', 'fa-solid fa-bolt', 0),
-        c('components', 'cmp-shields', 'Shield Generators', 'item', 'fa-solid fa-shield', 1),
-        c('components', 'cmp-coolers', 'Coolers', 'item', 'fa-solid fa-snowflake', 2),
-        c('components', 'cmp-qd', 'Quantum Drives', 'item', 'fa-solid fa-gauge-high', 3),
-        c('weapons-armor', 'wa-ship-weapons', 'Ship Weapons', 'item', 'fa-solid fa-crosshairs', 0),
-        c('weapons-armor', 'wa-fps', 'FPS Weapons', 'item', 'fa-solid fa-gun', 1),
-        c('weapons-armor', 'wa-armor', 'Armor Sets', 'item', 'fa-solid fa-user-shield', 2),
-        c('cargo-commodities', 'cc-raw', 'Raw Materials', 'item', 'fa-solid fa-mountain', 0),
-        c('cargo-commodities', 'cc-refined', 'Refined Goods', 'item', 'fa-solid fa-industry', 1),
-    ].filter((ch) => ch.parent_id != null);
-    if (children.length > 0) {
-        const { error: childErr } = await supabase.from('marketplace_categories').upsert(children, { onConflict: 'slug', ignoreDuplicates: true });
-        if (childErr) log.error('marketplace categories (children) seed failed', { err: childErr });
+export async function resetOrgDefaults(organizationId: string) {
+    // Re-run full seed for structural data (roles, permissions, etc.) - safe with ignoreDuplicates. A role or a role's defaults
+    // refused is the repair failing, said in words before the branding is touched (recorded as a failed repair, never as none).
+    // The same attempted refusal, so the portal files its FAILED row and the org its repair_failed line, as the console's
+    // Repair does.
+    let seeded: Awaited<ReturnType<typeof seedNewOrganization>>;
+    try {
+        seeded = await seedNewOrganization(organizationId);
+    } catch (e) {
+        log.error('structure repair: the re-seed stopped', { organizationId, code: (e as { code?: unknown } | null)?.code ?? null });
+        throw structureRepairRefused();
     }
-}
+    if (seeded.rolesFailed || seeded.grantsFailed) {
+        log.error('structure repair: the re-seed was refused', { organizationId, rolesFailed: seeded.rolesFailed, grantsFailed: seeded.grantsFailed });
+        throw structureRepairRefused();
+    }
 
-export async function resetOrgDefaults() {
-    // Re-run full seed for structural data (roles, permissions, etc.) - safe with ignoreDuplicates
-    await seedInstall();
-
-    // Force-reset branding defaults (sounds, duty timeout, etc.)
-    const orgName = 'Operations';
+    // Reset the sounds and the duty timeout to their defaults; keep the name and the logo, the terms of service (a repair never
+    // deletes legal text) and the duty mode. Written by the revision compare-and-set (lib/db/brandIdentity.ts), so a rename
+    // landing between the read and the write is never written over. The account name stands in only where no name is stored at
+    // all.
+    const { data: orgData, error: orgError } = await supabase.from('organizations').select('name').eq('id', organizationId).maybeSingle();
+    if (orgError) {
+        log.error('structure repair: the org could not be read', { organizationId, code: orgError.code ?? null });
+        throw structureRepairRefused();
+    }
+    const orgName = orgData?.name || 'Operations';
     const defaultLogo = '/media/cross-swords.png';
+    const KEPT_BRANDING_KEYS = ['name', 'iconUrl', 'dutyMode', 'termsOfService',
+        // The links an org gave its sounds: there is no default to put in their place
+        'bootSoundUrl', 'newRequestSoundUrl', 'assignmentSoundUrl', 'radioMicCueUrl', 'radioSquelchUrl'] as const;
 
-    const brandingDefaults = {
-        name: orgName,
-        iconUrl: defaultLogo,
-        dutyTimeoutMinutes: 30,
-        bootSoundUrl: 'https://www.myinstants.com/media/sounds/death-stranding-build-open.mp3',
-        newRequestSoundUrl: 'https://www.myinstants.com/media/sounds/police-radio-chirp.mp3',
-        assignmentSoundUrl: 'https://www.myinstants.com/media/sounds/formula-1-radio-notification.mp3',
-        eamSoundUrl: 'https://www.myinstants.com/media/sounds/google-pixel-emergency-sos-sound.mp3',
-        radioMicCueUrl: 'https://www.myinstants.com/media/sounds/tick-deepfrozenapps-397275646-2.mp3',
-        radioSquelchUrl: 'https://www.myinstants.com/media/sounds/rto.mp3'
-    };
-
-    const { error } = await supabase.from('settings').upsert(
-        { key: 'brandingConfig', value: brandingDefaults },
-        { onConflict: 'key' }
-    );
-    if (error) log.error('branding defaults reset failed', { err: error });
+    try {
+        await writeSettingsBlobAtRev(organizationId, 'brandingConfig', (stored) => {
+            const kept: Record<string, unknown> = {};
+            for (const k of KEPT_BRANDING_KEYS) if (Object.hasOwn(stored, k)) kept[k] = stored[k];
+            if (typeof kept.name !== 'string' || kept.name.trim() === '') kept.name = orgName;
+            if (typeof kept.iconUrl !== 'string' || kept.iconUrl.trim() === '') kept.iconUrl = defaultLogo;
+            return {
+                dutyTimeoutMinutes: 30,
+                // No `eamSoundUrl` and no `eamTone`: a reset to defaults clears the EAM tone, and there is none
+                // until the org chooses one again (lib/eamTone.ts).
+                ...kept,
+            };
+        });
+    } catch (e) {
+        // A blob that could not be read or written (or lost every compare-and-set) is the repair failing: said in words.
+        log.error('branding defaults reset failed', { organizationId, code: (e as { code?: unknown } | null)?.code ?? null });
+        dropDocumentSettings(organizationId);
+        throw structureRepairRefused();
+    }
+    await afterBrandingWrite(organizationId, { partners: false });
 
     return { success: true };
 }
-
-export async function seedDefaultLocations() {
-    const locationData: { localId: number; name: string; type: string; parentLocalId: number | null }[] = [
-        { localId: 1, name: 'Stanton', type: 'System', parentLocalId: null },
-        { localId: 18, name: 'Pyro', type: 'System', parentLocalId: null },
-        { localId: 31, name: 'Nyx', type: 'System', parentLocalId: null },
-        { localId: 2, name: 'Hurston', type: 'Planet', parentLocalId: 1 },
-        { localId: 3, name: 'Crusader', type: 'Planet', parentLocalId: 1 },
-        { localId: 4, name: 'ArcCorp', type: 'Planet', parentLocalId: 1 },
-        { localId: 5, name: 'Microtech', type: 'Planet', parentLocalId: 1 },
-        { localId: 19, name: 'Pyro I', type: 'Planet', parentLocalId: 18 },
-        { localId: 20, name: 'Monox (Pyro II)', type: 'Planet', parentLocalId: 18 },
-        { localId: 21, name: 'Bloom (Pyro III)', type: 'Planet', parentLocalId: 18 },
-        { localId: 22, name: 'Pyro IV', type: 'Planet', parentLocalId: 18 },
-        { localId: 23, name: 'Pyro V', type: 'Planet', parentLocalId: 18 },
-        { localId: 24, name: 'Terminus (Pyro VI)', type: 'Planet', parentLocalId: 18 },
-        { localId: 6, name: 'Arial', type: 'Moon', parentLocalId: 2 },
-        { localId: 7, name: 'Aberdeen', type: 'Moon', parentLocalId: 2 },
-        { localId: 8, name: 'Magda', type: 'Moon', parentLocalId: 2 },
-        { localId: 9, name: 'Ita', type: 'Moon', parentLocalId: 2 },
-        { localId: 10, name: 'Cellin', type: 'Moon', parentLocalId: 3 },
-        { localId: 11, name: 'Daymar', type: 'Moon', parentLocalId: 3 },
-        { localId: 12, name: 'Yela', type: 'Moon', parentLocalId: 3 },
-        { localId: 13, name: 'Lyria', type: 'Moon', parentLocalId: 4 },
-        { localId: 14, name: 'Wala', type: 'Moon', parentLocalId: 4 },
-        { localId: 15, name: 'Calliope', type: 'Moon', parentLocalId: 5 },
-        { localId: 16, name: 'Clio', type: 'Moon', parentLocalId: 5 },
-        { localId: 17, name: 'Euterpe', type: 'Moon', parentLocalId: 5 },
-        { localId: 25, name: 'Adir', type: 'Moon', parentLocalId: 23 },
-        { localId: 26, name: 'Fairo', type: 'Moon', parentLocalId: 23 },
-        { localId: 27, name: 'Fuego', type: 'Moon', parentLocalId: 23 },
-        { localId: 28, name: 'Ignis', type: 'Moon', parentLocalId: 23 },
-        { localId: 29, name: 'Vatra', type: 'Moon', parentLocalId: 23 },
-        { localId: 30, name: 'Vuur', type: 'Moon', parentLocalId: 23 },
-        { localId: 32, name: 'The Icebreaker', type: 'Facility', parentLocalId: 17 },
-        { localId: 33, name: "Bud's Growery", type: 'Facility', parentLocalId: 17 },
-        { localId: 34, name: 'Devlin Scrap & Salvage', type: 'Facility', parentLocalId: 17 },
-        { localId: 35, name: 'Rayari Cantwell Research Outpost', type: 'Facility', parentLocalId: 16 },
-        { localId: 36, name: 'Rayari McGrath Research Outpost', type: 'Facility', parentLocalId: 16 },
-        { localId: 37, name: 'Shubin Mining Facility SMCa-6', type: 'Facility', parentLocalId: 15 },
-        { localId: 38, name: 'Shubin Mining Facility SMCa-8', type: 'Facility', parentLocalId: 15 },
-        { localId: 39, name: 'Shubin Processing Facility SPMC-1', type: 'Facility', parentLocalId: 15 },
-        { localId: 40, name: 'Shubin Processing Facility SPMC-3', type: 'Facility', parentLocalId: 15 },
-        { localId: 41, name: 'Shubin Processing Facility SPMC-5', type: 'Facility', parentLocalId: 15 },
-        { localId: 42, name: 'Shubin Processing Facility SPMC-10', type: 'Facility', parentLocalId: 15 },
-        { localId: 43, name: 'Shubin Processing Facility SPMC-11', type: 'Facility', parentLocalId: 15 },
-        { localId: 44, name: 'Shubin Processing Facility SPMC-14', type: 'Facility', parentLocalId: 15 },
-        { localId: 45, name: 'Rayari Anvik Research Outpost', type: 'Facility', parentLocalId: 15 },
-        { localId: 46, name: 'Rayari Kaltag Research Outpost', type: 'Facility', parentLocalId: 15 },
-        { localId: 47, name: "Raven's Roost", type: 'Facility', parentLocalId: 15 },
-        { localId: 48, name: 'New Babbage', type: 'Facility', parentLocalId: 5 },
-        { localId: 49, name: 'MT DataCenter 2UB-RB9-5', type: 'Facility', parentLocalId: 5 },
-        { localId: 50, name: 'MT DataCenter 4HJ-LVE-A', type: 'Facility', parentLocalId: 5 },
-        { localId: 51, name: 'MT DataCenter 5WQ-R2V-C', type: 'Facility', parentLocalId: 5 },
-        { localId: 52, name: 'MT DataCenter 8FK-Q2X-K', type: 'Facility', parentLocalId: 5 },
-        { localId: 53, name: 'MT DataCenter D79-ECG-R', type: 'Facility', parentLocalId: 5 },
-        { localId: 54, name: 'MT DataCenter E2Q-NSG-Y', type: 'Facility', parentLocalId: 5 },
-        { localId: 55, name: 'MT DataCenter TMG-XEV-2', type: 'Facility', parentLocalId: 5 },
-        { localId: 56, name: 'MT DataCenter QVX-J88-J', type: 'Facility', parentLocalId: 5 },
-        { localId: 57, name: 'Calhoun Pass Emergency Shelter', type: 'Facility', parentLocalId: 5 },
-        { localId: 58, name: 'Point Wain Emergency Shelter', type: 'Facility', parentLocalId: 5 },
-        { localId: 59, name: 'Nuiqsut Emergency Shelter', type: 'Facility', parentLocalId: 5 },
-        { localId: 60, name: 'Clear View Emergency Shelter', type: 'Facility', parentLocalId: 5 },
-        { localId: 61, name: 'Shubin Mining Facility SM0-10', type: 'Facility', parentLocalId: 5 },
-        { localId: 62, name: 'Shubin Mining Facility SM0-22', type: 'Facility', parentLocalId: 5 },
-        { localId: 63, name: 'Shubin Mining Facility SM0-18', type: 'Facility', parentLocalId: 5 },
-        { localId: 64, name: 'Shubin Mining Facility SM0-13', type: 'Facility', parentLocalId: 5 },
-        { localId: 65, name: 'MT OpCenter TLI-4', type: 'Facility', parentLocalId: 5 },
-        { localId: 66, name: 'Rayari Deltana Research Outpost', type: 'Facility', parentLocalId: 5 },
-        { localId: 67, name: 'Rayari Livengood Research Outpost', type: 'Facility', parentLocalId: 5 },
-        { localId: 68, name: 'Ghost Hollow', type: 'Facility', parentLocalId: 5 },
-        { localId: 69, name: 'Outpost 54', type: 'Facility', parentLocalId: 5 },
-        { localId: 70, name: 'The Necropolis', type: 'Facility', parentLocalId: 5 },
-        { localId: 71, name: 'HDMS-Hahn', type: 'Facility', parentLocalId: 8 },
-        { localId: 72, name: 'HDMS-Perlman', type: 'Facility', parentLocalId: 8 },
-        { localId: 73, name: 'HDMS-Woodruff', type: 'Facility', parentLocalId: 9 },
-        { localId: 74, name: 'HDMS-Ryder', type: 'Facility', parentLocalId: 9 },
-        { localId: 75, name: 'The Shades', type: 'Facility', parentLocalId: 9 },
-        { localId: 76, name: 'Thimblerig', type: 'Facility', parentLocalId: 9 },
-        { localId: 77, name: 'HDMS-Bezdek', type: 'Facility', parentLocalId: 6 },
-        { localId: 78, name: 'HDMS-Lathan', type: 'Facility', parentLocalId: 6 },
-        { localId: 79, name: 'HDMS-Norgaard', type: 'Facility', parentLocalId: 7 },
-        { localId: 80, name: 'HDMS-Anderson', type: 'Facility', parentLocalId: 7 },
-        { localId: 81, name: 'Klescher Rehabilitation Facility', type: 'Facility', parentLocalId: 7 },
-        { localId: 82, name: 'Barton Flats Aid Shelter', type: 'Facility', parentLocalId: 7 },
-        { localId: 83, name: 'HDMO-Dobbs', type: 'Facility', parentLocalId: 7 },
-        { localId: 84, name: 'Ruptura PAF-I', type: 'Facility', parentLocalId: 7 },
-        { localId: 85, name: 'Ruptura PAF-II', type: 'Facility', parentLocalId: 7 },
-        { localId: 86, name: 'Ruptura PAF-III', type: 'Facility', parentLocalId: 7 },
-        { localId: 87, name: 'Ruptura OLP', type: 'Facility', parentLocalId: 7 },
-        { localId: 88, name: 'Vivere PAF-I', type: 'Facility', parentLocalId: 7 },
-        { localId: 89, name: 'Vivere PAF-II', type: 'Facility', parentLocalId: 7 },
-        { localId: 90, name: 'Vivere PAF-III', type: 'Facility', parentLocalId: 7 },
-        { localId: 91, name: 'Vivere OLP', type: 'Facility', parentLocalId: 7 },
-        { localId: 92, name: 'Lorville', type: 'Facility', parentLocalId: 2 },
-        { localId: 93, name: 'HDMS-Edmond', type: 'Facility', parentLocalId: 2 },
-        { localId: 94, name: 'HDMS-Hadley', type: 'Facility', parentLocalId: 2 },
-        { localId: 95, name: 'HDMS-Oparei', type: 'Facility', parentLocalId: 2 },
-        { localId: 96, name: 'HDMS-Pinewood', type: 'Facility', parentLocalId: 2 },
-        { localId: 97, name: 'HDMS-Stanhope', type: 'Facility', parentLocalId: 2 },
-        { localId: 98, name: 'HDMS-Thedus', type: 'Facility', parentLocalId: 2 },
-        { localId: 99, name: 'HDSF-Adlai', type: 'Facility', parentLocalId: 2 },
-        { localId: 100, name: 'HDSF-Barnabas', type: 'Facility', parentLocalId: 2 },
-    ];
-
-    const localIdToDbId: Record<number, number> = {};
-    const typeOrder = ['System', 'Planet', 'Moon', 'Facility'];
-
-    for (const type of typeOrder) {
-        const batch = locationData.filter(l => l.type === type);
-        for (const loc of batch) {
-            const parentId = loc.parentLocalId ? localIdToDbId[loc.parentLocalId] || null : null;
-            // Check if location already exists for this org before inserting
-            const { data: existing } = await supabase.from('locations')
-                .select('id').eq('name', loc.name).maybeSingle();
-            if (existing) {
-                localIdToDbId[loc.localId] = existing.id;
-                continue;
-            }
-            const { data: inserted, error: locErr } = await supabase.from('locations')
-                .insert({ name: loc.name, type: loc.type, parent_id: parentId})
-                .select('id')
-                .single();
-            if (locErr) {
-                log.error('location insert failed', { location: loc.name, message: locErr.message });
-            } else if (inserted) {
-                localIdToDbId[loc.localId] = inserted.id;
-            }
-        }
-    }
-
-    const count = Object.keys(localIdToDbId).length;
-    log.info('seeded locations', { count });
-    return { success: true, count };
-}
-
-/** @deprecated single-org rename of seedNewOrganization → seedInstall. Kept as a
- *  thin alias so existing callers (lib/db/system.ts repair path) keep compiling.
- *  Remove once all references are migrated. */
-export const seedNewOrganization = seedInstall;

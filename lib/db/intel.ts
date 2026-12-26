@@ -1,1272 +1,446 @@
 
 
-import { WarrantStatus, HydratedIntelligenceReport, IntelBulletin,
-    IntelSubjectType, IntelThreatLevel, DossierData, WarrantNote
-} from '../../types.js';
-import { supabase, handleSupabaseError, safeFetch, broadcastToOrg } from './common.js';
-import { requireUuid, escapeLikePattern } from '../pgrest.js';
+import { HydratedIntelligenceReport, IntelThreatLevel, type IntelSearchResult } from '../../types.js';
+import { supabase, handleSupabaseError, broadcastToOrg, getSystemRoles } from './common.js';
+import { ApiKeyLookupFailed } from '../errors.js';
+import { assertWroteRow } from './recordGone.js';
+import { feedBulletinWindowOf, feedBulletinExpiryOf } from '../intelVocab.js';
+import { cutFeedLists, feedFetchFailureWords, FEED_FETCH_FAILURE_WORDS, feedAdvisoryOf, feedBulletinThreatOf, feedExternalIdOf, feedInstantOf, feedJsonWithinBounds, feedLevelOf, feedSubjectTypeOf, feedTagsOf, feedThreatLevelOf, sameFeedReason, FEED_IMPORT_LIST_CAP, TRUSTED_FEEDS_PER_ORG_MAX } from '../intelFeedImport.js';
+import { feedFetchGate } from '../feedFetchGate.js';
+import { bypassesIntelClearance } from '../intelAccess.js';
+import { serveFeed, MODULE_OFF_FEED_WORDS, type FeedGateClient, type RawFeedData } from './feedGate.js';
+import { NO_SHARING_AGREEMENT_WORDS, bulletinPerson, decideRecord, readLiveAgreement, reportsNamingOurPeople, type FeedClient, type FeedGateFacts, type FeedScope } from './feedScope.js';
+import { requireUuid, escapeLikePattern, sanitizeOrSearchTerm } from '../pgrest.js';
 import { stripHtml, stripHtmlSingleLine } from '../textSanitize.js';
-import { toHydratedWarrant, toHydratedIntelReport, toIntelBulletin, toMiniUser } from './mappers.js';
-import { verifyApiKey, getPublicFeedData } from './system.js';
+import { toHydratedWarrant, toHydratedIntelReport, toIntelBulletin } from './mappers.js';
+import { verifyApiKey, getPublicFeedData, getIntelSharingConfig } from './system.js';
+import { applyMarkerGate, unheldMarkerEmbed, type MarkerGate } from './markerGate.js';
+import { decryptSecret, encryptSecret } from '../crypto.js';
 import { log as baseLog } from '../log.js';
-import { sanitizePublicLinkUrl } from '../linkUrl.js';
-import { decryptSecret } from '../crypto.js';
-import { filterByClearance, canViewAllClassifications, passesClearance, assertCanClassify, type ClearanceUser } from '../clearance.js';
-import { canUserSeeOpInList, type OpViewer } from './ops.js';
-import { ssrfSafeFetch } from '../ssrf.js';
-import { isSelfHostedUrl } from '../selfHost.js';
-import { getCachedAllianceSyncConfig, recordPeerFailure, recordPeerSuccess, setSyncAlert } from './allianceSyncState.js';
+import { madeHere } from '../link/numbers.js';
+import { isSamePlatformFeedHost } from '../linkUrl.js';
+import { safeShardFetch } from '../ssrfGuard.js';
 import type { Tables } from './rows.js';
+import { readBlockedSources, recordsBlockedTree } from './intel/reads/common.js';
+import { noticePulledNamesOurPeople, type PulledRecord } from './intelNotices.js';
+import { appendShareLedger, type LedgerClient } from './alliances/ledger.js';
+import { intelBoardReader } from '../intelReader.js';
+import { BadRequest } from '../../api/actions/badRequest.js';
+import { INTEL_BULK_MAX, TAGS_MAX, tagsOf } from './intelRecords.js';
+import { intelRefusal, uuidOf } from './intelCommon.js';
+import { cleanDisplayName } from '../displayName.js';
 export { toHydratedWarrant, toHydratedIntelReport, toIntelBulletin };
 
-type IntelReportRow = Parameters<typeof toHydratedIntelReport>[0];
-type IntelBulletinRow = Parameters<typeof toIntelBulletin>[0];
-type WarrantRow = Parameters<typeof toHydratedWarrant>[0];
-type WarrantNoteRow = Tables<'warrant_notes'> & { author?: Parameters<typeof toMiniUser>[0] };
+/** Max limiting-marker codes honoured from a single remote feed row. */
+const FEED_MARKER_CODE_CAP = 25;
 
-// PostgREST infers embedded relations as arrays (`issuedBy: {...}[]`), but the
-// mapper param types model the to-one embeds as single objects. The runtime
-// columns are identical (verified by the column-coverage sweep); only the
-// embed cardinality differs in the inferred type. This alias re-shapes a query
-// (or awaited result) to the mapper's row type for safeFetch / .map() calls.
-type SafeFetchQuery<T> = PromiseLike<{ data: T | null; error: { code?: string; message?: string; hint?: string; details?: string } | null }>;
+/**
+ * Partner-supplied marker codes, validated and capped.
+ *
+ * The bulletin import path did this inline and the REPORT import path passed
+ * `r.limiting_markers` — typed only as `string[]?`, and coming off the wire from
+ * another org's server — straight into `.in('code', …)` with no element check and no
+ * cap. Every element is serialised into the PostgREST request URL, so a hostile
+ * partner controlled the length of a request we make about ourselves. Shared as one
+ * helper so the two import paths cannot drift again, which is how they came to differ.
+ *
+ * Returns [] for anything that is not an array, so the caller's branch head does not
+ * need its own Array.isArray check.
+ */
+export function feedMarkerCodes(raw: unknown): string[] {
+    return Array.isArray(raw)
+        ? raw.filter((c): c is string => typeof c === 'string' && c.length > 0 && c.length <= 64)
+            .slice(0, FEED_MARKER_CODE_CAP)
+        : [];
+}
+
+/**
+ * An ally's caveat travels with its record and is honoured. Did the partner send its caveat codes WHOLE: every element a
+ * well-formed code and no more than we carry (FEED_MARKER_CODE_CAP)? A code we cannot carry is a caveat we cannot honour, so a
+ * record that is not whole is held back like one with an unmatched code.
+ */
+export function feedCaveatsWhole(raw: unknown): boolean {
+    if (raw === undefined || raw === null) return true;
+    if (!Array.isArray(raw)) return false;
+    return raw.length <= FEED_MARKER_CODE_CAP && raw.every((c) => typeof c === 'string' && c.length > 0 && c.length <= 64);
+}
+
+/**
+ * A copy is unsealed only when EVERY caveat code it carries matches a marker of ours (`ours`; this org's markers, read by code). A
+ * partial match is no match: the copy is held back (retracted, the cursor kept) until our intelligence managers add a marker with
+ * that code, then the partner offers it again. The one rule for every caveat import.
+ */
+export function caveatsAllMatched(codes: readonly string[], ours: ReadonlyArray<{ code?: unknown }>): boolean {
+    const held = new Set(ours.map((m) => (typeof m.code === 'string' ? m.code : '')).filter((c) => c !== ''));
+    return codes.every((c) => held.has(c));
+}
+
+/** The words a sync answers when a partner's record was held back for a caveat we have no marker for. */
+export const FEED_CAVEAT_HELD_WORDS = (n: number): string => `${n} record(s) held back: a caveat with no matching marker here (add a marker with that code, then sync again)`;
+
+/**
+ * A feed import that will carry caveats is written SEALED (level int4 max, as every local filing with caveats is) until
+ * they are on, then unsealed to the partner's level; a failed lookup, link or unseal retracts the row. So no reader at its
+ * level ever reads it without its caveats, and a retract that itself fails leaves it sealed, never open.
+ */
+export const FEED_IMPORT_SEALED_LEVEL = 2147483647;
+
+type IntelReportRow = Parameters<typeof toHydratedIntelReport>[0];
+
+// Explicit column lists (no wildcard selects). Limiting markers ship only the
+// fields the frontend LimitingMarker type uses. Report/warrant/bulletin embeds
+// are passed through their mappers (toHydratedIntelReport/Warrant, toIntelBulletin).
+const MARKER_COLS = 'id, name, code, description, sync_restricted';
+const INTEL_REPORT_BASE = 'id, target_id, subject_type, threat_level, tags, summary, evidence_urls, external_author, affiliated_org, created_at, classification_level';
+const BULLETIN_BASE = 'id, organization_id, title, body, threat_level, location, duration_minutes, expires_at, classification_level, created_by_id, created_at, shared_with_allies, source_organization_id, source_bulletin_id, source_organization_name';
 
 const log = baseLog.child({ module: 'db.intel' });
 
-// intel_bulletins.threat_level is a plain text column (not a DB enum), so a value
-// ingested from a federation peer must be validated in code or arbitrary text would
-// land in the column. Normalise to the known set; anything else falls back to Medium.
-const VALID_THREAT_LEVELS = new Set<string>(Object.values(IntelThreatLevel));
-export const normalizeThreatLevel = (v: unknown): string =>
-    typeof v === 'string' && VALID_THREAT_LEVELS.has(v) ? v : 'Medium';
+// Postgres `integer` (int4) ceiling — the largest value classification_level can
+// hold (the column is `integer NOT NULL DEFAULT 0`). Used as the clearance
+// sentinel on the intel:manage BYPASS path: a
+// `classification_level.lte.${INT4_MAX}` predicate provably matches every row the
+// column can store, with NULLs covered by the paired `classification_level.is.null`
+// term — i.e. "see everything".
+//
+// DO NOT use Number.MAX_SAFE_INTEGER (9007199254740991) here. That value is
+// interpolated verbatim into a PostgREST `.or()` filter STRING and overflows int4,
+// which Postgres rejects with SQLSTATE 22003 ("value out of range for type
+// integer"). The failure aborts the entire intel read for every privileged viewer
+// (intel:manage) — the regression this constant fixes. The non-bypass path
+// already produces a small in-range level, so only the bypass sentinel was broken.
+const INT4_MAX = 2147483647; // 2^31 - 1
 
-// Intel report evidence URLs are persisted and later rendered as anchor href
-// (<a href=…>) in the client, so an unvalidated string is a link-injection /
-// stored-XSS sink (javascript:/data: URIs). Run each through the same
-// public-link allowlist the feed-ingest path uses (https:/discord: only;
-// javascript:/data:/http: and private hosts rejected), drop rejected entries,
-// and cap the count so a hostile/buggy client can't store an unbounded array.
-// Returns undefined for a non-array input so a partial update leaves the column
-// untouched (matching the "skip if not supplied" behaviour); an array
-// that fully fails the allowlist normalises to [].
-const MAX_EVIDENCE_URLS = 20;
-function sanitizeEvidenceUrls(raw: unknown): string[] | undefined {
-    if (!Array.isArray(raw)) return undefined;
-    return raw
-        .map((u) => sanitizePublicLinkUrl(u))
-        .filter((u): u is string => Boolean(u))
-        .slice(0, MAX_EVIDENCE_URLS);
+function broadcastIntelUpdate(organizationId?: string) {
+    broadcastToOrg(organizationId, 'intel_update', {});
 }
 
-// Clearance / limiting-marker filter for intel report/bulletin bodies, enforced
-// server-side via the shared clearance util. intel:manage holders (and Admins)
-// see all classifications.
-export function filterIntelByClearance<T extends { classificationLevel?: number | null; limitingMarkers?: unknown[] }>(
-    items: T[],
-    user?: ClearanceUser | null,
-): T[] {
-    return filterByClearance(items, user, ['intel:manage']);
-}
+// --- INTEL REPORTS ---
 
-/** Warrant emits carry the affected id(s) so clients refetch one row
- *  (warrant_slice) instead of the whole 200-row list. Id-only payloads —
- *  the db-changes channel is anon-readable. */
-function broadcastWarrantUpdate(payload?: { warrantId?: string; warrantIds?: string[] }) {
-    broadcastToOrg('warrant_update', payload ?? {});
-}
+const INTEL_REPORT_SELECT = `${INTEL_REPORT_BASE}, createdBy:users!intel_reports_created_by_id_fkey(id, name, avatar_url, role_id), feed:trusted_intel_feeds(label), intel_report_limiting_markers(marker:security_limiting_markers(${MARKER_COLS}))`;
 
-/** Intel emits carry a kind discriminator:
- *  - 'report': intel_reports changed → clients refetch the aggregate
- *    index/stats (intel_summary) + bump the paginated-feed version;
- *  - 'dossier': only a cached dossier summary changed (RPC-fetched on
- *    demand) → clients skip the refetch entirely.
- *  Kind-less payloads fall back to the full 'intel' refetch. */
-function broadcastIntelUpdate(payload?: { kind: 'report' | 'dossier'; targetId?: string }) {
-    broadcastToOrg('intel_update', payload ?? {});
-}
-
-// Federated warrants arrive as fully peer-controlled JSON. The own-org
-// create/update paths run `action` through stripHtmlSingleLine(…, 200) and treat
-// status/uec_reward as known shapes; the feed-ingest path must apply the same
-// hygiene or a hostile/buggy peer could store unbounded `action` text, an
-// arbitrary `status` string (warrants.status is plain text, not a DB enum), or a
-// junk/overflow reward. Pure + exported for unit testing.
-const VALID_WARRANT_STATUSES = new Set<string>(Object.values(WarrantStatus));
-export function normalizeWarrantStatus(v: unknown): WarrantStatus {
-    return typeof v === 'string' && VALID_WARRANT_STATUSES.has(v) ? (v as WarrantStatus) : WarrantStatus.Active;
-}
-
-// uec_reward is rendered as a number; coerce to a bounded non-negative integer.
-// Non-finite / negative → null (no reward); huge values are clamped so a peer
-// can't store an absurd/overflow bounty.
-const MAX_WARRANT_UEC_REWARD = 1_000_000_000_000;
-export function normalizeWarrantUecReward(v: unknown): number | null {
-    if (v == null) return null;
-    const n = typeof v === 'number' ? v : Number(v);
-    if (!Number.isFinite(n) || n < 0) return null;
-    return Math.min(Math.floor(n), MAX_WARRANT_UEC_REWARD);
-}
-
-// --- WARRANTS ---
-
-export async function createWarrant(payload: Record<string, unknown>, userId?: number) {
-    // Own-org write boundary: strip HTML + length-cap the free-text fields,
-    // mirroring the hygiene the feed-ingest path applies to peer-supplied
-    // warrants (no unbounded handle/reason/notes blobs land in the DB).
-    const targetRsiHandle = stripHtmlSingleLine(payload.targetRsiHandle, 200);
-    const reason = stripHtml(payload.reason, 8000);
-    const issuer = userId || (payload.issuedById as number | undefined);
-    const { data: created, error } = await supabase.from('warrants').insert({
-        target_rsi_handle: targetRsiHandle,
-        reason: reason,
-        action: payload.action !== undefined ? stripHtmlSingleLine(payload.action, 200) : undefined,
-        uec_reward: payload.uecReward as number | undefined,
-        status: payload.status as string | undefined,
-        issued_by: issuer,
-        notes: payload.notes !== undefined ? stripHtml(payload.notes, 8000) : undefined
-    }).select('id').single();
-
-    handleSupabaseError({ error, message: 'Failed to create warrant' });
-
-    if (payload.autoFileReport) {
-        try {
-            await createIntelReport({
-                targetId: targetRsiHandle,
-                subjectType: 'Person',
-                threatLevel: 'High',
-                tags: ['Caution Note'],
-                summary: `[AUTOMATED REPORT FROM CAUTION NOTE] ${reason}`,
-                evidenceUrls: [],
-                createdById: issuer,
-                classificationLevel: 0
-            });
-        } catch (err) {
-            log.error('auto-file intel report for warrant failed', { targetRsiHandle, err });
-        }
-    }
-    await broadcastWarrantUpdate(created?.id ? { warrantId: created.id } : undefined);
-}
-
-export async function updateWarrant(id: string, updates: Record<string, unknown>) {
-    const inner = (updates.updates ?? {}) as {
-        targetRsiHandle?: string;
-        reason?: string;
-        action?: string;
-        uecReward?: number;
-        status?: string;
-        notes?: string;
-    };
-    // Same write-boundary hygiene as createWarrant; undefined fields are left
-    // untouched so a partial update only clamps what it actually changes.
-    const dbUpdates: Record<string, unknown> = {
-        target_rsi_handle: inner.targetRsiHandle !== undefined ? stripHtmlSingleLine(inner.targetRsiHandle, 200) : undefined,
-        reason: inner.reason !== undefined ? stripHtml(inner.reason, 8000) : undefined,
-        action: inner.action !== undefined ? stripHtmlSingleLine(inner.action, 200) : undefined,
-        uec_reward: inner.uecReward,
-        status: inner.status,
-        notes: inner.notes !== undefined ? stripHtml(inner.notes, 8000) : undefined,
-        updated_at: new Date().toISOString(),
-    };
-    if (inner.status === WarrantStatus.Claimed) { dbUpdates.claimed_by = updates.claimedById as number | undefined; dbUpdates.claimed_at = new Date().toISOString(); }
-    else if (inner.status === WarrantStatus.Active) { dbUpdates.claimed_by = null; dbUpdates.claimed_at = null; }
-
-    const { error } = await supabase.from('warrants').update(dbUpdates)
-        .eq('id', id)
-        ;
-    handleSupabaseError({ error, message: 'Failed to update warrant' });
-    await broadcastWarrantUpdate({ warrantId: id });
-}
-
-export async function deleteWarrant(warrantId: string) {
-    const { error = null } = await supabase.from('warrants').delete()
-        .eq('id', warrantId)
-        ;
-    handleSupabaseError({ error, message: 'Failed to delete warrant' });
-    await broadcastWarrantUpdate({ warrantId });
-}
-
-export async function bulkDeleteWarrants(warrantIds: string[]) {
-    await supabase.from('warrants').delete()
-        .in('id', warrantIds)
-        ;
-    await broadcastWarrantUpdate({ warrantIds });
-}
-
-/** List-row select for warrants — shared by getWarrantsState (lib/db.ts) and
- *  the warrant_slice single-row fetch so the two shapes can never drift. */
-export const WARRANT_SELECT = 'id, target_rsi_handle, reason, action, uec_reward, status, issued_by, claimed_by, source_feed_id, external_id, notes, created_at, issuedBy:users!warrants_issued_by_fkey(id, name, avatar_url, role_id), claimedBy:users!warrants_claimed_by_fkey(id, name, avatar_url), feed:alliance_peers(id, label)';
+/** intel:search's window. */
+export const INTEL_SEARCH_CAP = 50;
 
 /**
- * Single-warrant fetch in the LIST row shape. Backs the realtime
- * `warrant_slice` query subset: warrant_update broadcasts carry the
- * warrantId(s) and the client refetches ONLY those rows. Returns null when
- * absent (deleted → client removes the row). THROWS on query errors so a
- * transient DB blip can never masquerade as "warrant deleted".
- */
-export async function getWarrantByIdHydrated(warrantId: string) {
-    const { data, error } = await supabase.from('warrants')
-        .select(WARRANT_SELECT)
-        .eq('id', warrantId)
-        .maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to get warrant slice' });
-    return data ? toHydratedWarrant(data as unknown as WarrantRow) : null;
-}
-
-// --- WARRANT NOTES (append-only thread) ---
-// Each call appends a new row to warrant_notes and mirrors the latest content
-// onto warrants.notes so existing list-view callers (which only read the
-// cached column) continue to work without changes. PG 42P01 (table missing)
-// triggers a soft-fail with a warning so DBs that haven't run
-// migrations/add-warrant-notes.sql still let warrants update.
-
-export async function addWarrantNote(warrantId: string, content: string, authorId: number) {
-    const trimmed = (content || '').trim();
-    if (!trimmed) throw new Error('Warrant note content is required');
-    // Write-boundary hygiene: strip HTML + length-cap the note body (parity with
-    // the warrant reason/notes caps) so an unbounded/markup-laden note can't be
-    // stored or mirrored onto warrants.notes.
-    const capped = stripHtml(trimmed, 8000);
-
-    // Verify the warrant exists before inserting.
-    const { count } = await supabase
-        .from('warrants')
-        .select('id', { count: 'exact', head: true })
-        .eq('id', warrantId)
-        ;
-    if (!count) throw new Error('Warrant not found');
-
-    const { error } = await supabase.from('warrant_notes').insert({
-        warrant_id: warrantId,
-        author_id: authorId,
-        content: capped,
-    });
-    if (error?.code === '42P01') {
-        // Table doesn't exist yet — log and continue without the thread row.
-        // The legacy notes column update below still happens.
-        log.warn('warrant_notes table missing — note saved to legacy column only; run migrations/add-warrant-notes.sql', { warrantId });
-    } else {
-        handleSupabaseError({ error, message: 'Failed to add warrant note' });
-    }
-
-    await supabase.from('warrants').update({
-        notes: capped,
-        updated_at: new Date().toISOString(),
-    }).eq('id', warrantId);
-
-    await broadcastWarrantUpdate({ warrantId });
-}
-
-export async function getWarrantNotes(warrantId: string): Promise<WarrantNote[]> {
-    // Confirm the warrant exists before disclosing notes.
-    const { count } = await supabase
-        .from('warrants')
-        .select('id', { count: 'exact', head: true })
-        .eq('id', warrantId)
-        ;
-    if (!count) return [];
-
-    const { data, error } = await supabase
-        .from('warrant_notes')
-        .select('id, warrant_id, author_id, content, created_at, author:users!warrant_notes_author_id_fkey(id, name, avatar_url, role_id)')
-        .eq('warrant_id', warrantId)
-        .order('created_at', { ascending: false });
-    if (error?.code === '42P01') {
-        // Pre-migration tenant — return empty thread; UI shows the legacy
-        // notes from the warrant row itself.
-        return [];
-    }
-    handleSupabaseError({ error, message: 'Failed to load warrant notes' });
-    return ((data || []) as unknown as WarrantNoteRow[]).map((row) => ({
-        id: row.id,
-        warrantId: row.warrant_id,
-        authorId: row.author_id ?? null,
-        content: row.content,
-        createdAt: row.created_at,
-        author: row.author ? toMiniUser(row.author) : undefined,
-    }));
-}
-
-export async function generateReportFromWarrant(warrantId: string, userId: number) {
-    const { data: warrant } = await supabase.from('warrants').select('target_rsi_handle, reason')
-        .eq('id', warrantId)
-
-        .single();
-    if (warrant) {
-        await createIntelReport({
-            targetId: warrant.target_rsi_handle,
-            subjectType: 'Person',
-            threatLevel: 'High',
-            tags: ['Caution Note'],
-            summary: `[AUTOMATED REPORT FROM CAUTION NOTE] ${warrant.reason}`,
-            evidenceUrls: [],
-            createdById: userId,
-            classificationLevel: 0
-        });
-    }
-}
-
-// --- INTEL & DOSSIERS ---
-
-export async function createIntelReport(reportData: Record<string, unknown>) {
-    const markerIds = reportData.markerIds as number[] | undefined;
-    // intel:create (default Member) is NOT a clearance bypass. The author may not
-    // label a report above their own clearance or apply a marker they don't hold;
-    // intel:manage holders (read-side bypass) classify freely.
-    assertCanClassify(reportData.user as ClearanceUser | undefined, (reportData.classificationLevel as number | undefined) ?? 0, markerIds, ['intel:manage']);
-
-    // Validate the marker ids BEFORE the row exists. Checked after the insert, an
-    // invalid id threw with the report already committed — unmarked, so readable
-    // by every intel:view holder at its level. Verify the ids belong to this org
-    // (don't trust arbitrary client-supplied ids), and fail closed on a read error
-    // rather than reading it as "no markers".
-    if (markerIds && markerIds.length > 0) {
-        const { data: validMarkers, error: markerReadErr } = await supabase.from('security_limiting_markers')
-            .select('id')
-            .in('id', markerIds);
-        if (markerReadErr) throw new Error('Failed to verify limiting markers for intel report');
-        if (!validMarkers || validMarkers.length !== markerIds.length) {
-            throw new Error('One or more limiting markers are not valid for this organization.');
-        }
-    }
-
-    const { data, error } = await supabase.from('intel_reports').insert({
-        target_id: stripHtmlSingleLine(reportData.targetId as string, 200),
-        subject_type: reportData.subjectType as string | undefined,
-        threat_level: normalizeThreatLevel((reportData.threat_level as string | undefined) || (reportData.threatLevel as string | undefined)),
-        tags: sanitizeFeedTags(reportData.tags),
-        summary: stripHtml(reportData.summary as string | undefined, 8000),
-        evidence_urls: sanitizeEvidenceUrls(reportData.evidenceUrls),
-        created_by_id: reportData.createdById as number | null | undefined,
-        affiliated_org: stripHtmlSingleLine(reportData.affiliatedOrg as string | undefined, 200) || null,
-        classification_level: (reportData.classificationLevel as number | undefined) || 0
-    }).select('id').single();
-
-    handleSupabaseError({ error, message: 'Failed to create intel report' });
-
-    if (data && markerIds && markerIds.length > 0) {
-        // supabase-js RESOLVES a failed insert as `{ error }`, so an unread error
-        // left the report committed with NO markers — visible to every intel:view
-        // holder at its level. There is no transaction here, so compensate: delete
-        // the just-inserted row and throw, before anything is broadcast.
-        const markers = markerIds.map((mid) => ({ report_id: data.id, marker_id: mid }));
-        const { error: markerInsertErr } = await supabase.from('intel_report_limiting_markers').insert(markers);
-        if (markerInsertErr) {
-            const { error: rollbackErr } = await supabase.from('intel_reports').delete().eq('id', data.id);
-            if (rollbackErr) {
-                // Nothing further can be done in-process; surface it loudly so an
-                // operator can remove or re-mark the orphan by id.
-                log.error('intel report rollback failed after limiting-marker attach error — report left unmarked', { reportId: data.id, message: rollbackErr.message });
-            }
-            throw new Error('Failed to attach limiting markers to intel report');
-        }
-    }
-    await broadcastIntelUpdate({ kind: 'report' });
-}
-
-export async function updateIntelReport(id: string, updates: Record<string, unknown>) {
-    // Verify existence before any mutation, and read the current marker set in the
-    // same read (embedded, so it is the WHOLE set — a capped list read could miss
-    // one). Unreadable → refuse: the marker diff below cannot be computed safely.
-    const { data: existing, error: existingErr } = await supabase.from('intel_reports').select('id, intel_report_limiting_markers(marker_id)')
-        .eq('id', id)
-
-        .maybeSingle();
-    if (existingErr) throw new Error('Failed to read limiting markers for intel report');
-    if (!existing) throw new Error('Intel report not found');
-
-    // There is no transaction, and supabase-js RESOLVES a failed write as `{ error }`.
-    // The old delete-all-then-insert replace ignored both, so a failed re-insert
-    // STRIPPED the compartment — visible to every intel:view holder at its level.
-    // Restoring afterwards is not enough (the restore can fail too), so order the
-    // writes instead: ADD the new markers, then write the row, then REMOVE the
-    // dropped ones. Every intermediate state is at least as restrictive as the
-    // before or the after state, so any failure throws with the report
-    // over-marked, never under-marked, and a retry converges.
-    const markerIds = updates.markerIds as number[] | undefined;
-    const previousIds = new Set((existing.intel_report_limiting_markers || []).map((m) => m.marker_id));
-    const nextIds = new Set(markerIds || []);
-    const toAdd = [...nextIds].filter((mid) => !previousIds.has(mid));
-    const toRemove = [...previousIds].filter((mid) => !nextIds.has(mid));
-
-    if (toAdd.length > 0) {
-        const { error: markerInsertErr } = await supabase.from('intel_report_limiting_markers')
-            .insert(toAdd.map((mid) => ({ report_id: id, marker_id: mid })));
-        if (markerInsertErr) throw new Error('Failed to attach limiting markers to intel report');
-    }
-
-    const { error } = await supabase.from('intel_reports').update({
-        threat_level: normalizeThreatLevel(updates.threatLevel),
-        tags: sanitizeFeedTags(updates.tags),
-        summary: stripHtml(updates.summary, 8000),
-        evidence_urls: sanitizeEvidenceUrls(updates.evidenceUrls),
-        subject_type: updates.subjectType as string | undefined,
-        affiliated_org: stripHtmlSingleLine(updates.affiliatedOrg, 200) || null,
-        classification_level: (updates.classificationLevel as number | undefined) || 0
-    }).eq('id', id);
-    handleSupabaseError({ error, message: 'Failed to update intel report' });
-
-    if (toRemove.length > 0) {
-        // Still over-marked if this fails (the union of old and new), but the
-        // requested set was not applied, so never report success.
-        const { error: markerDeleteErr } = await supabase.from('intel_report_limiting_markers')
-            .delete()
-            .eq('report_id', id)
-            .in('marker_id', toRemove);
-        if (markerDeleteErr) throw new Error('Failed to update limiting markers for intel report');
-    }
-    await broadcastIntelUpdate({ kind: 'report' });
-}
-
-// Optimized: Fetch basic user data for creator
-export async function getIntelReportsForTarget(targetId: string): Promise<HydratedIntelligenceReport[]> {
-    // Escape the LIKE pattern so target_id is an exact (case-insensitive) match, not a
-    // wildcard. Without this, targetId='%' turns a per-target lookup into a full-table
-    // scan + dump. The .limit caps the result regardless.
-    let query = supabase.from('intel_reports')
-        .select('id, target_id, subject_type, threat_level, tags, summary, evidence_urls, external_author, affiliated_org, created_at, classification_level, createdBy:users!intel_reports_created_by_id_fkey(id, name, avatar_url, role_id), intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .ilike('target_id', escapeLikePattern(targetId));
-
-    query = query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(500);
-    const data = await safeFetch<IntelReportRow[]>(query as unknown as SafeFetchQuery<IntelReportRow[]>, [], 'Failed to get reports');
-    return data.map(toHydratedIntelReport);
-}
-
-// Project the PostgREST marker-junction embed ([{ marker: {id,name,code} }]) to
-// the scalar marker list passesClearance expects — the same shape
-// assertOpVisibleToUser uses.
-function embeddedMarkers(rows?: { marker?: unknown }[] | null): unknown[] {
-    return (rows || []).map((m) => m.marker).filter(Boolean);
-}
-
-// `viewer` is the authenticated caller; every derived surface in the dossier
-// (affiliates, operations, cached AI summary) is clearance-filtered server-side
-// against it. A missing viewer fails closed (treated as clearance 0, no markers,
-// no bypass).
-export async function getDossier(targetId: string, viewer?: OpViewer | null): Promise<DossierData> {
-    // Escape the user-supplied handle so every .ilike below is an exact
-    // (case-insensitive) match, never a wildcard pattern. Without this a targetId of
-    // '%' — or '*', which PostgREST rewrites to '%' — would match every
-    // report/warrant/request and dump the lot (bounded only by the clearance
-    // filter). orgName in the fan-out below is ALSO escaped: it comes from a DB
-    // row, but affiliated_org is free text an intel author writes (and that a
-    // federation peer can plant via syncTrustedFeeds), and stripHtmlSingleLine
-    // strips markup, not LIKE metacharacters. "From the DB" is not "trusted".
-    const safeTarget = escapeLikePattern(targetId);
-    const userQuery = supabase.from('users').select('id').ilike('rsi_handle', safeTarget);
-    const { data: targetUser } = await userQuery.maybeSingle();
-    const targetUserId = targetUser?.id;
-
-    // 1. Determine Subject Type by looking at latest reports
-    const latestQuery = supabase.from('intel_reports')
-        .select('subject_type')
-        .ilike('target_id', safeTarget)
-        .order('created_at', { ascending: false }).order('id', { ascending: false })
-        .limit(1);
-    const { data: latestReport } = await latestQuery.maybeSingle();
-
-    const isOrg = latestReport?.subject_type === IntelSubjectType.Organization;
-
-    // 2. Identify and fetch report data based on type
-    let reportsQuery = supabase.from('intel_reports')
-        .select('id, target_id, subject_type, threat_level, tags, summary, evidence_urls, external_author, affiliated_org, created_at, classification_level, createdBy:users!intel_reports_created_by_id_fkey(id, name, avatar_url, role_id), intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .order('created_at', { ascending: false });
-
-    const affiliates: { targetId: string, threatLevel: IntelThreatLevel, lastReportedAt: string }[] = [];
-    // Declared at outer scope so the post-branch org-report merge can see it.
-    const orgSet = new Set<string>();
-
-    if (isOrg) {
-        // --- ORGANIZATION DOSSIER ---
-        // Fetch reports for the Org, escaped like every other target lookup in
-        // this function. This was the one site that skipped safeTarget, so a '_'
-        // (legal in an org name) or a '*' stayed live as a wildcard.
-        reportsQuery = reportsQuery.ilike('target_id', safeTarget);
-
-        // Populate affiliates with unique people in this org
-        const membersQuery = supabase.from('intel_reports')
-            .select('target_id, threat_level, created_at, classification_level, intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-            .ilike('affiliated_org', safeTarget)
-            .order('created_at', { ascending: false });
-        const { data: members } = await membersQuery;
-
-        const memberMap = new Map<string, { targetId: string; threatLevel: IntelThreatLevel; lastReportedAt: string }>();
-        members?.forEach(m => {
-            // Affiliates are synthesized from intel_reports rows — apply the same
-            // clearance/marker predicate as the report bodies so a level-0 viewer
-            // doesn't learn compartmented affiliations + threat levels.
-            if (!passesClearance(viewer, m.classification_level, embeddedMarkers(m.intel_report_limiting_markers), ['intel:manage'])) return;
-            const handle = m.target_id.toLowerCase();
-            if (!memberMap.has(handle)) {
-                memberMap.set(handle, {
-                    targetId: m.target_id,
-                    threatLevel: m.threat_level as IntelThreatLevel,
-                    lastReportedAt: m.created_at
-                });
-            }
-        });
-        affiliates.push(...memberMap.values());
-
-    } else {
-        // --- PERSON DOSSIER ---
-        // Identify organization affiliation from their reports
-        const primaryQuery = supabase.from('intel_reports')
-            .select('affiliated_org, threat_level, created_at, classification_level, intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-            .ilike('target_id', safeTarget);
-        const { data: primaryReports } = await primaryQuery;
-
-        const orgMetaMap = new Map<string, { level: IntelThreatLevel, date: string }>();
-
-        primaryReports?.forEach(r => {
-            // Same clearance/marker predicate as the report bodies (see org branch).
-            // Also scopes orgSet — and therefore the org-report merge below — to
-            // orgs the viewer may legitimately learn about.
-            if (!passesClearance(viewer, r.classification_level, embeddedMarkers(r.intel_report_limiting_markers), ['intel:manage'])) return;
-            if (r.affiliated_org) {
-                const org = r.affiliated_org.toUpperCase();
-                orgSet.add(org);
-                if (!orgMetaMap.has(org) || new Date(r.created_at) > new Date(orgMetaMap.get(org)!.date)) {
-                    orgMetaMap.set(org, { level: r.threat_level as IntelThreatLevel, date: r.created_at });
-                }
-            }
-        });
-
-        // Combined Feed: Target reports + Org reports.
-        // Exact (escaped) case-insensitive match on the primary target.
-        // Org-affiliated reports are fetched via a parallel query below and merged —
-        // the previous .or() with sanitized string interpolation was fragile.
-        reportsQuery = reportsQuery.ilike('target_id', safeTarget);
-
-        // Affiliates are the Orgs they belong to
-        orgMetaMap.forEach((meta, name) => {
-            affiliates.push({
-                targetId: name,
-                threatLevel: meta.level,
-                lastReportedAt: meta.date
-            });
-        });
-    }
-
-    // For PERSON dossiers, also fetch reports where target_id matches any of the
-    // person's affiliated orgs. One parameterized .ilike per org — safe against
-    // filter-syntax injection, and case-insensitive like the original behavior.
-    const orgReportPromises: Promise<IntelReportRow[]>[] = [];
-    if (!isOrg) {
-        for (const orgName of orgSet) {
-            const q = supabase.from('intel_reports')
-                .select('id, target_id, subject_type, threat_level, tags, summary, evidence_urls, external_author, affiliated_org, created_at, classification_level, createdBy:users!intel_reports_created_by_id_fkey(id, name, avatar_url, role_id), intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-                .ilike('target_id', escapeLikePattern(orgName));
-            orgReportPromises.push(safeFetch<IntelReportRow[]>(q as unknown as SafeFetchQuery<IntelReportRow[]>, [], 'Failed to get org-affiliated reports'));
-        }
-    }
-
-    // owner_id + clearance_level + limiting markers + is_special are selected
-    // solely to feed canUserSeeOpInList below — they are NOT part of the mapped
-    // projection returned to the browser. The participants embed is inner-joined to
-    // the dossier SUBJECT (so it lists only ops the subject is in); it does NOT
-    // describe the VIEWER, so the viewer's own participations are fetched
-    // separately (viewerParticipationPromise) to drive the special-op gate.
-    const opsQuery = targetUserId
-        ? safeFetch((() => {
-            const q = supabase.from('operations').select('id, name, status, type, description, created_at, owner_id, clearance_level, is_special, limiting_markers:operation_limiting_markers(marker:security_limiting_markers(id, name, code)), participants:operation_participants!inner(user_id)').eq('participants.user_id', targetUserId);
-            return q;
-        })(), [], 'Failed to get operations')
-        : Promise.resolve([]);
-
-    // Special operations are invite-only: a clearance-0 special op
-    // has no clearance/marker barrier (the join PIN is the gate), so the
-    // clearance-only filter would leak its existence/name/status/description to any
-    // intel:view holder. Engage canUserSeeOpInList's special-op participation gate
-    // by passing is_special + the VIEWER's participation. The dossier ops embed
-    // can't supply that (it's the subject's), so fetch the viewer's own
-    // operation_participants once, in parallel — ANY row, current or former, with no
-    // time_left filter: this is a READ, so it uses the same term as every other op
-    // read (hasOpReadParticipation — a former participant keeps read access).
-    // Skipped for the operations:manage / Admin bypass population (they see every
-    // special op) and when there is no viewer id (fails closed → no participation →
-    // special ops hidden). A read fault resolves to the empty set — hidden, never shown.
-    const viewerCanSeeAllOps = canViewAllClassifications(viewer, ['operations:manage']);
-    const viewerParticipationPromise: Promise<Set<string>> =
-        !isOrg && targetUserId && viewer?.id != null && !viewerCanSeeAllOps
-            ? safeFetch<{ operation_id: string }[]>(
-                supabase.from('operation_participants').select('operation_id').eq('user_id', viewer.id) as unknown as SafeFetchQuery<{ operation_id: string }[]>,
-                [], 'Failed to get viewer participation',
-            ).then((rows) => new Set((rows || []).map((p) => String(p.operation_id))))
-            : Promise.resolve(new Set<string>());
-
-    // Build org-scoped warrant query
-    const warrantQuery = supabase.from('warrants').select('id, target_rsi_handle, reason, action, uec_reward, status, issued_by, claimed_by, source_feed_id, external_id, notes, created_at, issuedBy:users!warrants_issued_by_fkey(id, name, avatar_url, role_id), claimedBy:users!warrants_claimed_by_fkey(id, name, avatar_url, role_id), feed:alliance_peers(id, label)').ilike('target_rsi_handle', safeTarget);
-
-    // Build org-scoped requests query
-    const requestsQuery = supabase.from('service_requests').select('id, client_id, unregistered_client_rsi_handle, service_type, location, description, status, urgency, threat_level, created_at, updated_at').ilike('unregistered_client_rsi_handle', safeTarget);
-
-    // The cached AI summary is synthesized from the FULL dossier (including
-    // above-clearance reports/ops/affiliates) and cached globally per target —
-    // opaque prose no field-level filter can redact. Serve it only to the
-    // population that could regenerate it at full fidelity; everyone else gets no
-    // summary (fail closed, query skipped entirely).
-    const canSeeCachedSummary = canViewAllClassifications(viewer, ['intel:manage']);
-    const summaryPromise = canSeeCachedSummary
-        ? safeFetch<{ summary: string, generated_at: string } | null>(
-            supabase.from('dossier_summaries').select('summary, generated_at').eq('target_id', targetId).maybeSingle(),
-            null, 'Failed to get summary')
-        : Promise.resolve(null);
-
-    const [reports, warrants, requests, opsData, summary, orgReportArrays, viewerOpIds] = await Promise.all([
-        safeFetch(reportsQuery, [], 'Failed to get reports'),
-        isOrg ? Promise.resolve([]) : safeFetch(warrantQuery, [], 'Failed to get warrants'),
-        isOrg ? Promise.resolve([]) : safeFetch(requestsQuery, [], 'Failed to get requests'),
-        isOrg ? Promise.resolve([]) : opsQuery,
-        summaryPromise,
-        Promise.all(orgReportPromises),
-        viewerParticipationPromise,
-    ]);
-
-    // Merge org-affiliated reports into primary reports (dedupe by id).
-    const mergedReports: IntelReportRow[] = reports as unknown as IntelReportRow[];
-    if (orgReportArrays.length > 0) {
-        const seen = new Set<string>((mergedReports || []).map((r) => r.id));
-        for (const batch of orgReportArrays) {
-            for (const r of batch) {
-                if (!seen.has(r.id)) {
-                    seen.add(r.id);
-                    mergedReports.push(r);
-                }
-            }
-        }
-        mergedReports.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    }
-
-    // Map raw service_request rows to camelCase for the frontend
-    const mappedRequests = isOrg ? [] : ((requests || []) as unknown as Tables<'service_requests'>[]).map((r) => ({
-        id: r.id,
-        clientId: r.client_id,
-        unregisteredClientRsiHandle: r.unregistered_client_rsi_handle,
-        serviceType: r.service_type,
-        location: r.location,
-        description: r.description,
-        status: r.status,
-        urgency: r.urgency,
-        threatLevel: r.threat_level,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-        statusHistory: []
-    }));
-
-    // Mirror the ops list/detail gate (canUserSeeOpInList) before mapping so the
-    // dossier doesn't leak compartmented op existence, status and tactical
-    // description to any intel:view holder. The gate fields
-    // (owner_id/clearance_level/markers/is_special) are consumed here and dropped
-    // from the mapped projection. is_special engages the invite-only
-    // participation gate: a clearance-0 special op is shown only to the owner, the
-    // operations:manage / Admin bypass population, or a participant — current or
-    // former (viewerOpIds, any roster row) — matching the list/slice/detail/sub-
-    // resource-read paths. The roster row's time_left is not read: the read term
-    // ignores it, so the projection handed to the predicate carries only the id.
-    type DossierOpRow = Tables<'operations'> & { limiting_markers?: { marker?: unknown }[] };
-    const mappedOperations = ((opsData || []) as unknown as DossierOpRow[])
-        .filter((op) => !!viewer && canUserSeeOpInList(viewer, {
-            ownerId: op.owner_id,
-            clearanceLevel: op.clearance_level ?? 0,
-            limitingMarkers: embeddedMarkers(op.limiting_markers),
-            isSpecial: op.is_special,
-            participants: viewerOpIds.has(String(op.id))
-                ? [{ userId: viewer.id as number }]
-                : [],
-        }))
-        .map((op) => ({
-            id: op.id,
-            name: op.name,
-            status: op.status,
-            type: op.type,
-            description: op.description,
-            createdAt: op.created_at
-        }));
-
-    return {
-        targetId,
-        reports: (mergedReports || []).map(toHydratedIntelReport),
-        warrants: ((warrants || []) as unknown as WarrantRow[]).map(toHydratedWarrant),
-        requests: mappedRequests,
-        operations: mappedOperations,
-        affiliates: affiliates,
-        cachedSummary: summary?.summary,
-        cachedSummaryDate: summary?.generated_at
-    };
-}
-
-/**
- * Small fixed-page widget endpoint exposed via `intel:get_recent`.
- * The hub uses {@link listIntelReports} for cursor-paginated browsing —
- * do NOT use this function to back a "show all" UI; it caps at 50 rows.
- */
-export async function getRecentIntelReports(subjectType?: string, limit = 50): Promise<HydratedIntelligenceReport[]> {
-    let query = supabase.from('intel_reports')
-        .select('id, target_id, subject_type, threat_level, tags, summary, evidence_urls, external_author, affiliated_org, created_at, classification_level, createdBy:users!intel_reports_created_by_id_fkey(id, name), feed:alliance_peers(label), intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))');
-
-    const cappedLimit = Math.min(Math.max(1, limit), 100);
-    query = query.order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(cappedLimit);
-    if (subjectType) query = query.eq('subject_type', subjectType);
-    const data = await safeFetch<IntelReportRow[]>(query as unknown as SafeFetchQuery<IntelReportRow[]>, [], 'Failed to get recent intel');
-    return data.map(toHydratedIntelReport);
-}
-
-const INTEL_REPORT_SELECT = 'id, target_id, subject_type, threat_level, tags, summary, evidence_urls, external_author, affiliated_org, created_at, classification_level, createdBy:users!intel_reports_created_by_id_fkey(id, name, avatar_url, role_id), feed:alliance_peers(label), intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))';
-
-const THREAT_RANK: Record<string, number> = {
-    [IntelThreatLevel.Critical]: 4,
-    [IntelThreatLevel.High]: 3,
-    [IntelThreatLevel.Medium]: 2,
-    [IntelThreatLevel.Low]: 1,
-    [IntelThreatLevel.None]: 0,
-};
-
-export interface ListIntelReportsArgs {
-    limit?: number;
-    cursor?: string | null;
-    threatLevel?: IntelThreatLevel;
-    subjectType?: IntelSubjectType;
-    tag?: string;
-    warrantsOnly?: boolean;
-    q?: string;
-    // The viewer, so the SQL query can apply a clearance-LEVEL ceiling — keeps
-    // page counts / cursors from reflecting above-level rows (volume inference).
-    // Per-row MARKER filtering still happens in the caller (filterIntelByClearance).
-    // intel:manage / Admin see all (no ceiling).
-    viewer?: ClearanceUser | null;
-}
-
-export interface ListIntelReportsResult {
-    items: HydratedIntelligenceReport[];
-    nextCursor: string | null;
-    hasMore: boolean;
-}
-
-function encodeIntelCursor(createdAt: string, id: string): string {
-    return Buffer.from(`${createdAt}|${id}`, 'utf8').toString('base64url');
-}
-
-function decodeIntelCursor(cursor: string | null | undefined): { createdAt: string; id: string } | null {
-    if (!cursor || typeof cursor !== 'string') return null;
-    try {
-        const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
-        const idx = decoded.indexOf('|');
-        if (idx < 0) return null;
-        const createdAt = decoded.slice(0, idx);
-        const id = decoded.slice(idx + 1);
-        if (!createdAt || !id) return null;
-        // Light validation — must look like an ISO date.
-        if (Number.isNaN(Date.parse(createdAt))) return null;
-        return { createdAt, id };
-    } catch {
-        return null;
-    }
-}
-
-/**
- * Cursor-paginated intel feed for the hub. Server-side filters and search;
- * keyset pagination on (created_at DESC, id DESC) — backed by
- * idx_intel_reports_org_created_id (migrations/add-intel-pagination-index.sql).
+ * The SQL half of viewerCanSeeReport's marker leg: a PostgREST anti-join.
  *
- * A clearance-LEVEL ceiling is applied in SQL when `viewer` is supplied
- * (non-manager), so hasMore/nextCursor reflect only rows at/below the viewer's
- * level (no volume inference of higher-classified rows). The caller (intel:list)
- * STILL re-applies filterIntelByClearance for the per-row limiting MARKERS (a
- * junction the keyset query can't cheaply filter). Do NOT remove the caller's
- * filter — and never expose this function's rows directly without it.
+ * `unheld:intel_report_limiting_markers(marker_id)` is a SECOND, aliased embed of the report's
+ * marker links. `unheld.marker_id=not.in.(<held>)` filters that embed down to the links to markers
+ * the viewer does NOT hold, and `unheld=is.null` keeps a report only when the filtered embed is
+ * EMPTY: it carries no marker outside the held set (AND-all, as the JS gate). With nothing held
+ * there is no not.in leg, so every link is unheld and every marked report drops. The alias filter
+ * scopes only the aliased embed: the plain `intel_report_limiting_markers(…)` embed in
+ * INTEL_REPORT_SELECT still lists every marker on a kept report.
+ *
+ * WHY IN THE QUERY: a cap applied before the marker drop counts, cuts and cursors on rows the
+ * viewer may not see — "6 results, more exist" proves compartmented matches, and a cursor built
+ * from a hidden row ships its id. With the gate in SQL the window IS the viewer's visible set. No
+ * author leg, unlike viewerCanSeeReport: the same fail-closed narrowing the clearance pre-filter
+ * already applies (an author's own above-clearance report is not returned either).
+ * viewerCanSeeReport still runs after the query as defence in depth; SQL is the stricter of the
+ * two, so the JS gate dropping a row means this gate did not hold (the tripwire logs).
  */
-export async function listIntelReports(args: ListIntelReportsArgs): Promise<ListIntelReportsResult> {
-    const limit = Math.min(Math.max(1, args.limit ?? 50), 100);
-    const fetchSize = limit + 1;
-    const cursor = decodeIntelCursor(args.cursor);
-    const hasSearch = typeof args.q === 'string' && args.q.trim().length > 0;
+const UNHELD_MARKER_EMBED = unheldMarkerEmbed('intel_report_limiting_markers');
 
-    // warrantsOnly: pre-resolve active warrant target handles for this org
-    // and short-circuit if there are none (avoids `IN ()` quirk in PostgREST).
-    let warrantTargets: string[] | null = null;
-    if (args.warrantsOnly === true) {
-        const { data: warrantRows } = await supabase.from('warrants')
-            .select('target_rsi_handle')
-            
-            .in('status', [WarrantStatus.Active, WarrantStatus.Standing]);
-        const set = new Set<string>();
-        for (const row of (warrantRows || [])) {
-            if (row?.target_rsi_handle) set.add(String(row.target_rsi_handle).toLowerCase());
-        }
-        warrantTargets = Array.from(set);
-        if (warrantTargets.length === 0) {
-            return { items: [], nextCursor: null, hasMore: false };
-        }
+/**
+ * What every v15 report read here leaves out, whoever reads (the v16 readers' rule, lib/db/intel/reads/**): a blocked
+ * source's records and advisories (hidden from everyone, intel:manage too) and, off the request board, decision records.
+ * STRICT: a failed read of the blocked sources throws, never "none".
+ */
+interface V15RecordScope { readonly hideDecisions: boolean; readonly blocked: string | null }
+const orInner = (tree: string | null): string | null => (tree && tree.startsWith('or(') && tree.endsWith(')') ? tree.slice(3, -1) : tree);
+async function v15RecordScope(organizationId: string, viewer?: IntelViewerCtx): Promise<V15RecordScope> {
+    const blocked = await readBlockedSources(organizationId);
+    return {
+        hideDecisions: !intelBoardReader(viewer?.permissions),
+        blocked: orInner(recordsBlockedTree(blocked)),
+    };
+}
+interface V15Scopable<Q> { not(column: string, operator: string, value: unknown): Q; or(filters: string): Q }
+/** Apply the scope to a report query (PostgREST ANDs separate `.or()` params, as the clearance pre-filter relies on). */
+function scopeV15Records<Q extends V15Scopable<Q>>(query: Q, s: V15RecordScope): Q {
+    const kept = s.hideDecisions ? query.not('record_kind', 'eq', 'decision') : query;
+    return s.blocked ? kept.or(s.blocked) : kept;
+}
+
+/** Bypass viewers (intel:manage, exactly as canBypassClearance) get no gate. Held ids
+ *  are interpolated into the filter string, so only safe integers survive; anything else is
+ *  dropped, which can only make the gate stricter. */
+function markerGateFor(viewer?: IntelViewerCtx): MarkerGate {
+    if (canBypassClearance(viewer)) return { bypass: true };
+    const held = (viewer?.limitingMarkers || [])
+        .map((m) => m?.id)
+        .filter((id): id is number => Number.isSafeInteger(id));
+    return { bypass: false, held: [...new Set(held)] };
+}
+
+/** The select with the anti-join embed added when the gate applies. The `unheld` key never reaches
+ *  the wire: toHydratedIntelReport is an explicit field-by-field arrow. */
+function selectWithMarkerGate(select: string, gate: MarkerGate): string {
+    return gate.bypass ? select : `${select}, ${UNHELD_MARKER_EMBED}`;
+}
+
+// Apply it to a query whose select came from selectWithMarkerGate with the SAME gate (PostgREST
+// refuses a filter on an embed the select does not carry).
+
+// Viewer context for server-side intel clearance gating. Only intel:manage BYPASSES clearance;
+// everyone else, an admin included, reads at their own clearance. Exported for lib/db.ts's
+// request-detail reader (the shape is db.getUserById → toUser either way).
+export type IntelViewerCtx = { id?: number; clearanceLevel?: { level?: number | null } | null; limitingMarkers?: Array<{ id: number }> | null; permissions?: string[] | null };
+// intel:manage alone (lib/intelAccess.ts); admin:access, a seeded Dispatcher default, reads at its clearance.
+function canBypassClearance(viewer?: IntelViewerCtx): boolean {
+    return bypassesIntelClearance(viewer?.permissions);
+}
+
+// A list that matched no record of this org (another org's ids, gone ids) is the one 404 and signals nothing; otherwise
+// the answer names the records written, which are this org's alone.
+export async function bulkUpdateIntelAffiliation(reportIds: string[], affiliatedOrg: string, organizationId?: string): Promise<{ ids: string[] }> {
+    if (!organizationId) throw new Error('bulkUpdateIntelAffiliation: organizationId is required');
+    // A list of the wrong shape is refused in words before any write (never handed to PostgREST to fail).
+    const ids: unknown = reportIds;
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === 'string' && id.length > 0)) {
+        throw new BadRequest('Choose the records to set the affiliation on.');
     }
+    if (ids.length > INTEL_BULK_MAX) throw new BadRequest(`Choose ${INTEL_BULK_MAX} at most at a time.`);
+    // An org's name as it is shown (cleanDisplayName), refused in words when it is no text or longer than the record's own edit takes.
+    const raw: unknown = affiliatedOrg;
+    if (typeof raw !== 'string') throw new BadRequest('An affiliation is the name of an organisation.');
+    if (raw.trim().length > 200) throw new BadRequest('An affiliation is 200 characters at most.');
+    const affiliation = cleanDisplayName(raw.trim().replace(/^@/, ''), 200) || null;
 
-    let query = supabase.from('intel_reports')
-        .select(INTEL_REPORT_SELECT)
-        
+    const { data: wrote, error = null } = await supabase.from('intel_reports').update({ affiliated_org: affiliation })
+        .in('id', reportIds)
+        .eq('organization_id', organizationId)
+        .select('id');
+    handleSupabaseError({ error, message: 'Bulk update failed' });
+    assertWroteRow(wrote, organizationId, { reportCount: Array.isArray(reportIds) ? reportIds.length : null });
+    await broadcastIntelUpdate(organizationId);
+    return { ids: (wrote ?? []).map((r) => r.id) };
+}
+
+// The tags merged into each named record of this org in one statement; the answer names the records the database changed,
+// so a record gone meanwhile is never counted. None of this org's: the one 404, no signal. Refused (the rows may have
+// changed, so the signal still goes).
+//
+// The editor's rules hold here too, before the database is asked: the records a list of record ids (uuids), 1 to
+// INTEL_BULK_MAX; the tags through the editor's tagsOf (each a string, trimmed, deduplicated, TAG_MAX characters at most,
+// TAGS_MAX at most). A record the merge would take past TAGS_MAX is the database's refusal (071's bulk_add_intel_tags:
+// P0001 'intel_tags_full', the whole call refused), answered in words.
+export const BULK_TAG_WORDS = Object.freeze({
+    records: 'Choose the records to tag.',
+    tags: 'Name the tags to add.',
+    tagText: 'A tag is text.',
+    full: `A record carries ${TAGS_MAX} tags at most. Remove some before adding more.`,
+});
+
+export async function bulkAddIntelTags(reportIds: unknown, tags: unknown, organizationId?: string): Promise<{ ids: string[] }> {
+    if (!organizationId) throw new Error('bulkAddIntelTags: organizationId is required');
+    if (!Array.isArray(reportIds) || reportIds.length === 0) throw intelRefusal(BULK_TAG_WORDS.records, 'BAD_IDS', 400);
+    if (reportIds.length > INTEL_BULK_MAX) throw intelRefusal(`Choose ${INTEL_BULK_MAX} at most at a time.`, 'TOO_MANY', 400);
+    const ids = [...new Set(reportIds.map((id) => uuidOf(id, BULK_TAG_WORDS.records, 'BAD_IDS')))];
+    if (!Array.isArray(tags) || tags.length === 0) throw intelRefusal(BULK_TAG_WORDS.tags, 'BAD_TAGS', 400);
+    if (tags.some((t) => typeof t !== 'string')) throw intelRefusal(BULK_TAG_WORDS.tagText, 'BAD_TAGS', 400);
+    const toAdd = tagsOf(tags);
+    if (toAdd.length === 0) throw intelRefusal(BULK_TAG_WORDS.tags, 'BAD_TAGS', 400);
+
+    const { data, error } = await supabase.rpc('bulk_add_intel_tags', {
+        p_report_ids: ids,
+        p_tags: toAdd,
+        p_org_id: organizationId,
+    });
+    const e = error as { code?: unknown; message?: unknown } | null;
+    if (e && e.code === 'P0001' && e.message === 'intel_tags_full') throw intelRefusal(BULK_TAG_WORDS.full, 'TAGS_FULL', 409);
+    handleSupabaseError({ error, message: 'Failed to add intel tags' });
+    if (!Array.isArray(data)) {
+        await broadcastIntelUpdate(organizationId);
+        throw new Error('bulkAddIntelTags: the database answered no list of the records it changed (migration 066)');
+    }
+    const wrote = (data as unknown[]).filter((id): id is string => typeof id === 'string');
+    assertWroteRow(wrote, organizationId, { reportCount: ids.length });
+    await broadcastIntelUpdate(organizationId);
+    return { ids: wrote };
+}
+
+/**
+ * The read-path filters of intel:search. They run in the query, before the cap, so a
+ * "Critical only" search is not the Critical subset of the newest 50 matches. The handler
+ * validates both; `.eq` / `.gt` parameterise the values either way.
+ */
+export interface IntelSearchOptions {
+    threatLevel?: IntelThreatLevel;
+    classifiedOnly?: boolean;
+    /**
+     * Reports on a subject alone, before the cap, since a report on no subject has no record to open and would
+     * otherwise take a place before the cut.
+     */
+    onSubject?: boolean;
+}
+
+/**
+ * intel:search's gate, the one query both its search and the recents' re-check read through: this org's reports within the
+ * viewer's clearance (intel:manage bypasses), their limiting markers held (the anti-join), a blocked source's records and,
+ * off the board, decision records out, all in SQL. `narrow` adds the search's disjunction or the ids; `cap` bounds the rows
+ * (each caller its own). Synchronous on purpose: a builder is a thenable, so one handed back from an async function would run
+ * as soon as it was awaited.
+ */
+interface ReportNarrowable<Q> { or(filters: string): Q; in(column: string, values: readonly string[]): Q; ilike(column: string, pattern: string): Q }
+
+/** The subject a report is on now, as an inner embed: a filter on its handle keeps only the reports it matches. */
+const REPORT_ON_SUBJECT = 'subject:intel_subjects!intel_reports_subject_fkey!inner(handle)';
+
+function gatedIntelReports(
+    organizationId: string, viewer: IntelViewerCtx | undefined, scope: V15RecordScope,
+    narrow: <Q extends ReportNarrowable<Q>>(q: Q) => Q,
+    cap: number,
+    columns: string = INTEL_REPORT_SELECT,
+) {
+    const gate = markerGateFor(viewer);
+    let q = narrow(supabase.from('intel_reports')
+        .select(selectWithMarkerGate(columns, gate))
+        .eq('organization_id', organizationId)
+        // Clearance pre-filter (Phase 1.1). PostgREST ANDs separate .or() calls, so this
+        // composes with the search disjunction. intel:manage bypass.
+        .or(clearanceOrFilter(viewer))
+        .limit(cap));
+    q = applyMarkerGate(q, gate);
+    // A blocked source's records and, off the board, decision records, before the cap.
+    return scopeV15Records(q, scope);
+}
+
+/**
+ * These reports as intel:search would give them to this viewer (the same gate, then the same JS belt), on a subject only (a
+ * report on none has no record to open), for the recents' re-check. One the viewer may not read, another org's or none at
+ * all is simply absent. A failure throws with its code alone.
+ */
+export async function readIntelReportsById(organizationId: string, viewer: IntelViewerCtx | undefined, ids: readonly string[]): Promise<HydratedIntelligenceReport[]> {
+    if (!organizationId) throw new Error('readIntelReportsById: organizationId is required');
+    const wanted = [...new Set(ids.filter((id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)).map((id) => id.toLowerCase()))];
+    if (wanted.length === 0) return [];
+    const q = gatedIntelReports(organizationId, viewer, await v15RecordScope(organizationId, viewer), (r) => r.in('id', wanted), wanted.length);
+    const { data, error } = await q.not('subject_id', 'is', null)
         .order('created_at', { ascending: false })
         .order('id', { ascending: false });
+    if (error) {
+        log.error('intel report re-check failed', { organizationId, code: error.code });
+        throw new Error('Intel report re-check failed');
+    }
+    const fetched = ((data || []) as unknown as IntelReportRow[]).map(toHydratedIntelReport);
+    return fetched.filter((r) => viewerCanSeeReport(r, viewer));
+}
 
-    // --- Filters (always ANDed, safe to chain on top of .or()) ---
-    if (args.threatLevel) query = query.eq('threat_level', args.threatLevel);
-    if (args.subjectType) query = query.eq('subject_type', args.subjectType);
-    if (args.tag) query = query.contains('tags', [args.tag]);
-    if (warrantTargets) query = query.in('target_id', warrantTargets);
-    // Clearance-LEVEL ceiling so pagination doesn't leak the existence/volume of
-    // higher-classified reports. Managers/Admins see all.
-    if (args.viewer && !canViewAllClassifications(args.viewer, ['intel:manage'])) {
-        query = query.lte('classification_level', args.viewer.clearanceLevel?.level ?? 0);
+/**
+ * intel:search: the newest matches this viewer may read, at most INTEL_SEARCH_CAP, and
+ * whether a further readable match exists.
+ *
+ * Clearance and limiting markers are both applied IN the query (clearanceOrFilter + applyMarkerGate), so `truncated`, the cut
+ * and `oldestIncludedAt` are facts about the viewer's visible set and say nothing about reports they may not see. No withheld,
+ * hidden or total count of any kind. A match is the handle it was filed under, the summary, a tag, or the handle of the
+ * subject it is ON now (an officer may have moved it): two reads under the one gate, one after the other, each the newest cap
+ * + 1, so the newest of both together are the newest matches and the cut is proved as one read proves it. No list of subjects
+ * is read first: one would count subjects this viewer may not see. `queryUsed` is the term actually searched after the
+ * allowlist: '' means nothing was searched, and no query is issued. A database error THROWS: an empty result is only ever a
+ * real answer. The term is never logged.
+ */
+export async function searchIntelReports(
+    query: string,
+    subjectType: string | undefined,
+    organizationId: string | undefined,
+    viewer?: IntelViewerCtx,
+    opts: IntelSearchOptions = {},
+): Promise<IntelSearchResult> {
+    if (!organizationId) throw new Error('searchIntelReports: organizationId is required');
+
+    // Strict allowlist (lib/pgrest.ts): alphanumerics, space, underscore, hyphen. The term is
+    // interpolated into a raw PostgREST .or() string, so anything else could inject extra OR
+    // conditions (e.g. `}},target_id.eq.<victim>`). What survives is echoed as `queryUsed`.
+    const queryUsed = sanitizeOrSearchTerm(typeof query === 'string' ? query : '');
+    if (!queryUsed) {
+        return { reports: [], truncated: false, cap: INTEL_SEARCH_CAP, oldestIncludedAt: null, queryUsed: '' };
     }
 
-    // --- Search disjunction (re-uses safe regex from searchIntelReports) ---
-    if (hasSearch) {
-        const safeQuery = String(args.q)
-            .replace(/[^a-zA-Z0-9 _-]/g, '')
-            .trim()
-            .slice(0, 100);
-        if (!safeQuery) {
-            // Search collapsed to empty after sanitize → return empty (caller asked for q).
-            return { items: [], nextCursor: null, hasMore: false };
+    const scope = await v15RecordScope(organizationId, viewer);
+    const read = async (narrow: <Q extends ReportNarrowable<Q>>(r: Q) => Q, columns?: string): Promise<IntelReportRow[]> => {
+        let q = gatedIntelReports(organizationId, viewer, scope, narrow, INTEL_SEARCH_CAP + 1, columns);
+        if (subjectType) q = q.eq('subject_type', subjectType);
+        if (opts.threatLevel) q = q.eq('threat_level', opts.threatLevel);
+        if (opts.classifiedOnly === true) q = q.gt('classification_level', 0);
+        if (opts.onSubject === true) q = q.not('subject_id', 'is', null);
+        const { data, error } = await q
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false });
+        if (error) {
+            // The code only: a PostgREST message can quote the filter, and the filter holds the term.
+            log.error('intel search failed', { organizationId, code: error.code });
+            throw new Error('Intel search failed');
         }
-        query = query.or(`target_id.ilike.%${safeQuery}%,summary.ilike.%${safeQuery}%,tags.cs.{${safeQuery}}`);
-    }
+        return (data || []) as unknown as IntelReportRow[];
+    };
+    const asFiled = await read((r) => r.or(`target_id.ilike.%${queryUsed}%,summary.ilike.%${queryUsed}%,tags.cs.{${queryUsed}}`));
+    const asNamed = await read((r) => r.ilike('subject.handle', `%${queryUsed}%`), `${INTEL_REPORT_SELECT}, ${REPORT_ON_SUBJECT}`);
+    const newest = (a: string | null, b: string | null): number => ((a ?? '') < (b ?? '') ? 1 : (a ?? '') > (b ?? '') ? -1 : 0);
+    const matched = [...new Map([...asFiled, ...asNamed].map((r) => [r.id, r])).values()]
+        .sort((a, b) => newest(a.created_at, b.created_at) || newest(a.id, b.id));
 
-    // --- Cursor ---
-    // No-search: use proper keyset .or() predicate. Search: .or() is consumed,
-    // fall back to inclusive .lte() + JS-side discard of the boundary id.
-    let overscan = 0;
-    if (cursor) {
-        // Harden against PostgREST .or() filter injection: the cursor fields are
-        // interpolated into the keyset predicate below, so validate them strictly.
-        // intel_reports.id is a UUID; created_at is an ISO timestamp.
-        requireUuid(cursor.id);
-        if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}:?\d{2}|Z)?$/.test(String(cursor.createdAt))) {
-            throw new Error('Invalid cursor timestamp');
-        }
-        if (hasSearch) {
-            query = query.lte('created_at', cursor.createdAt);
-            overscan = 5;
-        } else {
-            query = query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`);
-        }
-    }
-
-    query = query.limit(fetchSize + overscan);
-
-    const data = await safeFetch<IntelReportRow[]>(query as unknown as SafeFetchQuery<IntelReportRow[]>, [], 'Failed to list intel reports');
-    let rows = data || [];
-
-    // Drop boundary rows when the search-cursor path was used.
-    if (cursor && hasSearch) {
-        rows = rows.filter((r) => {
-            if (r.created_at < cursor.createdAt) return true;
-            if (r.created_at === cursor.createdAt && String(r.id) < cursor.id) return true;
-            return false;
+    // Defence in depth over what SQL returned (fail-closed when no viewer: level 0, no markers).
+    // SQL is the stricter gate, so a drop here means the anti-join did not hold. Everything below
+    // is computed from the rows that pass, so even then nothing hidden is counted or dated.
+    const fetched = matched.map(toHydratedIntelReport);
+    const visible = fetched.filter((r) => viewerCanSeeReport(r, viewer));
+    if (visible.length !== fetched.length) {
+        log.error('intel search: the SQL marker gate returned reports viewerCanSeeReport refused', {
+            organizationId, dropped: fetched.length - visible.length,
         });
     }
-
-    // PAGE ACCOUNTING IS DERIVED FROM WHAT THE VIEWER CAN SEE.
-    //
-    // The SQL ceiling above filters by clearance LEVEL, but limiting MARKERS were
-    // applied by the caller after this function returned — so `hasMore` and the page
-    // size were computed over rows including compartmented reports the viewer cannot
-    // read. That is the same volume disclosure the level ceiling exists to prevent,
-    // one dimension over: a viewer could see "20 results, more available" on a query
-    // whose visible answer was three, and diff page counts across tag/threat filters
-    // to map how much compartmented traffic exists and roughly when.
-    //
-    // Filtering HERE also stops the marker gate being optional for future callers —
-    // the previous shape only worked because one handler remembered to re-filter.
-    const bypass = canViewAllClassifications(args.viewer, ['intel:manage']);
-    const visible = bypass ? rows : rows.filter((r) => passesClearance(
-        args.viewer,
-        (r as { classification_level?: number | null }).classification_level,
-        embeddedMarkers((r as { intel_report_limiting_markers?: { marker?: unknown }[] | null }).intel_report_limiting_markers),
-        ['intel:manage'],
-    ));
-
-    // `hasMore` and the returned page come from the VISIBLE set; the cursor advances on
-    // the last row actually FETCHED. Those differ on purpose: advancing on the last
-    // visible row would re-serve the gated tail forever when a whole page is
-    // compartmented, so the cursor has to keep moving through rows the viewer cannot
-    // see. The cost is that a page can under-fill — the client keeps paging, which it
-    // already does — and the benefit is that the counts no longer describe them.
-    const fetchedMore = rows.length > limit;
-    const pageRows = visible.slice(0, limit);
-    const lastFetched = rows[Math.min(rows.length, limit) - 1];
-    const hasMore = fetchedMore || visible.length > limit;
-
-    const items = pageRows.map(toHydratedIntelReport);
-    const nextCursor = hasMore && lastFetched ? encodeIntelCursor(lastFetched.created_at, String(lastFetched.id)) : null;
-
-    return { items, nextCursor, hasMore };
-}
-
-export interface IntelHubStats {
-    totalReports: number;
-    criticalCount: number;   // threat_level IN ('Critical','High')
-    recentCount7d: number;
-}
-
-// Bounded candidate scan for the non-bypass (clearance + marker filtered) stats
-// paths. Matches getIntelTargetIndex's ceiling so stats/index stay consistent
-// (the index already scans this many rows): a non-bypass viewer's counts are
-// derived from the same population the index is, so stats total <= index count.
-const INTEL_STATS_SCAN_CAP = 20000;
-
-/**
- * Aggregate intel counters for the hub hero stats. Clearance + limiting-marker
- * filtered per viewer (the count itself reveals classified-activity volume, so a
- * level-only ceiling would still leak how many compartmented reports exist that
- * the viewer cannot read). Admin / intel:manage see all via an exact count
- * pushdown; everyone else is derived from a bounded marker-filtered scan
- * (mirrors getIntelTargetIndex so stats/index/list cannot drift).
- */
-export async function getIntelHubStats(user?: ClearanceUser | null): Promise<IntelHubStats> {
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-
-    // Bypass population (Admin / intel:manage): they read everything, so the fast
-    // exact count-pushdown (head:true, no per-row scan) is correct.
-    if (canViewAllClassifications(user, ['intel:manage'])) {
-        const base = () => supabase.from('intel_reports').select('id', { count: 'exact', head: true });
-        const [totalRes, criticalRes, recentRes] = await Promise.all([
-            base(),
-            base().in('threat_level', [IntelThreatLevel.Critical, IntelThreatLevel.High]),
-            base().gte('created_at', sevenDaysAgo),
-        ]);
-        return {
-            totalReports: totalRes.count ?? 0,
-            criticalCount: criticalRes.count ?? 0,
-            recentCount7d: recentRes.count ?? 0,
-        };
-    }
-
-    // Non-bypass: clearance-LEVEL ceiling in SQL, limiting-MARKER exclusion per
-    // row in code — a viewer cleared to level N but lacking compartment marker X
-    // must not see the marker-X reports counted (volume inference). Bounded by
-    // INTEL_STATS_SCAN_CAP (trades count-pushdown exactness for marker
-    // correctness, same tradeoff getIntelTargetIndex already accepts).
-    const maxLevel = user?.clearanceLevel?.level ?? 0;
-    const { data } = await supabase.from('intel_reports')
-        .select('id, threat_level, classification_level, created_at, intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .lte('classification_level', maxLevel)
-        .order('created_at', { ascending: false }).order('id', { ascending: false })
-        .limit(INTEL_STATS_SCAN_CAP);
-
-    let totalReports = 0;
-    let criticalCount = 0;
-    let recentCount7d = 0;
-    for (const row of (data || []) as Array<{ threat_level?: string; classification_level?: number | null; created_at?: string; intel_report_limiting_markers?: Array<{ marker?: unknown }> | null }>) {
-        const markers = (row.intel_report_limiting_markers || []).map((m) => m.marker).filter(Boolean);
-        if (!passesClearance(user, row.classification_level ?? 0, markers, ['intel:manage'])) continue;
-        totalReports++;
-        if (row.threat_level === IntelThreatLevel.Critical || row.threat_level === IntelThreatLevel.High) criticalCount++;
-        if (row.created_at && row.created_at >= sevenDaysAgo) recentCount7d++;
-    }
-    return { totalReports, criticalCount, recentCount7d };
-}
-
-export interface IntelTargetIndexEntry {
-    targetId: string;
-    threatLevel: IntelThreatLevel;
-}
-
-/**
- * One entry per distinct target_id (case-insensitive), holding the highest
- * known threat level seen for that target. Powers cross-component lookups
- * (e.g. RequestCard's threat pill) without shipping the full report set.
- *
- * Scans the newest 20K rows — covers practically every active target without
- * an RPC. Result deduped + capped at 5000 entries (warns if truncated).
- */
-export async function getIntelTargetIndex(user?: ClearanceUser | null): Promise<IntelTargetIndexEntry[]> {
-    // The index reveals WHICH targets are under surveillance and at what threat
-    // level — the exact metadata the clearance system compartmentalises. A viewer
-    // must only see index entries derived from reports they could read:
-    // classification ceiling in SQL, limiting-marker exclusion per row below.
-    // Admin / intel:manage see the full index.
-    const seeAll = canViewAllClassifications(user, ['intel:manage']);
-    let query = supabase.from('intel_reports')
-        .select('target_id, threat_level, classification_level, intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .order('created_at', { ascending: false }).order('id', { ascending: false })
-        .limit(20000);
-    if (!seeAll) {
-        query = query.lte('classification_level', user?.clearanceLevel?.level ?? 0);
-    }
-    const { data } = await query;
-
-    const best = new Map<string, IntelTargetIndexEntry>();
-    for (const row of (data || []) as Array<{ target_id?: string; threat_level?: string; classification_level?: number | null; intel_report_limiting_markers?: Array<{ marker?: unknown }> | null }>) {
-        const targetId = String(row?.target_id || '').trim();
-        if (!targetId) continue;
-        if (!seeAll) {
-            const markers = (row.intel_report_limiting_markers || []).map((m) => m.marker).filter(Boolean);
-            if (!passesClearance(user, row.classification_level ?? 0, markers, ['intel:manage'])) continue;
-        }
-        const threat = String(row?.threat_level || IntelThreatLevel.None) as IntelThreatLevel;
-        if (threat === IntelThreatLevel.None) continue;
-        const key = targetId.toLowerCase();
-        const existing = best.get(key);
-        if (!existing || (THREAT_RANK[threat] ?? 0) > (THREAT_RANK[existing.threatLevel] ?? 0)) {
-            best.set(key, { targetId, threatLevel: threat });
-        }
-    }
-
-    const entries = Array.from(best.values());
-    if (entries.length > 5000) {
-        log.warn('intel target index truncated to 5000', { distinctTargets: entries.length });
-        return entries.slice(0, 5000);
-    }
-    return entries;
-}
-
-// getIntelAnalytics / the 'intel:get_top_entities' action were removed — they
-// called a Postgres RPC (get_intel_analytics) that does not exist in schema.sql
-// and had no client caller. Re-add the action AND the function together if an
-// intel-analytics widget is built.
-
-export async function updateIntelAffiliation(targetId: string, affiliatedOrg: string) {
-    // Escape LIKE metacharacters so targetId='%' can't mass-overwrite affiliation
-    // across every report; clamp affiliated_org like the create path (no raw store).
-    const { error } = await supabase.from('intel_reports')
-        .update({ affiliated_org: stripHtmlSingleLine(affiliatedOrg, 200) || null })
-        .ilike('target_id', escapeLikePattern(targetId))
-        ;
-    handleSupabaseError({ error, message: 'Failed to update affiliation' });
-    await broadcastIntelUpdate({ kind: 'report' });
-}
-
-// Intel bulk mutations accept a client-supplied reportIds array. Cap it so a
-// single RPC can't fan out an unbounded write/realtime amplification (oversized
-// `.in()` predicates, N parallel per-row writes in bulkAddIntelTags). Reject
-// (fail closed) rather than silently truncate — a truncated bulk op would
-// partially apply with no signal to the caller. The selection UI operates on
-// screenfuls of rows, so this ceiling is well above any legitimate batch.
-const MAX_BULK_REPORT_IDS = 1000;
-function assertBulkReportIds(reportIds: unknown): asserts reportIds is string[] {
-    if (!Array.isArray(reportIds)) throw new Error('reportIds must be an array');
-    if (reportIds.length > MAX_BULK_REPORT_IDS) {
-        throw new Error(`Too many reports in bulk operation (${reportIds.length}; max ${MAX_BULK_REPORT_IDS}).`);
-    }
-}
-
-export async function bulkUpdateIntelAffiliation(reportIds: string[], affiliatedOrg: string) {
-    assertBulkReportIds(reportIds);
-    // Clamp affiliated_org to a single line + length cap, matching the single-row
-    // updateIntelAffiliation path (no raw store on the bulk path either).
-    const { error = null } = await supabase.from('intel_reports').update({ affiliated_org: stripHtmlSingleLine(affiliatedOrg, 200) || null })
-        .in('id', reportIds)
-        ;
-    handleSupabaseError({ error, message: 'Bulk update failed' });
-    await broadcastIntelUpdate({ kind: 'report' });
-}
-
-// Bulk tag writes add the given tags to every targeted row, so an unbounded or
-// unsanitised tags array means a lot of writes and stored junk. Cap the count (like
-// assertBulkReportIds) and clean each tag to a single line with a length cap.
-const MAX_BULK_TAGS = 50;
-function sanitizeBulkTags(tags: unknown): string[] {
-    if (!Array.isArray(tags)) throw new Error('tags must be an array');
-    if (tags.length > MAX_BULK_TAGS) throw new Error(`Too many tags in bulk operation (${tags.length}; max ${MAX_BULK_TAGS}).`);
-    return Array.from(new Set(tags.map((t) => stripHtmlSingleLine(String(t), 40)).filter(Boolean)));
-}
-
-export async function bulkAddIntelTags(reportIds: string[], tags: string[]) {
-    assertBulkReportIds(reportIds);
-    const safeTags = sanitizeBulkTags(tags);
-    if (!reportIds.length || !safeTags.length) return;
-    // Batched: one read of all rows' current tags, then concurrent per-row writes.
-    // Tags differ per row (merge+dedupe against each row's existing set) so a single
-    // bulk UPDATE can't be used — but this collapses 2N sequential round-trips to
-    // 1 read + N parallel writes. Missing ids are simply absent from the read
-    // (matches the old `if (!data) continue` skip).
-    const { data: rows } = await supabase.from('intel_reports').select('id, tags').in('id', reportIds);
-    await Promise.all((rows || []).map((row) => {
-        const newTags = Array.from(new Set([...(row.tags || []), ...safeTags]));
-        return supabase.from('intel_reports').update({ tags: newTags }).eq('id', row.id);
-    }));
-    await broadcastIntelUpdate({ kind: 'report' });
-}
-
-export async function bulkDeleteIntelReports(reportIds: string[]) {
-    assertBulkReportIds(reportIds);
-    await supabase.from('intel_reports').delete()
-        .in('id', reportIds)
-        ;
-    await broadcastIntelUpdate({ kind: 'report' });
-}
-
-export async function deleteIntelReport(id: string) {
-    await supabase.from('intel_reports').delete()
-        .eq('id', id)
-        ;
-    await broadcastIntelUpdate({ kind: 'report' });
-}
-
-export async function searchIntelReports(query: string, subjectType?: string): Promise<HydratedIntelligenceReport[]> {
-    // Strict allowlist: alphanumerics, space, underscore, hyphen. Anything else
-    // could let a crafted query break out of the PostgREST filter string and
-    // inject extra OR conditions (e.g. `}},target_id.eq.<victim>`).
-    const safeQuery = (typeof query === 'string' ? query : '')
-        .replace(/[^a-zA-Z0-9 _-]/g, '')
-        .trim()
-        .slice(0, 100);
-    if (!safeQuery) return [];
-    let q = supabase.from('intel_reports')
-        .select('id, target_id, subject_type, threat_level, tags, summary, evidence_urls, external_author, affiliated_org, created_at, classification_level, createdBy:users!intel_reports_created_by_id_fkey(id, name, avatar_url, role_id), feed:alliance_peers(label), intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .or(`target_id.ilike.%${safeQuery}%,summary.ilike.%${safeQuery}%,tags.cs.{${safeQuery}}`);
-    if (subjectType) q = q.eq('subject_type', subjectType);
-    // Newest-first with a primary-key tiebreak: this is a search result capped at 50, and
-    // without a total order the same query can return a different 50 on each call.
-    const { data } = await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(50);
-    return ((data || []) as unknown as IntelReportRow[]).map(toHydratedIntelReport);
-}
-
-// Cap how many rows we read to build the threat-level breakdown, so a large
-// intel_reports table can't make this stats query pull everything. The total
-// count is fetched separately (see below) and stays exact.
-const INTEL_STATS_BREAKDOWN_CAP = 5000;
-
-export async function getIntelStats(user?: ClearanceUser | null) {
-    // Mirror getIntelHubStats — a low-clearance viewer's report count + threat
-    // breakdown must NOT include reports above their clearance LEVEL or carrying a
-    // limiting MARKER they don't hold (the counts/distribution themselves reveal
-    // classified-activity volume, and a level-only ceiling still leaks the volume
-    // of a compartment the viewer can't read). Admin / intel:manage holders
-    // (read-side bypass) see everything via the exact count-pushdown. The warrant
-    // aggregation is ceilinged via warrant:view: warrants are a separate
-    // compartment gated by warrant:view in the dossier/read paths, so a viewer
-    // without it sees an activeWarrants count of 0 here too.
-    const seeAll = canViewAllClassifications(user, ['intel:manage']);
-
-    // NO ROLE-NAME BYPASS: this used to read `user?.role === 'Admin' || …`. `role`
-    // is inferred from the role row's free-text NAME (lib/db/mappers.ts), so a
-    // permissionless custom role called "Commander" cleared it. Admin, Dispatcher
-    // and Member are all seeded with warrant:view, so the permission alone takes
-    // nothing away. Kept in lock-step with api/actions/intel.ts (dossier) and the
-    // warrant:generate_report gate in api/services.ts.
-    const canSeeWarrants = Array.isArray(user?.permissions) && user.permissions.includes('warrant:view');
-    const warrantsQuery = canSeeWarrants
-        ? supabase.from('warrants').select('id', { count: 'exact', head: true }).eq('status', 'Active')
-        : Promise.resolve({ count: 0 });
-
-    if (seeAll) {
-        // Bypass: exact total via count-pushdown + a bounded breakdown sample.
-        const countQuery = supabase.from('intel_reports').select('id', { count: 'exact', head: true });
-        const breakdownQuery = supabase.from('intel_reports').select('threat_level').order('id', { ascending: true }).limit(INTEL_STATS_BREAKDOWN_CAP);
-        const [{ count: totalReports }, { data: breakdownRows }, { count: activeWarrants }] =
-            await Promise.all([countQuery, breakdownQuery, warrantsQuery]);
-        return {
-            totalReports: totalReports || 0,
-            activeWarrants: activeWarrants || 0,
-            threatBreakdown: (breakdownRows || []).reduce((acc: Record<string, number>, curr: { threat_level: string }) => {
-                acc[curr.threat_level] = (acc[curr.threat_level] || 0) + 1;
-                return acc;
-            }, {} as Record<string, number>)
-        };
-    }
-
-    // Non-bypass: clearance-LEVEL ceiling in SQL, limiting-MARKER exclusion per
-    // row in code (mirrors getIntelTargetIndex / getIntelHubStats). Both the total
-    // and the breakdown are derived from the SAME marker-filtered set so the
-    // distribution can't reveal compartmented volume either. Bounded by
-    // INTEL_STATS_SCAN_CAP.
-    const maxLevel = user?.clearanceLevel?.level ?? 0;
-    const reportsQuery = supabase.from('intel_reports')
-        .select('id, threat_level, classification_level, intel_report_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .lte('classification_level', maxLevel)
-        .order('created_at', { ascending: false }).order('id', { ascending: false })
-        .limit(INTEL_STATS_SCAN_CAP);
-    const [{ data: rows }, { count: activeWarrants }] = await Promise.all([reportsQuery, warrantsQuery]);
-
-    let totalReports = 0;
-    const threatBreakdown: Record<string, number> = {};
-    for (const row of (rows || []) as Array<{ threat_level?: string; classification_level?: number | null; intel_report_limiting_markers?: Array<{ marker?: unknown }> | null }>) {
-        const markers = (row.intel_report_limiting_markers || []).map((m) => m.marker).filter(Boolean);
-        if (!passesClearance(user, row.classification_level ?? 0, markers, ['intel:manage'])) continue;
-        totalReports++;
-        const threat = String(row.threat_level ?? '');
-        if (threat) threatBreakdown[threat] = (threatBreakdown[threat] || 0) + 1;
-    }
+    const reports = visible.slice(0, INTEL_SEARCH_CAP);
     return {
-        totalReports,
-        activeWarrants: activeWarrants || 0,
-        threatBreakdown,
+        reports,
+        truncated: visible.length > INTEL_SEARCH_CAP,
+        cap: INTEL_SEARCH_CAP,
+        oldestIncludedAt: reports.length > 0 ? reports[reports.length - 1].createdAt : null,
+        queryUsed,
     };
+}
+
+/**
+ * The subject each report is on, for `search:global`'s link (a report opens on its subject's record). Only for ids the
+ * caller already read through searchIntelReports for this viewer, in this org. With the subject's handle now, which the hit
+ * is named by: a report keeps the handle it was filed under when an officer moves it to the right subject. A report with no
+ * subject is absent. A failure throws with its code alone.
+ */
+export async function reportSubjects(organizationId: string, reportIds: readonly string[]): Promise<Map<string, { id: string; handle: string | null }>> {
+    if (!organizationId) throw new Error('reportSubjects: organizationId is required');
+    const out = new Map<string, { id: string; handle: string | null }>();
+    const ids = [...new Set(reportIds)].filter((id) => typeof id === 'string' && id !== '');
+    if (ids.length === 0) return out;
+    const { data, error } = await supabase.from('intel_reports').select('id, subject_id, subject:intel_subjects!intel_reports_subject_fkey(handle)')
+        .eq('organization_id', organizationId)
+        .in('id', ids)
+        .limit(ids.length);
+    if (error) {
+        log.error('report subjects read failed', { organizationId, code: error.code });
+        throw new Error('Report subjects read failed');
+    }
+    for (const r of (data ?? []) as unknown as Array<{ id: string; subject_id: string | null; subject?: { handle: string } | null }>) {
+        if (typeof r.subject_id === 'string' && r.subject_id !== '') out.set(r.id, { id: r.subject_id.toLowerCase(), handle: r.subject?.handle ?? null });
+    }
+    return out;
 }
 
 const normalizeString = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
-// An approved-but-hostile ally feed's response is fully peer-controlled. Bound
-// it: a byte ceiling on the parsed body (mirrors operations-federation
-// MAX_INBOUND_SNAPSHOT_BYTES), a per-channel item cap, a tag cap, and per-field
-// stripHtml/length clamps at insert (the same hygiene
-// createIntelReport/createIntelBulletin apply to own-org content). Without these,
-// one feed pull could insert 50k markup-laden rows → DB bloat, realtime
-// hammering, admin-browser DoS, and latent stored markup.
-const MAX_FEED_RESPONSE_BYTES = 8 * 1024 * 1024;
-const MAX_FEED_ITEMS = 1000;
-const MAX_FEED_TAGS = 20;
-// Peer-supplied timestamps are untrusted: a far-future created_at would pin an
-// ally's item to the top of the feed forever, and a year-9999 expires_at would
-// make a bulletin never auto-expire. Clamp created_at to <= now; cap expiry +
-// duration to a ceiling.
-const MAX_BULLETIN_DURATION_MIN = 30 * 24 * 60; // 30 days
-const clampPastIso = (value: unknown): string => {
-    const now = Date.now();
-    const t = typeof value === 'string' ? Date.parse(value) : NaN;
-    return new Date(Number.isFinite(t) && t < now ? t : now).toISOString();
-};
-const clampBulletinExpiry = (value: unknown): string => {
-    const now = Date.now();
-    const ceiling = now + MAX_BULLETIN_DURATION_MIN * 60 * 1000;
-    const t = typeof value === 'string' ? Date.parse(value) : NaN;
-    if (!Number.isFinite(t)) return new Date(now + 24 * 60 * 60 * 1000).toISOString();
-    return new Date(Math.min(Math.max(t, now), ceiling)).toISOString();
-};
-const sanitizeFeedTags = (tags: unknown): string[] =>
-    Array.isArray(tags) ? tags.slice(0, MAX_FEED_TAGS).map((t) => stripHtmlSingleLine(String(t), 40)).filter(Boolean) : [];
-
-/**
- * Resolve a feed item's requested limiting-marker CODES to local marker IDs,
- * failing CLOSED on any unknown code.
- *
- * Independent instances use free-text marker codes, so vocabulary divergence
- * between a peer and us is the normal case — a code the peer compartmented under
- * may not exist locally. If ANY requested code fails to resolve, return `null` so
- * the caller SKIPS the item entirely (never inserts it markerless, which would be
- * a compartment fail-open readable by every member at/below that level). An
- * empty/absent marker list returns `[]` (nothing to attach — insert proceeds).
- */
-function resolveFeedMarkerIds(
-    rawMarkers: unknown,
-    localMarkers: { id: number; code: string }[] | null | undefined,
-): { ids: number[] } | null {
-    if (!Array.isArray(rawMarkers) || rawMarkers.length === 0) return { ids: [] };
-    const requestedCodes = new Set(
-        rawMarkers.slice(0, MAX_FEED_TAGS).map((c: unknown) => String(c).slice(0, 60)),
-    );
-    const byCode = new Map((localMarkers || []).map((m) => [m.code, m.id] as const));
-    const ids: number[] = [];
-    for (const code of requestedCodes) {
-        const id = byCode.get(code);
-        if (id === undefined) return null; // unknown compartment → fail closed
-        ids.push(id);
-    }
-    return { ids };
-}
-
 // Loose shape of a remote/local trusted-feed sync payload. Fields are best-effort
 // — feeds come from external servers, so everything is optional and validated
 // at the point of use before being persisted.
+/**
+ * The `_meta` a feed response is allowed to carry — exactly what serveFeed builds.
+ *
+ * Narrowed from the source-side shape.
+ */
 interface FeedSyncMeta {
-    reportsExcludedByClearance?: number;
-    reportsExcludedByMarker?: number;
-    totalReportsBeforeFilter?: number;
     maxShareableLevel?: number;
-    // Peer-clock timestamp captured BEFORE the peer ran its queries — the next
-    // sync cursor. Same clock domain as the items' created_at, so cross-server
-    // clock skew can never skip intel.
-    fetchedAt?: string;
+    truncated?: boolean;
+    rowCap?: number;
 }
 interface FeedReportItem {
     id?: string;
@@ -1299,13 +473,15 @@ interface FeedBulletinItem {
     duration_minutes?: number;
     classification_level?: number;
     created_at?: string;
+    // getPublicFeedData enriches every bulletin with its non-restricted marker CODES,
+    // exactly as it does for reports. The import copies them across so the row does not
+    // land here unlabelled — see the marker block in the bulletin loop.
     limiting_markers?: string[];
 }
 interface FeedSyncData {
     countReports?: number;
     countWarrants?: number;
     countBulletins?: number;
-    fetchedAt?: string;
     reports?: FeedReportItem[];
     warrants?: FeedWarrantItem[];
     bulletins?: FeedBulletinItem[];
@@ -1313,296 +489,499 @@ interface FeedSyncData {
 }
 
 /**
- * Pull intel/warrants/bulletins from trusted feeds + allied peers, ingesting
- * deltas (INSERT-only, deduped). Called by the admin "Feed Ingest" button
- * (intel:sync_feeds) AND per-peer by the live-sync cron (lib/db/allianceSync.ts
- * passes `onlyPeerIds` so cadence/health gating stays in the engine).
- *
- * The delta cursor is the dedicated alliance_peers.intel_synced_at, written from
- * the PEER's _meta.fetchedAt (peer-clock domain — immune to cross-server skew),
- * minus a configurable overlap on use (replays are free: dedup absorbs them;
- * under-fetching loses intel forever). NULL cursor (fresh pairing / upgraded row)
- * falls back to the legacy last_contact_at once, then this column owns the cursor.
- * last_contact_at itself reverts to pure contact/health semantics.
- *
- * Warrants ingest no longer needs an admin id: warrants.issued_by is nullable
- * and federated warrants carry "via <ally>" provenance (source_feed_id).
+ * The columns one feed's sync reads (the key's ciphertext among them: it never leaves the server). The scheduled pull's claim
+ * returns exactly these (lib/db/sweeps/federation.ts), so the feed it won is handed to the sync unread again.
  */
-/** Decrypt one peer's outbound key without letting a single bad row abort the whole pass.
- *  Returns '' on failure so only that peer's own fetch fails, and it fails as that peer. */
-function tryDecryptPeerKey(enc: string, label: string): string {
+export const FEED_SYNC_COLS = 'id, organization_id, label, url, api_key, last_synced_at, created_at, sync_reports, sync_warrants, sync_bulletins, inbound_max_clearance, partner_organization_id';
+export type FeedSyncRow = Pick<Tables<'trusted_intel_feeds'>, 'id' | 'organization_id' | 'label' | 'url' | 'api_key' | 'last_synced_at' | 'created_at'
+    | 'sync_reports' | 'sync_warrants' | 'sync_bulletins' | 'inbound_max_clearance' | 'partner_organization_id'>;
+export interface FeedSyncLine { label: string; status: 'success' | 'error' | 'warning' | 'info'; message: string }
+/** How one pull ended: trusted_intel_feeds.last_pull_outcome's words (035's CHECK), and `held` (a caveat rule held records back;
+ *  the scheduled pull records it on the feed as `failed`, the CHECK holding three words, and never logs it). */
+export type FeedPullOutcome = 'ok' | 'failed' | 'refused' | 'held';
+/**
+ * One feed's sync: what it brought in, its lines for the console, and how the pull ended. `cursor` only when the caller asked
+ * to write the cursor itself (`cursorToCaller`): the instant `last_synced_at` moves to; absent, the cursor stays.
+ */
+export interface FeedSyncOutcome { reports: number; warrants: number; bulletins: number; feedResults: FeedSyncLine[]; outcome: FeedPullOutcome; cursor?: string }
+
+/**
+ * What the scheduled pull read for a chunk of feeds before pulling them, so an idle pull costs no read of the partner's lists
+ * and no take-back. Each answer is a promise about THIS pull or nothing.
+ *   - `idleWindow(org, since)`: the instant the probes were taken (before they ran) when none of the three lists the serve
+ *     reads holds a record of `org` newer than `since` (the probes apply getPublicFeedData's own filters, from a cursor no
+ *     later than `since`); null when they cannot say (not covered, a failed or full probe, a null cursor, a cursor past the
+ *     probe, or older than the facts' age): then the lists are read.
+ *   - `noSealedCopy(feed, table)`: true only when the probe of the chunk's sealed copies saw none of this feed's; false (the
+ *     take-back runs) otherwise.
+ * Asked only inside serveFeed's getFeedData, after the key, the org, the module, the scope and the throttle have passed, so a
+ * pull's outcome is decided exactly as before.
+ */
+export interface FeedPullFacts {
+    /** The serve's gate facts (the source org's row, its agreement, its reading), at most 60 s old. */
+    readonly gate: FeedGateFacts;
+    idleWindow(organizationId: string, since: string | undefined): Promise<string | null>;
+    noSealedCopy(feed: Pick<FeedSyncRow, 'id' | 'organization_id'>, table: 'intel_reports' | 'intel_bulletins'): Promise<boolean>;
+}
+
+/** An idle window as getPublicFeedData would answer it: nothing, and for an alliance key no ledger line (none to write). */
+function idleFeedWindow(scope: FeedScope): RawFeedData {
+    return {
+        reports: [], warrants: [], bulletins: [], _meta: { totalReportsBeforeFilter: 0, totalBulletinsBeforeFilter: 0 },
+        ...(scope.kind === 'alliance' ? { ledger: [] } : {}),
+    };
+}
+
+/**
+ * ONE feed's sync (the scheduled pull's unit, lib/db/sweeps/federation.ts). The feed is read by `organization_id` AND `id`
+ * (fail closed: no org, nothing read). A feed that is not there is `failed` with its line. Warrants are taken only with an
+ * `adminId` (an officer's Sync), as syncTrustedFeeds always has. With `deadlineMs` (the scheduled pull's, before its claim
+ * lapses) nothing is imported past it: the pull stops, keeps its cursor and is `failed`. `feed`: the row the scheduled
+ * pull's claim returned (FEED_SYNC_COLS), used instead of a read when it is this org's and this id's. `cursorToCaller`: the
+ * cursor is not written here but answered (`cursor`), for the caller's own write (the scheduled pull writes it in its
+ * claim-guarded record).
+ */
+export async function syncTrustedFeed(
+    organizationId: string,
+    feedId: string,
+    opts: { adminId?: number; force?: boolean; deadlineMs?: number; fetch?: FeedFetchBudget; feed?: FeedSyncRow; cursorToCaller?: boolean; facts?: FeedPullFacts } = {},
+): Promise<FeedSyncOutcome> {
+    if (!organizationId) throw new Error('syncTrustedFeed: organizationId is required');
+    if (!feedId) throw new Error('syncTrustedFeed: feedId is required');
+    const handed = opts.feed;
+    if (handed && handed.id === feedId && handed.organization_id === organizationId) {
+        return syncOneFeed(handed, opts.adminId, opts.force, opts.deadlineMs, opts.fetch, opts.cursorToCaller === true, opts.facts);
+    }
+    const { data, error } = await supabase.from('trusted_intel_feeds').select(FEED_SYNC_COLS)
+        .eq('organization_id', organizationId).eq('id', feedId).maybeSingle();
+    if (error || !data) {
+        if (error) log.error('failed to read one trusted feed', { organizationId, code: error.code });
+        return { reports: 0, warrants: 0, bulletins: 0, outcome: 'failed', feedResults: [{
+            label: 'System', status: 'error', message: error ? 'Failed to read the feed.' : 'That feed is no longer configured.',
+        }] };
+    }
+    return syncOneFeed(data as unknown as FeedSyncRow, opts.adminId, opts.force, opts.deadlineMs, opts.fetch, opts.cursorToCaller === true, opts.facts);
+}
+
+/** How long one outside feed's fetch may take: `idleMs` quiet on the line, `totalMs` in all (its wait for a place included). */
+export interface FeedFetchBudget { idleMs: number; totalMs: number }
+/** An officer's Sync: 15 s quiet, 30 s in all (safeShardFetch's own deadline, twice the quiet). */
+export const FEED_FETCH_BUDGET: FeedFetchBudget = { idleMs: 15_000, totalMs: 30_000 };
+/** The most bytes an outside feed's answer may hold (a full pull of long reports fits; its parse is bounded apart). */
+export const FEED_FETCH_MAX_BYTES = 5_000_000;
+/** An officer's Sync, all its feeds: past this no feed is started, and the one in flight imports nothing more. */
+export const FEED_SYNC_BUDGET_MS = 120_000;
+
+/** A Sync asked while this org's last one is still running (one at a time per org, in this process). */
+export const FEED_SYNC_RUNNING_WORDS = 'A sync of these feeds is already running. Try again once it has finished.';
+/** A feed's answer past feedJsonWithinBounds: refused before it is parsed. */
+export const FEED_TOO_LARGE_WORDS = 'The feed answered more than one pull can take, so nothing was imported. Ask the partner to send less at a time.';
+/** No place came free among the outside fetches in flight (FEED_FETCH_SLOTS) before the pull's deadline. */
+export const FEED_FETCH_BUSY_WORDS = 'Too many feeds are being fetched at once. The next pull tries again.';
+/** A Sync that ran out of time before it reached every feed. */
+export const feedSyncUnreachedWords = (n: number): string =>
+    `This sync ran out of time before ${n === 1 ? 'one feed' : `${n} feeds`}. Sync again to carry on.`;
+
+/** The orgs whose Sync is running in this process (single-flight per org). */
+const syncingOrgs = new Set<string>();
+
+export async function syncTrustedFeeds(adminId?: number, force?: boolean, organizationId?: string) {
+    // Fail CLOSED. This was the last `if (organizationId)`-with-no-else in the
+    // file: without an org it loaded EVERY tenant's feed rows — including the
+    // api_key ciphertext — and then drove writes keyed only by row id
+    // (last_synced_at, api_key, intel_reports) plus broadcasts into other
+    // tenants' realtime channels.
+    if (!organizationId) throw new Error('syncTrustedFeeds: organizationId is required');
+    // One Sync per org at a time. A second, asked while the first runs, is refused in words (never queued behind it).
+    if (syncingOrgs.has(organizationId)) throw intelRefusal(FEED_SYNC_RUNNING_WORDS, 'FEED_SYNC_RUNNING', 409, { organizationId });
+    syncingOrgs.add(organizationId);
     try {
-        return decryptSecret(enc);
-    } catch (e) {
-        log.warn('peer key undecryptable — skipping this feed only', { err: e, peer: label });
-        return '';
+        return await syncOrgFeeds(adminId, force, organizationId, Date.now() + FEED_SYNC_BUDGET_MS);
+    } finally {
+        syncingOrgs.delete(organizationId);
     }
 }
 
-export async function syncTrustedFeeds(force?: boolean, onlyPeerIds?: string[]) {
-    // Intel feeds are alliance_peers rows discriminated by pairing_state. Map them
-    // back to the legacy feed shape this routine expects (api_key decrypted).
-    // Feed sources are alliance_peers rows: 'legacy'/'manual' = one-directional
-    // intel subscriptions (pull via /api/intel/feed); 'active' = handshake-paired
-    // allies whose enabled channels we pull via /api/alliance/data. Channels are an
-    // explicit opt-in (=== true), so a freshly-paired ally shares nothing until the
-    // admin enables a channel.
-    let feedQuery = supabase.from('alliance_peers')
-        .select('id, label, base_url, outbound_key_enc, last_contact_at, intel_synced_at, inbound_max_clearance, pairing_state, channels')
-        .in('pairing_state', ['legacy', 'manual', 'active']);
-    if (onlyPeerIds && onlyPeerIds.length > 0) feedQuery = feedQuery.in('id', onlyPeerIds);
-    const { data: feedRows, error: feedError } = await feedQuery;
-    interface FeedPeerRow {
-        id: string; label: string; base_url: string; outbound_key_enc: string | null;
-        last_contact_at: string | null; intel_synced_at: string | null;
-        inbound_max_clearance: number | null;
-        pairing_state: string;
-        channels: { reports?: boolean; warrants?: boolean; bulletins?: boolean } | null;
-    }
-    const feeds = ((feedRows || []) as FeedPeerRow[]).map((r) => ({
-        id: r.id,
-        label: r.label,
-        url: r.base_url,
-        // Per-peer isolation, and it is load-bearing. decryptSecret THROWS on failure, and
-        // this .map() runs BEFORE the feedError bail and before the per-feed feedResults
-        // error channel below — so one corrupt, foreign or old-key outbound_key_enc on ONE
-        // peer used to kill intel/warrant/bulletin ingest for EVERY peer and take the whole
-        // alliance_sync cron pass down with an opaque error. That needed a corrupted row
-        // before; with key rotation it is the normal mid-rotation state. An unreadable key
-        // becomes an empty api_key, which fails only that peer's own fetch and is reported
-        // against that peer.
-        api_key: r.outbound_key_enc ? tryDecryptPeerKey(r.outbound_key_enc, r.label) : '',
-        // Dedicated peer-clock cursor; legacy fallback for upgraded rows only.
-        cursor: r.intel_synced_at ?? r.last_contact_at,
-        sync_reports: r.channels?.reports === true,
-        sync_warrants: r.channels?.warrants === true,
-        sync_bulletins: r.channels?.bulletins === true,
-        inbound_max_clearance: r.inbound_max_clearance ?? 5,
-        isAlliance: r.pairing_state === 'active',
-    }));
+/** An officer's Sync of every feed of the org, the longest unsynced first, nothing started past `stopAtMs`. */
+async function syncOrgFeeds(adminId: number | undefined, force: boolean | undefined, organizationId: string, stopAtMs: number) {
+    // A retired feed (blank key: deleted while its intel was on file, or an ended alliance's) is never synced, filtered in SQL as
+    // the pull's is. At most TRUSTED_FEEDS_PER_ORG_MAX are read (one past, to say so).
+    const { data: feedRows, error: feedError } = await supabase
+        .from('trusted_intel_feeds')
+        .select(FEED_SYNC_COLS)
+        .eq('organization_id', organizationId)
+        .neq('api_key', '')
+        .order('last_synced_at', { ascending: true, nullsFirst: true })
+        .order('id', { ascending: true })
+        .limit(TRUSTED_FEEDS_PER_ORG_MAX + 1);
+    const feeds = ((feedRows ?? []) as unknown as FeedSyncRow[]).filter((f) => f.api_key !== '');
 
     if (feedError) {
-        return { totalReports: 0, totalWarrants: 0, totalBulletins: 0, skippedItems: 0, feedResults: [{
+        log.error('failed to query trusted feed list', { organizationId, code: feedError.code ?? null });
+        return { totalReports: 0, totalWarrants: 0, totalBulletins: 0, feedResults: [{
             label: 'System', status: 'error' as const,
-            message: `Failed to query feed list: ${feedError.message}`
+            message: 'Failed to query feed list.'
         }]};
     }
 
-    if (!feeds || feeds.length === 0) {
-        return { totalReports: 0, totalWarrants: 0, totalBulletins: 0, skippedItems: 0, feedResults: [{
+    if (feeds.length === 0) {
+        return { totalReports: 0, totalWarrants: 0, totalBulletins: 0, feedResults: [{
             label: 'System', status: 'warning' as const,
-            message: onlyPeerIds ? 'Peer is not an intel feed source.' : 'No trusted feeds configured. Add feeds in the External Intelligence Sources section.'
+            message: 'No trusted feeds configured. Add feeds in the External Intelligence Sources section.'
         }]};
     }
 
     let totalReports = 0;
     let totalWarrants = 0;
     let totalBulletins = 0;
-    let skippedItems = 0;
-    const feedResults: { label: string; status: 'success' | 'error' | 'warning' | 'info'; message: string }[] = [];
-
+    const feedResults: FeedSyncLine[] = [];
+    if (feeds.length > TRUSTED_FEEDS_PER_ORG_MAX) {
+        feeds.length = TRUSTED_FEEDS_PER_ORG_MAX;
+        feedResults.push({ label: 'System', status: 'warning', message: `This organization holds more than ${TRUSTED_FEEDS_PER_ORG_MAX} feeds; a sync takes ${TRUSTED_FEEDS_PER_ORG_MAX} of them.` });
+    }
+    let unreached = 0;
     for (const feed of feeds) {
+        if (Date.now() >= stopAtMs) { unreached += 1; continue; }
+        const one = await syncOneFeed(feed, adminId, force, stopAtMs, FEED_FETCH_BUDGET);
+        totalReports += one.reports;
+        totalWarrants += one.warrants;
+        totalBulletins += one.bulletins;
+        feedResults.push(...one.feedResults);
+    }
+    if (unreached > 0) feedResults.push({ label: 'System', status: 'warning', message: feedSyncUnreachedWords(unreached) });
+    return { totalReports, totalWarrants, totalBulletins, feedResults };
+}
+
+/** A pull that brought nothing in: its one line and how it ended. */
+const feedStopped = (feed: FeedSyncRow, outcome: 'failed' | 'refused', status: FeedSyncLine['status'], message: string): FeedSyncOutcome =>
+    ({ reports: 0, warrants: 0, bulletins: 0, feedResults: [{ label: feed.label, status, message }], outcome });
+
+/** A pull's deadline, if it has one: `passed()` before each record; once passed it stays passed (`stopped`). */
+function deadlineWatch(deadlineMs: number | undefined): { passed(): boolean; readonly stopped: boolean } {
+    let stopped = false;
+    return {
+        passed() {
+            if (!stopped && deadlineMs !== undefined && Date.now() >= deadlineMs) stopped = true;
+            return stopped;
+        },
+        get stopped() { return stopped; },
+    };
+}
+
+type SealedCopyRow = { source_feed_id?: string | null; classification_level?: number | null };
+
+/** A row this feed wrote SEALED (FEED_IMPORT_SEALED_LEVEL) and never unsealed: its retraction failed, so it is no import. */
+function sealedCopyOf(feed: Pick<FeedSyncRow, 'id'>, row: SealedCopyRow): boolean {
+    return row.source_feed_id === feed.id && row.classification_level === FEED_IMPORT_SEALED_LEVEL;
+}
+
+/**
+ * Takes back copies this feed left sealed before the record comes in again: org-scoped, this feed's, still at the sealed level
+ * (never an unsealed row). Without `ids`, every such copy. Answers whether the delete answered; the log carries the code only.
+ */
+async function takeBackSealedCopies(feed: Pick<FeedSyncRow, 'id' | 'organization_id'>, table: 'intel_reports' | 'intel_bulletins', ids?: string[]): Promise<boolean> {
+    if (!feed.organization_id) throw new Error('takeBackSealedCopies: organizationId is required');
+    let q = supabase.from(table).delete()
+        .eq('organization_id', feed.organization_id)
+        .eq('source_feed_id', feed.id)
+        .eq('classification_level', FEED_IMPORT_SEALED_LEVEL);
+    if (ids) q = q.in('id', ids);
+    const { error } = await q;
+    if (error) log.error('feed import: a sealed copy could not be taken back', { feedId: feed.id, table, code: error.code ?? null });
+    return !error;
+}
+
+/** A same-platform partner's records that could not be read: the officer's Sync line, never the read's own words. */
+export const FEED_PARTNER_UNREAD_WORDS = 'The partner\'s records could not be read. The next pull tries again.';
+/** The partner's key could not be checked: `failed`, never the refusal a revoked key is. */
+export const FEED_KEY_UNCHECKED_WORDS = 'The partner\'s key could not be checked. The next pull tries again.';
+/** A pull that took part of a list over FEED_IMPORT_LIST_CAP leads its line with these words. */
+export const FEED_PARTIAL_WORDS = `Partial: this pull took up to ${FEED_IMPORT_LIST_CAP.toLocaleString('en-GB')} records a list; the rest comes in on the next pull.`;
+/** Another pull of this feed took a copy back while this one ran: not a caveat failure; the cursor is held. */
+export const FEED_TAKEN_BACK_WORDS = 'Another pull of this feed took a record back while this one ran. The next pull brings it in.';
+
+/**
+ * A caught failure as a log line may carry it: its code, and an Error's name; never its message, which may be a database's
+ * or another service's words.
+ */
+function failureOf(e: unknown): { code: string | null; name?: string } {
+    const raw = e !== null && typeof e === 'object' ? (e as { code?: unknown }).code : undefined;
+    const code = typeof raw === 'string' ? raw : null;
+    return e instanceof Error ? { code, name: e.name } : { code };
+}
+
+/** What came in with a partner's answer: `held` counts the records a caveat of theirs kept out. */
+export interface PartnerImport extends FeedSyncOutcome { held: number }
+/**
+ * What a partner's server answered (lib/link/intelIn.ts), imported as an outside feed's records are. The caller fetched it and keeps
+ * the cursor. An advisory names no issuer: nobody here wrote it. The number a bulletin is stored under is made from the
+ * partner's own (bulletinId), so that it can be ended when the partner ends it. A record is known by its number; by its words only
+ * against a copy without one, and then it is told of (alreadyHere).
+ */
+export async function importPartnerAnswer(feed: FeedSyncRow, data: { reports: unknown[]; warrants: unknown[]; bulletins: unknown[] }, readFrom: string, deadlineMs: number, bulletinId: (theirs: unknown) => string | undefined, alreadyHere: (kind: 'reports' | 'warrants' | 'bulletins', theirs: unknown) => void): Promise<PartnerImport> {
+    if (!feed.organization_id) throw new Error('importPartnerAnswer: organizationId is required');
+    const given = { data: data as unknown as FeedSyncData, readFrom, held: 0, bulletinId, alreadyHere };
+    const out = await syncOneFeed(feed, undefined, false, deadlineMs, FEED_FETCH_BUDGET, true, undefined, given);
+    return { ...out, held: given.held };
+}
+
+/**
+ * One feed, pulled and imported (the body syncTrustedFeeds ran per feed, extracted for the scheduled pull). Never throws: an
+ * unexpected failure is the feed's error line and `failed`. `refused` is the partner saying no (a revoked or unknown key, a
+ * blocked org, no sharing agreement, an HTTP 401 or 403); `failed` is everything else that brought nothing in. With `deadlineMs`,
+ * no record is imported once the clock reaches it: the pull stops there, does NOT advance `last_synced_at` (the partner offers the
+ * rest again and what came in is a duplicate then), and is `failed` with its line. An advisory that could not be checked against
+ * ours (its duplicate read failed) holds the cursor the same way. `held`: the cursor stayed only because a caveat rule held
+ * records back (a code with no marker of ours, or codes not sent whole); our intelligence managers act on it by adding the marker,
+ * so it is not a failure. The cursor a pull moves to (uncut) is the instant just BEFORE the partner's records were read: a record
+ * written while the pull ran is offered again by the next pull (a duplicate then), never skipped. With `cursorToCaller` it is
+ * answered, not written.
+ */
+/** Whether a copy with the same words may stand for a partner's record: one with no number, of this partner or of nobody, or this very number of nobody's. */
+const mayStandFor = (feed: Pick<FeedSyncRow, 'id'>, copy: { external_id: string | null; source_feed_id: string | null }, id: string | null): boolean =>
+    copy.external_id === null ? copy.source_feed_id === null || copy.source_feed_id === feed.id : copy.source_feed_id === null && copy.external_id === id;
+
+async function syncOneFeed(
+    feed: FeedSyncRow,
+    adminId: number | undefined,
+    force: boolean | undefined,
+    deadlineMs?: number,
+    fetchBudget: FeedFetchBudget = FEED_FETCH_BUDGET,
+    cursorToCaller = false,
+    facts?: FeedPullFacts,
+    given?: { data: FeedSyncData; readFrom: string; held: number; bulletinId: (theirs: unknown) => string | undefined; alreadyHere: (kind: 'reports' | 'warrants' | 'bulletins', theirs: unknown) => void },
+): Promise<FeedSyncOutcome> {
+    const feedResults: FeedSyncLine[] = [];
+    const tally = { reports: 0, warrants: 0, bulletins: 0 };
+    // The scheduled pull's deadline (lib/db/sweeps/federation.ts): checked before each record, so the import never runs
+    // past the claim it was given.
+    const deadline = deadlineWatch(deadlineMs);
+    // The reports this pull brought in, for the quiet alert when one names our member (after the import).
+    const pulled: PulledRecord[] = [];
+    // An advisory's duplicate read failed: it did not come in, so the cursor may not pass it.
+    let advisoryUnchecked = false;
+    // A report or bulletin was retracted (its caveats could not be carried): the source offers it again only from a cursor that
+    // stayed, so the cursor may not pass it either.
+    let retracted = false;
+    // One of those retractions was for a fault (a marker lookup, link or unseal that failed), not a caveat rule. A pull held back
+    // only by a caveat rule (a code with no marker here, or codes not sent whole) is `held`: the org's to act on, never `failed`.
+    let retractedByFault = false;
+    // A report's or bulletin's duplicate read failed: it did not come in, and the cursor may not pass it (as an advisory's).
+    let recordUnchecked = false;
+    // A sealed copy could not be taken back (its retraction's delete failed, or the next pull's take-back did): it stays sealed and
+    // out of sight, and the cursor may not pass it, so the next pull takes it back and imports the record.
+    let sealedHeld = false;
+    // A report's or bulletin's sealed copy was taken back by another pull of this feed before its unseal: it did not come in, and
+    // the cursor may not pass it; the next pull brings it in.
+    let takenBack = false;
+    // A list over the cap had no instant to cut at, so the cursor stays (set once the lists are read).
+    let cutHeld: boolean | undefined;
+    // The instant the partner's records are read from (set again just before that read): an uncut pull's cursor (step 7).
+    let readFrom = new Date().toISOString();
+    // The cursor the caller writes (cursorToCaller), set at step 7 when it moves.
+    let cursorOut: string | undefined;
+    {
         const feedLog: string[] = [];
         try {
-            // 1. Build feed URL — alliance peers serve /api/alliance/data, legacy
-            //    feeds serve /api/intel/feed (or a direct /api/query?target=feed).
+            let data: FeedSyncData;
+            if (given) {
+                data = given.data;
+                readFrom = given.readFrom;
+            } else {
+            // Partner key is encrypted at rest (addTrustedFeed). decryptSecret passes
+            // legacy plaintext through; a decrypt failure (wrong key) is caught
+            // per-feed by this try so one bad feed can't abort the whole sync.
+            const feedApiKey = feed.api_key ? decryptSecret(feed.api_key) : feed.api_key;
+            // Opportunistic at-rest backfill: mirror verifyApiKey's "migrate on first
+            // use". Legacy rows hold plaintext; re-store encrypted once a key exists.
+            // No standalone migration script needed — feeds backfill on next sync.
+            // The write goes only onto the key as read (065 trusted_intel_feed_key_replace_if_unchanged, the plaintext compared in
+            // the database, never in a filter), as the rotation's does: an officer's key saved since the read is kept, never
+            // reverted to the old one encrypted.
+            if (feed.api_key && !String(feed.api_key).startsWith('enc:')) {
+                const encrypted = encryptSecret(feedApiKey);
+                if (encrypted.startsWith('enc:')) {
+                    try {
+                        const wrote = await supabase.rpc('trusted_intel_feed_key_replace_if_unchanged', {
+                            p_org: feed.organization_id, p_feed: feed.id, p_expected: String(feed.api_key), p_next: encrypted,
+                        });
+                        if (!wrote.error && wrote.data === true) feedLog.push('Migrated partner key to encrypted-at-rest storage.');
+                    } catch { /* non-fatal — sync proceeds with the in-memory key */ }
+                }
+            }
+
+            // 1. Build feed URL
             let url = feed.url.replace(/\/$/, '');
             const isQueryFeed = url.includes('/api/query?target=feed');
-            if (feed.isAlliance) {
-                if (!url.endsWith('/api/alliance/data')) url += '/api/alliance/data';
-            } else if (!isQueryFeed && !url.endsWith('/api/intel/feed')) {
+            if (!isQueryFeed && !url.endsWith('/api/intel/feed')) {
                 url += '/api/intel/feed';
             }
 
-            // Delta cursor with overlap: re-fetch a safety margin of history so
-            // commit-visibility windows / clock steps can never silently skip an
-            // item (replays are free — INSERT-only + dedup). Asymmetric cost:
-            // over-fetch = wasted bytes, under-fetch = intel lost forever.
-            let deltaSince: string | undefined;
-            if (!force && feed.cursor) {
-                const cursorMs = new Date(feed.cursor).getTime();
-                if (Number.isFinite(cursorMs)) {
-                    const overlapMs = getCachedAllianceSyncConfig().cursorOverlapMinutes * 60_000;
-                    deltaSince = new Date(cursorMs - overlapMs).toISOString();
-                }
-            }
-            if (deltaSince) {
-                url += `${isQueryFeed ? '&' : '?'}since=${encodeURIComponent(deltaSince)}`;
+            if (!force && feed.last_synced_at) {
+                url += `${isQueryFeed ? '&' : '?'}since=${encodeURIComponent(feed.last_synced_at)}`;
             }
 
-            // 2. Determine if this feed lives on THIS instance, or is external.
-            //    A feed served by this very deployment can be resolved with a direct
-            //    DB read, bypassing HTTP which can fail in containerized deployments
-            //    (DNS/TLS loopback issues). Alliance peers are ALWAYS independent
-            //    instances (separate DBs), so they must use the HTTP path — never
-            //    the same-DB shortcut, which would return our own data instead of
-            //    the peer's.
-            //
-            //    This compares the parsed HOSTNAME against our own host. It used to
-            //    substring-match '.myrsi.org' / 'localhost' anywhere in the whole
-            //    constructed URL, which (a) let a remote URL carrying the marker in
-            //    its path or query take the privileged local branch, and (b) wrongly
-            //    classified a SIBLING *.myrsi.org deployment — a different database —
-            //    as local. Set APP_URL for the shortcut to apply to your own host;
-            //    without it only loopback qualifies, which fails closed to HTTP.
-            //
-            //    DELIBERATELY process.env.APP_URL AND NOT resolveAppUrl()/getOrgTenantUrl().
-            //    Everywhere else the stored settings.systemConfig.appUrl is an acceptable
-            //    fallback, but this anchor decides whether to SKIP ssrfSafeFetch and run a
-            //    privileged local DB read whose result is ingested as if a peer had served
-            //    it. Widening the anchor to a DB-sourced value would let anything that can
-            //    write that row widen the set of URLs that take the privileged branch. Env
-            //    only — no fallback — so the check fails closed to the guarded HTTP path.
-            let data: FeedSyncData;
-            const isLocalPlatformFeed = !feed.isAlliance && isSelfHostedUrl(url, process.env.APP_URL);
+            // 2. Determine if this is a local (same-platform) feed or external
+            //    Local feeds on *.myrsi.org can be resolved directly via DB query,
+            //    bypassing HTTP which can fail in containerized deployments (DNS/TLS loopback issues).
+            // Hostname-based (not substring) so an external URL can't pose as same-platform.
+            const isLocalPlatformFeed = isSamePlatformFeedHost(url);
 
             if (isLocalPlatformFeed) {
-                feedLog.push(`Local platform feed detected — resolving via direct DB query`);
+                feedLog.push(`Local platform feed detected · resolving via direct DB query`);
                 try {
-                    // Verify the API key and get the source org
-                    const keyData = await verifyApiKey(feed.api_key);
+                    // Verify the API key and get the source org. A lookup that could not be done is `failed` in its own
+                    // words, never the refusal a revoked or unknown key is.
+                    let keyData: Awaited<ReturnType<typeof verifyApiKey>>;
+                    try {
+                        keyData = await verifyApiKey(feedApiKey, 'feed');
+                    } catch (keyErr) {
+                        if (!(keyErr instanceof ApiKeyLookupFailed)) throw keyErr;
+                        log.warn('feed import: the partner key could not be checked', { feedId: feed.id });
+                        return feedStopped(feed, 'failed', 'error', FEED_KEY_UNCHECKED_WORDS);
+                    }
                     if (!keyData) {
-                        feedResults.push({
-                            label: feed.label, status: 'error',
-                            message: 'API key verification failed. The key may have been revoked or is invalid.'
-                        });
-                        continue;
+                        return feedStopped(feed, 'refused', 'error', 'API key verification failed. The key may have been revoked or is invalid.');
                     }
 
-                    const feedData = await getPublicFeedData(deltaSince);
-                    data = {
-                        countReports: feedData.reports.length,
-                        countWarrants: feedData.warrants.length,
-                        countBulletins: feedData.bulletins.length,
-                        reports: feedData.reports,
-                        warrants: feedData.warrants,
-                        bulletins: feedData.bulletins,
-                        _meta: feedData._meta
-                    };
-                    feedLog.push(`Direct query returned: ${data.countReports} reports, ${data.countWarrants} warrants, ${data.countBulletins} bulletins`);
-                    // Per-reason "excluded by clearance/marker" counts were removed
-                    // from the feed _meta — they disclosed how much classified intel
-                    // exists above the requester's ceiling.
-                } catch (localErr) {
-                    feedResults.push({
-                        label: feed.label, status: 'error',
-                        message: `Direct DB query failed: ${localErr instanceof Error ? localErr.message : 'Unknown error'}`
+                    // ONE SERVE PATH, shared with the HTTP handler.
+                    //
+                    // This branch resolves feed data by direct DB query — deliberately,
+                    // to survive container DNS/TLS loopback problems — and therefore
+                    // reached NONE of the controls that live on the HTTP handler. Three
+                    // of them mattered:
+                    //
+                    //   * the org kill switch, so a suspended org stopped serving the
+                    //     outside world while continuing to federate to its allies on
+                    //     the same platform, which is the exact case it was written for;
+                    //   * the per-KEY throttle, so nothing bounded the source-side
+                    //     cost of the platform's most expensive read.
+                    //   * the `_meta` allowlist rebuild. The diagnostic that
+                    //     printed those numbers into feedLog is deleted with it:
+                    //     the partner admin reads that log.
+                    //
+                    // 'unavailable' (a transient read failure) is a SKIP, not a block: a
+                    // database blip must not look like a suspension and tear down a
+                    // federation relationship. Nothing here advances last_synced_at.
+                    //
+                    // Cast: the generic SupabaseClient makes TS attempt an excessively
+                    // deep structural comparison against FeedGateClient (TS2589). The shape
+                    // is checked at the api/query.ts call site, which compiles without it.
+                    const since = (!force && feed.last_synced_at) ? feed.last_synced_at : undefined;
+                    // The verified key row (its alliance stamp with it), so the scope does not read the key again; revocation,
+                    // expiry and scopes were read on this pull by verifyApiKey.
+                    const out = await serveFeed(keyData, keyData.organization_id, since, {
+                        client: supabase as unknown as FeedGateClient,
+                        // 16.0.6 perf: the scheduled pull's gate facts (none on an officer's Sync).
+                        ...(facts ? { facts: facts.gate } : {}),
+                        getFeedData: async (s2, org, scope) => {
+                            // 16.0.6 perf: the scheduled pull's probes said nothing in any list is newer than this cursor:
+                            // an empty window, the cursor moving to the instant the probes were taken (before they ran),
+                            // so a record written since is offered by the next pull. Asked here, after every gate.
+                            const idleAt = facts ? await facts.idleWindow(org, s2) : null;
+                            if (idleAt !== null) {
+                                readFrom = idleAt;
+                                return idleFeedWindow(scope);
+                            }
+                            readFrom = new Date().toISOString();
+                            return getPublicFeedData(s2, org, scope);
+                        },
+                        // THE SOURCE-SIDE ALARM, and this is the branch that actually
+                        // runs it in production. lib/linkUrl.ts routes every
+                        // *.myrsi.org feed URL down here, and lib/db/alliances.ts
+                        // provisions alliance feeds with exactly those URLs — so the
+                        // HTTP handler in api/query.ts (which did pass this hook) is
+                        // used only by off-platform partners, and the one caller that
+                        // runs for same-platform allies did not. The warning that
+                        // saturation happened — the whole reason onTruncated exists —
+                        // never fired for the normal case.
+                        onTruncated: ({ organizationId: srcOrg, rowCap }) => log.warn(
+                            'feed response truncated at the row cap — older rows in this window were dropped; a partner that advances its cursor on this response will skip them permanently',
+                            { organizationId: srcOrg, rowCap },
+                        ),
                     });
-                    continue;
+                    if (!out.ok) {
+                        return feedStopped(feed,
+                            // The partner saying no (a blocked org, no live agreement) is `refused`; a blip or the
+                            // throttle is `failed` (the next pull may succeed).
+                            out.reason === 'blocked' || out.reason === 'no_agreement' || out.reason === 'module_off' ? 'refused' : 'failed',
+                            // rate_limited is a WARNING, not an error: the partner is
+                            // fine, we simply pulled too often, and the next run will
+                            // succeed. Surfaced rather than logged quietly so an admin
+                            // watching a feed that never advances can see why.
+                            out.reason === 'rate_limited' ? 'warning' : 'error',
+                            out.reason === 'blocked' ? 'This feed is not active.'
+                                : out.reason === 'unavailable' ? 'Feed temporarily unavailable.'
+                                    // The partner's agreement with us is not live (none, unsigned, withdrawn).
+                                    : out.reason === 'no_agreement' ? NO_SHARING_AGREEMENT_WORDS
+                                        // The partner switched off the module this feed shares under.
+                                        : out.reason === 'module_off' ? MODULE_OFF_FEED_WORDS
+                                        : 'Too many feed pulls for this partner key; skipped this run.',
+                        );
+                    }
+                    data = out.payload as unknown as FeedSyncData;
+                    feedLog.push(`Direct query returned: ${data.countReports} reports, ${data.countWarrants} warrants, ${data.countBulletins} bulletins`);
+                } catch (localErr) {
+                    // Our words and the code: the read's own message may be the database's. The cursor stays.
+                    log.error('feed import: the partner\'s records could not be read', { feedId: feed.id, ...failureOf(localErr) });
+                    return feedStopped(feed, 'failed', 'error', FEED_PARTNER_UNREAD_WORDS);
                 }
             } else {
-                // External feed — use HTTP fetch
+                // External feed — SSRF-safe HTTPS fetch (DNS-pinned, no redirects).
                 feedLog.push(`Fetching external feed: ${url}`);
 
-                // SSRF guard: external feeds must be public https:// endpoints.
-                // Local *.myrsi.org / localhost feeds never reach this branch (they
-                // resolve via direct DB query above), so this only blocks an admin
-                // pointing a feed at loopback / private / cloud-metadata addresses.
-                // Dev-only escape hatch for two-instance alliance E2E on loopback.
-                const devLoopbackOk = feed.isAlliance && process.env.NODE_ENV !== 'production' && process.env.ALLIANCE_DEV_ALLOW_LOOPBACK === '1';
-                if (!sanitizePublicLinkUrl(url) && !devLoopbackOk) {
-                    feedResults.push({
-                        label: feed.label, status: 'error',
-                        message: 'Feed URL rejected: external feeds must be a public https:// endpoint (loopback/private/metadata addresses are blocked).'
-                    });
-                    continue;
-                }
-
-                const controller = new AbortController();
-                const timeout = setTimeout(() => controller.abort(), 15000);
-                let response: Response;
+                // A string check is NOT enough when WE fetch the URL: a public hostname can resolve to — or 302-redirect to —
+                // loopback/private/cloud-metadata space, and the origin holds the service-role key. safeShardFetch re-validates
+                // the URL, resolves+PINS a public address (anti-rebind), refuses 3xx, and bounds time + size. allowAnyHttpsPort:
+                // partner feeds (unlike Star Comms shards) may run on a non-443 https port — DNS pinning, not the port, is the
+                // load-bearing guard. Local *.myrsi.org feeds never reach this branch (resolved via direct DB query above). A
+                // place among the outside fetches in flight (feedFetchGate), waited for no longer than this fetch's own time, and
+                // the whole fetch inside `fetchBudget` and the pull's deadline; the answer's shape bounded before it is parsed
+                // (feedJsonWithinBounds), so an answer built to swell in the heap is refused unparsed.
+                const fetchUntil = Math.min(Date.now() + fetchBudget.totalMs, deadlineMs ?? Number.POSITIVE_INFINITY);
+                const release = await feedFetchGate.acquire(fetchUntil, feed.organization_id);
+                if (!release) return feedStopped(feed, 'failed', 'error', FEED_FETCH_BUSY_WORDS);
                 try {
-                    // The literal-IP check above does not resolve DNS, and this
-                    // fetch carries our decrypted feed/alliance x-api-key.
-                    // ssrfSafeFetch resolves + rejects private targets, PINS the
-                    // vetted IP into the connection (DNS-rebind), and refuses
-                    // redirects (a hostile feed could otherwise 302 the credentialed
-                    // request to an internal or metadata endpoint).
-                    response = await ssrfSafeFetch(url, {
-                        method: 'GET',
-                        headers: { 'x-api-key': feed.api_key },
-                        signal: controller.signal
-                    });
-                } catch (fetchErr) {
-                    clearTimeout(timeout);
-                    const msg = fetchErr instanceof Error && fetchErr.name === 'AbortError'
-                        ? 'Connection timed out after 15s'
-                        : `Network error: ${fetchErr instanceof Error ? fetchErr.message : String(fetchErr)}`;
-                    feedResults.push({ label: feed.label, status: 'error', message: msg });
-                    // Transport-level failure → feed the health state machine
-                    // (live-sync backoff). HTTP-level errors below do NOT count:
-                    // a responding peer is up, even when it rejects us.
-                    await recordPeerFailure(feed.id).catch(() => undefined);
-                    continue;
-                }
-                clearTimeout(timeout);
-
-                if (!response.ok) {
-                    let errBody = '';
-                    try { errBody = await response.text(); } catch { /* response body may be unavailable; the HTTP status alone is sufficient */ }
-                    const detail = errBody ? ` — ${errBody.substring(0, 200)}` : '';
-                    feedResults.push({
-                        label: feed.label, status: 'error',
-                        message: `HTTP ${response.status} ${response.statusText}${detail}`
-                    });
-                    // 5xx = the peer's server is broken → back off like a transport
-                    // failure. 4xx (403 revoked key etc.) = peer is up; no backoff.
-                    if (response.status >= 500) await recordPeerFailure(feed.id).catch(() => undefined);
-                    continue;
-                }
-
-                // Parse response
-                const contentType = response.headers.get('content-type') || '';
-                // Reject EARLY on a declared Content-Length over the cap — before
-                // buffering the body at all. A hostile feed that honestly
-                // advertises a multi-GB body is refused without ever being read
-                // (the post-buffer length check below still guards
-                // chunked/unset-length bodies). Applies to BOTH the JSON and the
-                // non-JSON branch.
-                const tooLargeMsg = `Feed response too large (> ${Math.round(MAX_FEED_RESPONSE_BYTES / 1048576)} MB) — refused.`;
-                const declaredLen = Number(response.headers.get('content-length') || '');
-                if (Number.isFinite(declaredLen) && declaredLen > MAX_FEED_RESPONSE_BYTES) {
-                    feedResults.push({ label: feed.label, status: 'error', message: tooLargeMsg });
-                    continue;
-                }
-                try {
-                    if (!contentType.includes('application/json')) {
-                        // The non-JSON branch also buffers the body (for the error
-                        // preview) — apply the SAME byte cap so a hostile feed can't
-                        // OOM us by serving a giant text/plain body with no
-                        // Content-Length.
-                        const bodyPreview = await response.text();
-                        if (bodyPreview.length > MAX_FEED_RESPONSE_BYTES) {
-                            feedResults.push({ label: feed.label, status: 'error', message: tooLargeMsg });
-                            continue;
-                        }
-                        const isHtml = bodyPreview.trimStart().startsWith('<') || contentType.includes('text/html');
-                        feedResults.push({
-                            label: feed.label, status: 'error',
-                            message: isHtml
-                                ? `Received HTML instead of JSON. The feed URL may be returning a web page. Verify the URL is correct: ${url}`
-                                : `Unexpected response type (${contentType}). Preview: ${bodyPreview.substring(0, 150)}`
+                    const leftMs = fetchUntil - Date.now();
+                    if (leftMs <= 0) return feedStopped(feed, 'failed', 'error', FEED_FETCH_FAILURE_WORDS.timedOut);
+                    let resp: { status: number; body: string };
+                    try {
+                        readFrom = new Date().toISOString();
+                        resp = await safeShardFetch(url, {
+                            method: 'GET',
+                            headers: { 'x-api-key': feedApiKey },
+                            timeoutMs: Math.min(fetchBudget.idleMs, leftMs),
+                            deadlineMs: leftMs,
+                            maxBytes: FEED_FETCH_MAX_BYTES,
+                            allowAnyHttpsPort: true,
                         });
-                        continue;
+                    } catch (fetchErr) {
+                        // One fixed line, never the error's message nor the upstream body: a Node, DNS or TLS message names
+                        // hosts, addresses, ports and certificate names as the platform sees them, and remote bytes once turned
+                        // a blind SSRF into a read primitive. The log carries the code alone.
+                        log.warn('feed import: an outside feed could not be fetched', { feedId: feed.id, ...failureOf(fetchErr) });
+                        return feedStopped(feed, 'failed', 'error', feedFetchFailureWords(fetchErr));
                     }
-                    // Cap the parsed body before JSON.parse so a hostile feed can't
-                    // OOM us with a giant payload.
-                    const bodyText = await response.text();
-                    if (bodyText.length > MAX_FEED_RESPONSE_BYTES) {
-                        feedResults.push({
-                            label: feed.label, status: 'error',
-                            message: tooLargeMsg,
-                        });
-                        continue;
+
+                    if (resp.status < 200 || resp.status >= 300) {
+                        // The status only, never the body. 401 and 403 are the partner refusing our key.
+                        return feedStopped(feed, resp.status === 401 || resp.status === 403 ? 'refused' : 'failed', 'error', `Feed returned HTTP ${resp.status}.`);
                     }
-                    data = JSON.parse(bodyText);
-                } catch {
-                    feedResults.push({
-                        label: feed.label, status: 'error',
-                        message: `Failed to parse JSON response (Content-Type: ${contentType}). The remote server may be misconfigured.`
-                    });
-                    continue;
+
+                    if (!feedJsonWithinBounds(resp.body)) {
+                        log.warn('feed import: an outside feed answered past the parse bound; nothing imported', { feedId: feed.id, bytes: resp.body.length });
+                        return feedStopped(feed, 'failed', 'error', FEED_TOO_LARGE_WORDS);
+                    }
+                    try {
+                        data = JSON.parse(resp.body);
+                    } catch {
+                        return feedStopped(feed, 'failed', 'error', 'Feed did not return valid JSON. Verify the URL points at the feed API endpoint.');
+                    }
+                } finally {
+                    release();
                 }
+            }
+
             }
 
             const remoteReportCount = data.countReports ?? (data.reports?.length || 0);
@@ -1610,379 +989,568 @@ export async function syncTrustedFeeds(force?: boolean, onlyPeerIds?: string[]) 
             const remoteBulletinCount = data.countBulletins ?? (data.bulletins?.length || 0);
             feedLog.push(`Remote returned: ${remoteReportCount} reports, ${remoteWarrantCount} warrants, ${remoteBulletinCount} bulletins`);
 
+            // 3b. Every copy this feed left sealed (a retraction whose delete failed) is taken back before any record is read
+            //     : the partner may not offer that record again, or offer it skipped (above the ceiling, unreadable, other
+            //     words), and a copy taken back only by the record's own duplicate read would then stay sealed for good. One
+            //     that cannot be taken back holds the cursor (`sealedHeld`) and is said. 16.0.6 perf: the scheduled pull's
+            //     probe of its chunk's sealed copies saw none of this feed's in a table: its DELETE is not sent. Any doubt
+            //     (no probe, a failed or full one) sends it.
+            for (const table of ['intel_reports', 'intel_bulletins'] as const) {
+                if (facts && await facts.noSealedCopy(feed, table)) continue;
+                if (!(await takeBackSealedCopies(feed, table))) sealedHeld = true;
+            }
+
+            // 3c. At most FEED_IMPORT_LIST_CAP records of each list this pull takes. Past it, every
+            //     list is taken up to one instant and the cursor carries on from there (step 7), so nothing is skipped and nothing
+            //     taken is offered again; the feed's line says the pull was partial (step 8).
+            const cut = cutFeedLists({
+                reports: Array.isArray(data.reports) && feed.sync_reports !== false ? data.reports : [],
+                warrants: Array.isArray(data.warrants) && (adminId || given) && feed.sync_warrants !== false ? data.warrants : [],
+                bulletins: Array.isArray(data.bulletins) && feed.sync_bulletins !== false ? data.bulletins : [],
+            });
+            if (cut.capped) data = { ...data, reports: cut.reports, warrants: cut.warrants, bulletins: cut.bulletins };
+            cutHeld = cut.capped && cut.cutAt === null;
+
             let feedNewReports = 0;
             let feedDuplicateReports = 0;
             let feedLinkedReports = 0;
             let feedNewWarrants = 0;
             let feedDuplicateWarrants = 0;
             let feedNewBulletins = 0;
+            // Imported bulletins at level 0 with no caveat carried: only these announce themselves to every intel:view
+            // socket (lib/db/intelCommon.ts bulletinUnrestricted); a classified one arrives on the list alone.
+            let feedNewOpenBulletins = 0;
+            // A partner's bulletin with no title or no body left once cleaned: never inserted, never announced.
+            let feedEmptyBulletins = 0;
             let feedReportErrors = 0;
             let feedWarrantErrors = 0;
-            let feedBulletinErrors = 0;
-            const newWarrantIds: string[] = [];
-            const newBulletinIds: string[] = [];
+            // Records held back because a caveat they carry matches no marker of ours (or was not sent whole).
+            let feedCaveatHeld = 0;
 
-            // 4. Process reports (cap the per-channel item count)
+            // 4. Process reports
             if (data.reports && Array.isArray(data.reports) && feed.sync_reports !== false) {
-                if (data.reports.length > MAX_FEED_ITEMS) feedLog.push(`Truncated reports ${data.reports.length}→${MAX_FEED_ITEMS} (feed cap)`);
-                for (const r of data.reports.slice(0, MAX_FEED_ITEMS)) {
+                for (const r of data.reports) {
+                    if (deadline.passed()) break;
                     try {
                         if (!r.target_id || !r.summary) continue;
                         const maxClearance = feed.inbound_max_clearance ?? 5;
-                        if ((r.classification_level || 0) > maxClearance) continue;
-                        // Sanitize ONCE and use the cleaned values for both dedup
-                        // and insert — otherwise dedup (raw) and stored (clean)
-                        // diverge and id-less items re-insert each sync.
-                        const cleanTarget = stripHtmlSingleLine(r.target_id, 200);
-                        const cleanSummary = stripHtml(r.summary, 8000);
-                        if (!cleanTarget || !cleanSummary) continue;
-                        const cleanAffiliated = stripHtmlSingleLine(r.affiliated_org, 200) || null;
-                        const cleanTags = sanitizeFeedTags(r.tags);
-                        const normalizedSummary = normalizeString(cleanSummary);
+                        // Every field is the partner's word for it (lib/intelFeedImport.ts): a level or a subject type that
+                        // cannot be read is a record that does not come in.
+                        const reportLevel = feedLevelOf(r.classification_level);
+                        const subjectType = feedSubjectTypeOf(r.subject_type);
+                        const safeTarget = stripHtmlSingleLine(r.target_id, 200);
+                        const safeSummary = stripHtml(r.summary, 8000);
+                        if (reportLevel === null || subjectType === null || safeTarget === '' || safeSummary === '') {
+                            feedReportErrors++;
+                            continue;
+                        }
+                        if (reportLevel > maxClearance) continue;
+                        const externalId = feedExternalIdOf(r.id);
+                        const normalizedSummary = normalizeString(safeSummary);
 
-                        // Check if already imported from this feed (by external_id + source_feed_id)
-                        const { data: existingExternal } = await supabase.from('intel_reports')
-                            .select('id')
-                            .eq('external_id', r.id)
+                        // Check if already imported from this feed (by external_id + source_feed_id). A failed read is not
+                        // "none": the record does not come in and the cursor stays. A copy still sealed is not an import: it is
+                        // taken back first. A list (no unique key holds one per id), so two stored copies are still "exists",
+                        // never a failed read.
+                        const { data: sameExternal, error: externalErr } = externalId === null ? { data: [], error: null } : await supabase.from('intel_reports')
+                            .select('id, source_feed_id, classification_level')
+                            .eq('external_id', externalId)
                             .eq('source_feed_id', feed.id)
-
-                            .maybeSingle();
-
-                        if (existingExternal) {
+                            .eq('organization_id', feed.organization_id)
+                            .limit(20);
+                        if (externalErr) {
+                            recordUnchecked = true;
+                            feedReportErrors++;
+                            log.error('report duplicate read failed', { feedId: feed.id, code: externalErr.code ?? null });
+                            continue;
+                        }
+                        const sealedExternal = (sameExternal ?? []).filter((m) => sealedCopyOf(feed, m)).map((m) => m.id);
+                        if (sealedExternal.length > 0 && !(await takeBackSealedCopies(feed, 'intel_reports', sealedExternal))) {
+                            sealedHeld = true;
+                            feedReportErrors++;
+                            continue;
+                        }
+                        if ((sameExternal ?? []).some((m) => !sealedCopyOf(feed, m))) {
                             feedDuplicateReports++;
                             continue;
                         }
 
-                        // Check for content match within THIS org only. Escape LIKE
-                        // metacharacters in the peer-supplied target so a value of
-                        // '%' can't match every row (full-table scan + mis-linking).
-                        const { data: internalMatches } = await supabase.from('intel_reports')
-                            .select('id, summary, external_id, created_by_id, source_feed_id')
-                            .ilike('target_id', escapeLikePattern(cleanTarget))
-                            ;
+                        // Check for content match within THIS org only.
+                        // ESCAPED + CAPPED: target_id here is supplied by a PARTNER
+                        // org's feed, i.e. untrusted external input. A '%' widened
+                        // the dedupe candidate set from "reports about this target"
+                        // to "every report in the org", letting a hostile feed claim
+                        // an unrelated local report (stamping external_id /
+                        // source_feed_id onto it) and forcing a full scan per
+                        // inbound row.
+                        const { data: internalMatches, error: internalErr } = await supabase.from('intel_reports')
+                            .select('id, summary, external_id, source_feed_id, classification_level, origin, created_by_id, source_organization_id')
+                            .ilike('target_id', escapeLikePattern(safeTarget))
+                            .eq('organization_id', feed.organization_id)
+                            .limit(200);
+                        if (internalErr) {
+                            recordUnchecked = true;
+                            feedReportErrors++;
+                            log.error('report duplicate read failed', { feedId: feed.id, code: internalErr.code ?? null });
+                            continue;
+                        }
 
-                        const existingInternal = (internalMatches || []).find(
-                            (m) => normalizeString(m.summary) === normalizedSummary
-                        );
+                        const sameWords = (internalMatches || []).filter((m) => normalizeString(m.summary) === normalizedSummary);
+                        const sealedCopies = sameWords.filter((m) => sealedCopyOf(feed, m)).map((m) => m.id);
+                        if (sealedCopies.length > 0 && !(await takeBackSealedCopies(feed, 'intel_reports', sealedCopies))) {
+                            sealedHeld = true;
+                            feedReportErrors++;
+                            continue;
+                        }
+                        const existingInternal = sameWords.find((m) => !sealedCopyOf(feed, m) && (!given || mayStandFor(feed, m, externalId)));
 
                         if (existingInternal) {
-                            // Don't relink a report we wrote ourselves (has an author,
-                            // not from a feed) to an incoming feed item just because the
-                            // content matches. That would relabel it as "from <ally>" and
-                            // stop us re-sharing it (we only share reports with no feed
-                            // source). An ally could otherwise trigger this by guessing the
-                            // target and summary, so just skip it as a duplicate, no change.
-                            const isLocallyAuthored = existingInternal.created_by_id != null && existingInternal.source_feed_id == null;
-                            if (!existingInternal.external_id && !isLocallyAuthored) {
-                                // A prior feed-sourced row missing its external_id — safe to (re)link.
+                            // Link an imported copy that names no source yet. A record of ours (a member's, or one whose
+                            // member has gone: its origin says so) and one shared by another org keep the source they have:
+                            // a partner sending our own words back never puts its name on them.
+                            if (!existingInternal.external_id && existingInternal.origin === 'ext' && existingInternal.created_by_id === null
+                                && existingInternal.source_feed_id === null && existingInternal.source_organization_id === null) {
                                 await supabase.from('intel_reports').update({
-                                    external_id: r.id,
+                                    external_id: externalId,
                                     source_feed_id: feed.id,
                                     external_author: feed.label
-                                }).eq('id', existingInternal.id);
+                                }).eq('id', existingInternal.id).eq('organization_id', feed.organization_id);
                                 feedLinkedReports++;
                             } else {
+                                given?.alreadyHere('reports', r.id);
                                 feedDuplicateReports++;
                             }
                         } else {
-                            // Resolve the report's limiting markers BEFORE
-                            // inserting and FAIL CLOSED on any unknown code — never
-                            // insert a compartmented report markerless at full
-                            // classification_level.
-                            let markerIdsToAttach: number[] = [];
-                            if (Array.isArray(r.limiting_markers) && r.limiting_markers.length > 0) {
-                                const markerCodes = r.limiting_markers.slice(0, MAX_FEED_TAGS).map((c: unknown) => String(c).slice(0, 60));
-                                const { data: localMarkers } = await supabase.from('security_limiting_markers')
-                                    .select('id, code')
-                                    .in('code', markerCodes);
-                                const resolved = resolveFeedMarkerIds(r.limiting_markers, localMarkers);
-                                if (!resolved) {
-                                    // Unknown compartment locally → skip the item
-                                    // (do NOT insert it without its markers).
-                                    feedReportErrors++;
-                                    log.warn('feed report skipped — unknown limiting marker code(s); refusing to insert markerless (compartment fail-closed)', { feedLabel: feed.label, externalId: r.id });
-                                    continue;
-                                }
-                                markerIdsToAttach = resolved.ids;
+                            // Insert new report. Its caveat codes are validated and capped exactly as the bulletin path
+                            // below does: the array is partner-supplied and every element lands in a PostgREST `in.(…)`
+                            // query string. With any, it is written sealed (FEED_IMPORT_SEALED_LEVEL).
+                            const reportMarkerCodes = feedMarkerCodes(r.limiting_markers);
+                            if (!feedCaveatsWhole(r.limiting_markers)) {
+                                // A caveat we cannot carry is one we cannot honour. Not written; the cursor stays.
+                                feedCaveatHeld++;
+                                retracted = true;
+                                log.warn('report held back: its caveats were not sent whole', { feedId: feed.id });
+                                continue;
                             }
-
-                            // Insert new report (sanitized fields computed above).
                             const { data: inserted, error: insertErr } = await supabase.from('intel_reports').insert({
-                                target_id: cleanTarget,
-                                subject_type: r.subject_type,
-                                threat_level: normalizeThreatLevel(r.threat_level),
-                                tags: cleanTags,
-                                summary: cleanSummary,
-                                affiliated_org: cleanAffiliated,
-                                created_at: clampPastIso(r.created_at),
+                                // Remote-feed content is untrusted — sanitize exactly as
+                                // the local createIntelReport path does (stored-content parity).
+                                target_id: safeTarget,
+                                subject_type: subjectType,
+                                threat_level: feedThreatLevelOf(r.threat_level),
+                                tags: feedTagsOf(r.tags),
+                                summary: safeSummary,
+                                affiliated_org: stripHtmlSingleLine(r.affiliated_org, 200) || null,
+                                created_at: feedInstantOf(r.created_at, Date.now()),
                                 source_feed_id: feed.id,
-                                external_id: r.id,
+                                external_id: externalId,
                                 external_author: feed.label,
                                 created_by_id: null,
-                                classification_level: r.classification_level || 0
+                                // A partner's record. 024 defaults origin to 'local' (our own), and every blocked-source rule
+                                // and the assessment's own-versus-foreign split key on 'ext'.
+                                origin: 'ext',
+                                classification_level: reportMarkerCodes.length > 0 ? FEED_IMPORT_SEALED_LEVEL : reportLevel,
+                                organization_id: feed.organization_id
                             }).select('id').single();
 
                             if (insertErr) {
                                 feedReportErrors++;
-                                log.error('report insert failed', { targetId: r.target_id, feedLabel: feed.label, message: insertErr.message });
+                                log.error('report insert failed', { feedId: feed.id, code: insertErr.code ?? null });
                                 continue;
                             }
 
-                            // Attach the resolved markers (all codes were known —
-                            // verified above). A failed junction insert RESOLVES as
-                            // `{ error }`; unread, the ally report stayed committed
-                            // with NO markers. Compensate: delete the row and count
-                            // the item as failed (it is not new, not nudged).
-                            if (inserted && markerIdsToAttach.length > 0) {
-                                const { error: markerInsertErr } = await supabase.from('intel_report_limiting_markers').insert(
-                                    markerIdsToAttach.map((mid) => ({ report_id: inserted.id, marker_id: mid }))
-                                );
-                                if (markerInsertErr) {
-                                    feedReportErrors++;
-                                    const { error: rollbackErr } = await supabase.from('intel_reports').delete().eq('id', inserted.id);
-                                    if (rollbackErr) {
-                                        log.error('feed report rollback failed after limiting-marker attach error — report left unmarked', { reportId: inserted.id, feedLabel: feed.label, message: rollbackErr.message });
+                            // Attach limiting markers from the source feed (match by code), then unseal.
+                            let carriedMarkerIds: number[] = [];
+                            if (inserted && reportMarkerCodes.length > 0) {
+                                // Org-scoped, so a code this org has not defined resolves to
+                                // nothing — a hostile feed cannot attach another tenant's
+                                // marker definitions (no cross-org BOLA).
+                                const { data: localMarkers, error: markerErr } = await supabase.from('security_limiting_markers')
+                                    .select('id, code')
+                                    .eq('organization_id', feed.organization_id)
+                                    .in('code', reportMarkerCodes);
+
+                                // The failure's code only, never the database's message (it reaches the log below).
+                                let failure: string | null = markerErr ? (markerErr.code ?? 'error') : null;
+                                // Every carried code must match a marker of ours, or the copy is retracted (out of sight, the
+                                // cursor kept) and the sync says why.
+                                if (!failure && !caveatsAllMatched(reportMarkerCodes, localMarkers ?? [])) {
+                                    failure = 'unmatched_caveat';
+                                    feedCaveatHeld++;
+                                }
+                                if (!failure && localMarkers && localMarkers.length > 0) {
+                                    const { error: linkErr } = await supabase.from('intel_report_limiting_markers').insert(
+                                        localMarkers.map((m) => ({ report_id: inserted.id, marker_id: m.id }))
+                                    );
+                                    if (linkErr) failure = linkErr.code ?? 'error';
+                                    else carriedMarkerIds = localMarkers.map((m) => m.id);
+                                }
+                                if (!failure) {
+                                    // Its answer is read: no row is the copy taken back meanwhile (another pull of this feed beside
+                                    // this one), a failure as a refused unseal is: not counted, the cursor held.
+                                    const { data: unsealed, error: unsealErr } = await supabase.from('intel_reports')
+                                        .update({ classification_level: reportLevel })
+                                        .eq('id', inserted.id)
+                                        .eq('organization_id', feed.organization_id)
+                                        .select('id');
+                                    if (unsealErr) failure = unsealErr.code ?? 'error';
+                                    else if (((unsealed ?? []) as unknown[]).length === 0) failure = 'taken_back';
+                                }
+
+                                if (failure) {
+                                    // RETRACT THE ROW. The previous version of this block said
+                                    // "Do NOT leave the report unlabelled" and then did exactly
+                                    // that: it logged, fell through, and counted the import — so
+                                    // a report whose source marked it as compartmented was stored
+                                    // with NO markers at all. classification_level still gated by
+                                    // clearance, but the compartment restriction was silently
+                                    // dropped, which is the half markers exist for.
+                                    //
+                                    // Deleting the just-inserted row is the only honest option:
+                                    // the source re-offers it on the next sync because a retraction
+                                    // holds the cursor (`retracted`, step 7) and the pull is failed,
+                                    // whereas an unmarked copy persists and is never corrected.
+                                    // The same holds when the caveat links or the unseal fail.
+                                    // A retraction whose delete fails leaves the copy sealed (out of sight): counted apart, and the
+                                    // next pull takes it back before it imports the record (takeBackSealedCopies).
+                                    log.error('report marker import failed — retracting the unlabelled row', {
+                                        feedId: feed.id, code: failure,
+                                    });
+                                    const { error: retractErr } = await supabase.from('intel_reports')
+                                        .delete()
+                                        .eq('id', inserted.id)
+                                        .eq('organization_id', feed.organization_id);
+                                    if (retractErr) {
+                                        sealedHeld = true;
+                                        log.error('report retraction failed: the copy stays sealed', { feedId: feed.id, code: retractErr.code ?? null });
                                     } else {
-                                        log.error('feed report limiting-marker attach failed — report removed', { feedLabel: feed.label, externalId: r.id, message: markerInsertErr.message });
+                                        // A copy another pull took back meanwhile is its own reason, not a caveat failure.
+                                        if (failure === 'taken_back') takenBack = true; else retracted = true;
+                                        // A retraction for anything but a caveat rule (a lookup, link or unseal that failed) fails the pull.
+                                        if (failure !== 'taken_back' && failure !== 'unmatched_caveat') retractedByFault = true;
                                     }
+                                    if (failure !== 'unmatched_caveat') feedReportErrors++;
                                     continue;
                                 }
                             }
 
                             feedNewReports++;
-                            totalReports++;
+                            tally.reports++;
+                            if (inserted) {
+                                pulled.push({
+                                    id: inserted.id, target_id: safeTarget, subject_type: subjectType,
+                                    level: reportLevel, markers: carriedMarkerIds,
+                                });
+                            }
                         }
                     } catch (reportErr) {
                         feedReportErrors++;
-                        log.error('error processing report from feed', { feedLabel: feed.label, err: reportErr });
+                        log.error('error processing report from feed', { feedId: feed.id, ...failureOf(reportErr) });
                     }
                 }
             }
 
-            // 5. Process warrants. issued_by is NULL for federated warrants —
-            //    provenance is source_feed_id ("via <ally>"), not fake admin
-            //    attribution — so the cron can ingest these with no admin actor.
-            if (data.warrants && Array.isArray(data.warrants) && feed.sync_warrants !== false) {
-                if (data.warrants.length > MAX_FEED_ITEMS) feedLog.push(`Truncated warrants ${data.warrants.length}→${MAX_FEED_ITEMS} (feed cap)`);
-                for (const w of data.warrants.slice(0, MAX_FEED_ITEMS)) {
+            // 5. Process warrants (scoped to this org)
+            if (data.warrants && Array.isArray(data.warrants) && (adminId || given) && feed.sync_warrants !== false) {
+                for (const w of data.warrants) {
+                    if (deadline.passed()) break;
                     try {
-                        if (!w.target_rsi_handle || !w.reason) continue;
-                        // Sanitize once; use for content-match dedup + insert.
-                        const cleanHandle = stripHtmlSingleLine(w.target_rsi_handle, 200);
-                        const cleanReason = stripHtml(w.reason, 8000);
-                        if (!cleanHandle || !cleanReason) continue;
+                        // Remote content, as a local writer would have stored it: text stripped and bounded, the action and
+                        // status in their enums, a real date, the partner's id only when it is one.
+                        const advisory = feedAdvisoryOf(w, Date.now());
+                        if (!advisory) continue;
 
-                        // Dedup by (source_feed_id, external_id) when the feed
-                        // supplies an id (backed by uq_warrants_feed_external);
-                        // content match below stays as the legacy-feed fallback.
-                        if (w.id != null) {
-                            const { data: existingExternal } = await supabase.from('warrants')
+                        // By the partner's own id and this feed first, whatever handle the copy was stored under; only when that
+                        // finds nothing, by subject and words, compared here: a reason is too long for a filter, and a stored one may
+                        // be from before it was cleaned. A read that failed imports nothing, never a second copy, and holds the
+                        // cursor (step 7), so the next pull offers the advisory again.
+                        let existing = false;
+                        if (advisory.external_id !== null) {
+                            const sameId = await supabase.from('warrants')
                                 .select('id')
-                                .eq('external_id', String(w.id))
+                                .eq('organization_id', feed.organization_id)
                                 .eq('source_feed_id', feed.id)
-                                .maybeSingle();
-                            if (existingExternal) {
-                                feedDuplicateWarrants++;
+                                .eq('external_id', advisory.external_id)
+                                .limit(1);
+                            if (sameId.error) {
+                                advisoryUnchecked = true;
+                                feedWarrantErrors++;
+                                log.error('advisory duplicate read failed', { feedId: feed.id, code: sameId.error.code ?? null });
                                 continue;
                             }
+                            existing = (sameId.data ?? []).length > 0;
+                        }
+                        if (!existing) {
+                            const sameHandle = await supabase.from('warrants')
+                                .select('id, reason, external_id, source_feed_id')
+                                .ilike('target_rsi_handle', escapeLikePattern(advisory.target_rsi_handle))
+                                .eq('organization_id', feed.organization_id)
+                                .order('id')
+                                .limit(200);
+                            if (sameHandle.error) {
+                                advisoryUnchecked = true;
+                                feedWarrantErrors++;
+                                log.error('advisory duplicate read failed', { feedId: feed.id, code: sameHandle.error.code ?? null });
+                                continue;
+                            }
+                            existing = (sameHandle.data ?? []).some((m) => (advisory.external_id !== null && m.external_id === advisory.external_id && m.source_feed_id === feed.id)
+                                || ((!given || mayStandFor(feed, m, advisory.external_id)) && sameFeedReason(m.reason, advisory.reason)));
+                            if (existing) given?.alreadyHere('warrants', (w as { id?: unknown }).id);
                         }
 
-                        const { data: existing } = await supabase.from('warrants')
-                            .select('id')
-                            .ilike('target_rsi_handle', escapeLikePattern(cleanHandle))
-                            .eq('reason', cleanReason)
-
-                            .maybeSingle();
-
                         if (!existing) {
-                            const { data: insertedWarrant, error: warrantInsertErr } = await supabase.from('warrants').insert({
-                                target_rsi_handle: cleanHandle,
-                                reason: cleanReason,
-                                // Mirror the own-org warrant write boundary: strip+cap
-                                // action, constrain status to the WarrantStatus enum, and
-                                // bound uec_reward (peer JSON is fully untrusted).
-                                action: w.action != null ? stripHtmlSingleLine(w.action, 200) : null,
-                                uec_reward: normalizeWarrantUecReward(w.uec_reward),
-                                status: normalizeWarrantStatus(w.status),
-                                created_at: w.created_at || w.issued_at || new Date().toISOString(),
+                            const { error: advisoryErr } = await supabase.from('warrants').insert({
+                                ...advisory,
                                 source_feed_id: feed.id,
-                                external_id: w.id != null ? String(w.id) : null,
-                                issued_by: null
-                            }).select('id').single();
-                            if (warrantInsertErr) {
+                                issued_by: adminId ?? null,
+                                organization_id: feed.organization_id
+                            });
+                            if (advisoryErr) {
+                                // Never holds the cursor: a row the database refuses would be offered again for ever.
                                 feedWarrantErrors++;
-                                log.error('warrant insert failed', { feedLabel: feed.label, message: warrantInsertErr.message });
+                                log.error('advisory insert failed', { feedId: feed.id, code: advisoryErr.code ?? null });
                                 continue;
                             }
-                            if (insertedWarrant?.id) newWarrantIds.push(insertedWarrant.id);
                             feedNewWarrants++;
-                            totalWarrants++;
+                            tally.warrants++;
                         } else {
                             feedDuplicateWarrants++;
                         }
                     } catch (warrantErr) {
                         feedWarrantErrors++;
-                        log.error('error processing warrant from feed', { feedLabel: feed.label, err: warrantErr });
+                        log.error('error processing warrant from feed', { feedId: feed.id, ...failureOf(warrantErr) });
                     }
                 }
             }
 
             // 6. Process bulletins
             if (data.bulletins && Array.isArray(data.bulletins) && feed.sync_bulletins !== false) {
-                if (data.bulletins.length > MAX_FEED_ITEMS) feedLog.push(`Truncated bulletins ${data.bulletins.length}→${MAX_FEED_ITEMS} (feed cap)`);
-                for (const b of data.bulletins.slice(0, MAX_FEED_ITEMS)) {
+                for (const b of data.bulletins) {
+                    if (deadline.passed()) break;
                     try {
                         if (!b.title || !b.body) continue;
-                        // Enforce the per-feed clearance ceiling on bulletins
-                        // exactly as reports do above, so a hostile/misconfigured
-                        // peer can't push bulletins above the ceiling the admin set
-                        // for this feed.
+
+                        // INBOUND CLEARANCE CEILING. feed.inbound_max_clearance was
+                        // applied to reports and to nothing else, while the External
+                        // Feeds card presents ONE "Max Inbound Clearance" selector on
+                        // the same row as three per-channel sync toggles — so an admin
+                        // setting it to Level 0 reasonably believed no classified
+                        // partner material would enter their org, and the partner's
+                        // Level 5 bulletins arrived anyway.
+                        //
+                        // Warrants carry no classification_level column at all, so
+                        // reports and bulletins are the only two channels the ceiling
+                        // can govern; this closes the second of the two.
+                        // Same shape as the reports ceiling twelve blocks above,
+                        // deliberately — including the `?? 5` default, so the two
+                        // channels cannot drift apart again.
                         const maxClearance = feed.inbound_max_clearance ?? 5;
-                        if ((b.classification_level || 0) > maxClearance) continue;
-                        // Sanitize once; use for title dedup + insert.
-                        const cleanTitle = stripHtmlSingleLine(b.title, 200);
-                        const cleanBody = stripHtml(b.body, 8000);
-                        const cleanLocation = stripHtmlSingleLine(b.location, 200) || null;
-                        if (!cleanTitle || !cleanBody) continue;
+                        const bulletinLevel = feedLevelOf(b.classification_level);
+                        if (bulletinLevel === null || bulletinLevel > maxClearance) continue;
 
-                        // Check for existing bulletin by title match within org
-                        const { data: existingBulletin } = await supabase.from('intel_bulletins')
-                            .select('id')
-                            .eq('title', cleanTitle)
-
-                            .maybeSingle();
+                        // Remote-feed content is untrusted — sanitize exactly as the
+                        // local createIntelBulletin path does. Strip the title once so
+                        // the dedup check and the insert agree on the stored value.
+                        const safeTitle = stripHtmlSingleLine(b.title, 200);
+                        const safeBody = stripHtml(b.body, 8000);
+                        if (!safeTitle || !safeBody) { feedEmptyBulletins++; continue; }
+                        // Check for existing bulletin by title match within org. A failed read is not "none": the bulletin
+                        // does not come in (nor is it announced again) and the cursor stays. A copy this feed left sealed is
+                        // taken back first. A list, so two stored under one title are still "exists".
+                        const { data: sameTitle, error: sameTitleErr } = await supabase.from('intel_bulletins')
+                            .select('id, source_feed_id, source_organization_name, classification_level')
+                            .eq('title', safeTitle)
+                            .eq('organization_id', feed.organization_id)
+                            .limit(20);
+                        if (sameTitleErr) {
+                            recordUnchecked = true;
+                            log.error('bulletin duplicate read failed', { feedId: feed.id, code: sameTitleErr.code ?? null });
+                            continue;
+                        }
+                        const sealedBulletins = (sameTitle ?? []).filter((m) => sealedCopyOf(feed, m)).map((b) => b.id);
+                        if (sealedBulletins.length > 0 && !(await takeBackSealedCopies(feed, 'intel_bulletins', sealedBulletins))) {
+                            sealedHeld = true;
+                            continue;
+                        }
+                        // A partner's with a number is known by it (the insert says if it is here): by its title only against a received copy without one
+                        const numbered = given?.bulletinId((b as { id?: unknown }).id) !== undefined;
+                        const existingBulletin = (sameTitle ?? []).some((m) => !sealedCopyOf(feed, m)
+                            && (!numbered || (m.source_organization_name !== null && !madeHere(m.id) && (m.source_feed_id === null || m.source_feed_id === feed.id))));
+                        if (existingBulletin) given?.alreadyHere('bulletins', (b as { id?: unknown }).id);
 
                         if (!existingBulletin) {
-                            // Resolve the bulletin's limiting markers BEFORE
-                            // inserting and FAIL CLOSED on any unknown code —
-                            // mirrors the report path above. Never insert a
-                            // compartmented bulletin markerless at full
-                            // classification_level.
-                            let bulletinMarkerIds: number[] = [];
-                            if (Array.isArray(b.limiting_markers) && b.limiting_markers.length > 0) {
-                                const markerCodes = b.limiting_markers.slice(0, MAX_FEED_TAGS).map((c: unknown) => String(c).slice(0, 60));
-                                const { data: localMarkers } = await supabase.from('security_limiting_markers')
-                                    .select('id, code')
-                                    .in('code', markerCodes);
-                                const resolved = resolveFeedMarkerIds(b.limiting_markers, localMarkers);
-                                if (!resolved) {
-                                    feedBulletinErrors++;
-                                    log.warn('feed bulletin skipped — unknown limiting marker code(s); refusing to insert markerless (compartment fail-closed)', { feedLabel: feed.label, title: cleanTitle });
-                                    continue;
-                                }
-                                bulletinMarkerIds = resolved.ids;
-                            }
-
-                            // Calculate expiry: clamp the remote expires_at to [now, now+30d]
-                            // (default 24h), and bound duration so a peer can't pin a bulletin.
-                            const expiresAt = clampBulletinExpiry(b.expires_at);
-                            const durationMinutes = Math.min(Math.max(1, b.duration_minutes || 1440), MAX_BULLETIN_DURATION_MIN);
-                            const { data: insertedBulletin, error: bulletinInsertErr } = await supabase.from('intel_bulletins').insert({
-                                title: cleanTitle,
-                                body: cleanBody,
-                                threat_level: normalizeThreatLevel(b.threat_level),
-                                location: cleanLocation,
-                                duration_minutes: durationMinutes,
-                                expires_at: expiresAt,
-                                classification_level: b.classification_level || 0,
-                                created_at: clampPastIso(b.created_at),
-                                // Mark provenance so the UI shows the "ALLY" badge and
-                                // we never re-share this ingested bulletin (loop guard).
-                                source_organization_id: feed.id,
-                                source_organization_name: feed.label,
-                                shared_with_allies: false,
-                            }).select('id').single();
-                            if (bulletinInsertErr) {
-                                feedBulletinErrors++;
-                                log.error('bulletin insert failed', { feedLabel: feed.label, message: bulletinInsertErr.message });
+                            // Migration 024 holds the window to 0..10080 (CHECK intel_bulletins_duration_window): a partner's
+                            // window is clamped into 1 minute to 7 days, never the indefinite 0, and its expiry never runs past
+                            // now + that window (a v15 partner sends no window and pins a bulletin with a far expiry).
+                            const durationMinutes = feedBulletinWindowOf(b.duration_minutes);
+                            const expiresAt = feedBulletinExpiryOf(b.expires_at, durationMinutes, Date.now());
+                            // CAPPED: the code array is remote JSON from a partner org, i.e. attacker-controlled if that
+                            // partner is hostile, and .in() serialises every element into the request URL. Take only the
+                            // first FEED_MARKER_CODE_CAP well-formed string codes. With any, it is written sealed.
+                            const codes = feedMarkerCodes(b.limiting_markers);
+                            if (!feedCaveatsWhole(b.limiting_markers)) {
+                                feedCaveatHeld++;
+                                retracted = true;
+                                log.warn('bulletin held back: its caveats were not sent whole', { feedId: feed.id });
                                 continue;
                             }
-                            // Attach the bulletin's limiting markers (all codes
-                            // resolved above — compartment preserved). Without this
-                            // an ingested compartmented bulletin lands with NO
-                            // markers, readable by everyone at/below its level.
-                            // A failed junction insert RESOLVES as `{ error }`, so
-                            // it must be read: delete the row and count the item as
-                            // failed (not new, never nudged).
-                            if (insertedBulletin?.id && bulletinMarkerIds.length > 0) {
-                                const { error: markerInsertErr } = await supabase.from('intel_bulletin_limiting_markers').insert(
-                                    bulletinMarkerIds.map((mid) => ({ bulletin_id: insertedBulletin.id, marker_id: mid })),
-                                );
-                                if (markerInsertErr) {
-                                    feedBulletinErrors++;
-                                    const { error: rollbackErr } = await supabase.from('intel_bulletins').delete().eq('id', insertedBulletin.id);
-                                    if (rollbackErr) {
-                                        log.error('feed bulletin rollback failed after limiting-marker attach error — bulletin left unmarked', { bulletinId: insertedBulletin.id, feedLabel: feed.label, message: rollbackErr.message });
+                            const { data: insertedBulletin, error: bulletinInsertErr } = await supabase.from('intel_bulletins').insert({
+                                ...(given ? { id: given.bulletinId((b as { id?: unknown }).id) } : {}),
+                                title: safeTitle,
+                                body: safeBody,
+                                threat_level: feedBulletinThreatOf(b.threat_level),
+                                location: stripHtmlSingleLine(b.location, 200) || null,
+                                duration_minutes: durationMinutes,
+                                expires_at: expiresAt,
+                                classification_level: codes.length > 0 ? FEED_IMPORT_SEALED_LEVEL : bulletinLevel,
+                                created_at: feedInstantOf(b.created_at, Date.now()),
+                                // PROVENANCE STAMP — marks this row as RECEIVED, not authored here.
+                                // getPublicFeedData excludes stamped rows, so org B cannot re-export
+                                // org A's bulletin onward to org C, a party A never shared with.
+                                // Without it the existing `.is('source_bulletin_id', null)` guard was
+                                // inert for feed imports: source_bulletin_id FKs a LOCAL bulletin id,
+                                // and the remote id is not one, so it could never be populated here.
+                                source_organization_name: feed.label,
+                                // 026: the feed itself, which the blocked-source filter reads (the label only where it is unset).
+                                source_feed_id: feed.id,
+                                organization_id: feed.organization_id
+                            }).select('id').single();
+
+                            // The partner changed its title: the copy we have stays
+                            if (given && bulletinInsertErr?.code === '23505') continue;
+                            if (bulletinInsertErr) {
+                                log.error('bulletin insert failed', { feedId: feed.id, code: bulletinInsertErr.code ?? null });
+                                continue;
+                            }
+
+                            let carriedMarkers = 0;
+                            // Carry the source's limiting markers across by code, mirroring the
+                            // report path above. An imported bulletin used to land with NO markers
+                            // at all, so a code the importing org has configured sync_restricted
+                            // could never match it — the exclusion had nothing to key on.
+                            if (insertedBulletin && codes.length > 0) {
+                                // The lookup is org-scoped, so a code that does not exist in THIS
+                                // org resolves to nothing — a hostile feed cannot attach a marker
+                                // the importing org has not defined itself (no cross-org BOLA).
+                                const { data: localMarkers, error: markerErr } = await supabase.from('security_limiting_markers')
+                                    .select('id, code')
+                                    .eq('organization_id', feed.organization_id)
+                                    .in('code', codes);
+
+                                let failure: string | null = markerErr ? (markerErr.code ?? 'error') : null;
+                                // As the report's (one rule, caveatsAllMatched).
+                                if (!failure && !caveatsAllMatched(codes, localMarkers ?? [])) {
+                                    failure = 'unmatched_caveat';
+                                    feedCaveatHeld++;
+                                }
+                                if (!failure && localMarkers && localMarkers.length > 0) {
+                                    const { error: linkErr } = await supabase.from('intel_bulletin_limiting_markers').insert(
+                                        localMarkers.map((m) => ({ bulletin_id: insertedBulletin.id, marker_id: m.id }))
+                                    );
+                                    if (linkErr) failure = linkErr.code ?? 'error';
+                                    else carriedMarkers = localMarkers.length;
+                                }
+                                if (!failure) {
+                                    // No row is the copy taken back meanwhile, as the report's.
+                                    const { data: unsealed, error: unsealErr } = await supabase.from('intel_bulletins')
+                                        .update({ classification_level: bulletinLevel })
+                                        .eq('id', insertedBulletin.id)
+                                        .eq('organization_id', feed.organization_id)
+                                        .select('id');
+                                    if (unsealErr) failure = unsealErr.code ?? 'error';
+                                    else if (((unsealed ?? []) as unknown[]).length === 0) failure = 'taken_back';
+                                }
+
+                                if (failure) {
+                                    // RETRACT THE ROW, for the reason the report path above gives.
+                                    // This comment already said "Log and move on without counting
+                                    // it" — and then counted it, leaving an unmarked copy of
+                                    // compartmented content in place permanently.
+                                    log.error('bulletin marker import failed — retracting the unlabelled row', {
+                                        feedId: feed.id, code: failure,
+                                    });
+                                    const { error: retractErr } = await supabase.from('intel_bulletins')
+                                        .delete()
+                                        .eq('id', insertedBulletin.id)
+                                        .eq('organization_id', feed.organization_id);
+                                    if (retractErr) {
+                                        sealedHeld = true;
+                                        log.error('bulletin retraction failed: the copy stays sealed', { feedId: feed.id, code: retractErr.code ?? null });
                                     } else {
-                                        log.error('feed bulletin limiting-marker attach failed — bulletin removed', { feedLabel: feed.label, title: cleanTitle, message: markerInsertErr.message });
+                                        if (failure === 'taken_back') takenBack = true; else retracted = true;
+                                        if (failure !== 'taken_back' && failure !== 'unmatched_caveat') retractedByFault = true;
                                     }
                                     continue;
                                 }
                             }
-                            if (insertedBulletin?.id) newBulletinIds.push(insertedBulletin.id);
+
                             feedNewBulletins++;
-                            totalBulletins++;
+                            if (bulletinLevel === 0 && carriedMarkers === 0) feedNewOpenBulletins++;
+                            tally.bulletins++;
                         }
                     } catch (bulletinErr) {
-                        feedBulletinErrors++;
-                        log.error('error processing bulletin from feed', { feedLabel: feed.label, err: bulletinErr });
+                        log.error('error processing bulletin from feed', { feedId: feed.id, ...failureOf(bulletinErr) });
                     }
                 }
             }
 
-            // 7. Advance the cursor — ONLY after the ingest loops completed.
-            //    Prefer the peer-clock _meta.fetchedAt (captured before the peer
-            //    ran its queries); legacy peers without it fall back to their
-            //    top-level fetchedAt, then to local time (the overlap on use
-            //    covers the residual skew either way). Poison items can't stall
-            //    the cursor (each item is individually try/caught + counted) —
-            //    they're surfaced via sync_alert below instead.
-            const nextCursor = data._meta?.fetchedAt || data.fetchedAt || new Date().toISOString();
-            await supabase.from('alliance_peers').update({
-                intel_synced_at: nextCursor,
-                last_contact_at: new Date().toISOString(),
-            }).eq('id', feed.id);
-            await recordPeerSuccess(feed.id).catch(() => undefined);
-
-            // 7b. Realtime nudges so members see cron-ingested intel without a
-            //     reload (ids/discriminators only — receivers fetch content
-            //     through the permission-gated read paths).
-            if (feedNewReports > 0 || feedLinkedReports > 0) broadcastIntelUpdate({ kind: 'report' });
-            if (newWarrantIds.length > 0) {
-                broadcastWarrantUpdate(newWarrantIds.length <= 20 ? { warrantIds: newWarrantIds } : undefined);
-            }
-            if (newBulletinIds.length > 0) {
-                if (newBulletinIds.length <= 20) {
-                    for (const bulletinId of newBulletinIds) broadcastToOrg('bulletin_update', { bulletinId });
-                } else {
-                    broadcastToOrg('bulletin_update', {});
+            // 7. Update last_synced_at, unless the pull stopped at its deadline, an advisory could not be checked or a record was
+            //    retracted (or left sealed), or a report's or bulletin's duplicate read failed: the cursor stays where it was, so
+            //    the rest is offered again (never skipped). A cut pull carries on from its cut, not from now; one that could not
+            //    be cut stays where it was.
+            const cursorHeld = deadline.stopped || advisoryUnchecked || retracted || takenBack || recordUnchecked || sealedHeld || cutHeld;
+            //    An uncut pull carries on from the instant just before the partner's records were read (`readFrom`), never from
+            //    the end of the import: a record written while the pull ran is offered again, never skipped. With
+            //    cursorToCaller the instant is answered for the caller's own (claim-guarded) write.
+            if (!cursorHeld) {
+                const next = cut.cutAt ?? readFrom;
+                if (cursorToCaller) cursorOut = next;
+                else {
+                    await supabase.from('trusted_intel_feeds').update({ last_synced_at: next })
+                        .eq('id', feed.id).eq('organization_id', feed.organization_id);
                 }
             }
 
-            // 7c. Operator-visible skip note (poison items): set, never silently
-            //     swallowed. The live-sync engine clears sync_alert on the next
-            //     fully-clean pass.
-            const feedSkipped = feedReportErrors + feedWarrantErrors + feedBulletinErrors;
-            skippedItems += feedSkipped;
-            if (feedSkipped > 0) {
-                await setSyncAlert(feed.id, `Intel sync skipped ${feedSkipped} item(s) — see server logs.`).catch(() => undefined);
-            }
+            if (given) given.held = feedCaveatHeld;
 
             // 8. Build result summary for this feed
             // First, push diagnostic log entries
             for (const logEntry of feedLog) {
                 feedResults.push({ label: feed.label, status: 'info', message: logEntry });
             }
+            if (deadline.stopped) {
+                feedResults.push({ label: feed.label, status: 'warning', message: 'The pull ran out of time and stopped. The rest comes in on the next pull.' });
+            }
+            if (advisoryUnchecked) {
+                feedResults.push({ label: feed.label, status: 'warning', message: 'An advisory could not be checked against ours and did not come in. The next pull tries it again.' });
+            }
+            if (retracted) {
+                feedResults.push({ label: feed.label, status: 'warning', message: 'A record\'s caveats could not be carried, so it did not come in. The next pull tries it again.' });
+            }
+            if (takenBack) {
+                feedResults.push({ label: feed.label, status: 'warning', message: FEED_TAKEN_BACK_WORDS });
+            }
+            if (sealedHeld) {
+                feedResults.push({ label: feed.label, status: 'warning', message: 'A record\'s caveats could not be carried and its copy could not be taken back. It stays sealed and out of sight, and the next pull takes it back and tries again.' });
+            }
+            if (recordUnchecked) {
+                feedResults.push({ label: feed.label, status: 'warning', message: 'Some records could not be checked against ours and did not come in. They come in on the next pull.' });
+            }
 
-            // Include clearance filtering info from _meta if present
-            if (data._meta) {
-                const m = data._meta;
-                if ((m.totalReportsBeforeFilter ?? 0) > 0 && ((m.reportsExcludedByClearance ?? 0) > 0 || (m.reportsExcludedByMarker ?? 0) > 0)) {
-                    feedResults.push({
-                        label: feed.label, status: 'warning',
-                        message: `Source org sharing filter: ${m.totalReportsBeforeFilter} total reports, ${m.reportsExcludedByClearance} excluded by clearance (max level: ${m.maxShareableLevel}), ${m.reportsExcludedByMarker} excluded by marker restriction`
-                    });
-                }
+            // TRUNCATION, not withheld volume. Those numbers tell a key-holding ally
+            // exactly how much intel it is NOT cleared to see, which is precisely what
+            // the HTTP path's allowlist rebuild exists to withhold, and they are no
+            // longer on the wire at all.
+            //
+            // What IS worth telling the importing admin is that the source saturated
+            // its row cap: on saturation the rows that fall off are the OLDEST in the
+            // window, and this sync advances its cursor past them, so they are never
+            // requested again. That is data loss and it should be visible.
+            if (data._meta?.truncated === true) {
+                feedResults.push({
+                    label: feed.label, status: 'warning',
+                    message: 'Source feed saturated its row cap. Older rows in this window were dropped and will not be re-offered.',
+                });
             }
 
             const parts: string[] = [];
@@ -1995,322 +1563,239 @@ export async function syncTrustedFeeds(force?: boolean, onlyPeerIds?: string[]) 
                 if (feedDuplicateReports > 0) parts.push(`${feedDuplicateReports} duplicate report(s) skipped`);
                 if (feedLinkedReports > 0) parts.push(`${feedLinkedReports} existing report(s) linked`);
                 if (feedDuplicateWarrants > 0) parts.push(`${feedDuplicateWarrants} duplicate warrant(s) skipped`);
+                if (feedEmptyBulletins > 0) parts.push(`${feedEmptyBulletins} empty bulletin(s) skipped`);
                 if (feedReportErrors > 0) parts.push(`${feedReportErrors} report(s) failed to import`);
                 if (feedWarrantErrors > 0) parts.push(`${feedWarrantErrors} warrant(s) failed to import`);
-                if (feedBulletinErrors > 0) parts.push(`${feedBulletinErrors} bulletin(s) failed to import`);
+                if (feedCaveatHeld > 0) parts.push(FEED_CAVEAT_HELD_WORDS(feedCaveatHeld));
                 if (parts.length === 0) parts.push('All records already exist locally');
             }
 
             const hasNew = feedNewReports > 0 || feedNewWarrants > 0 || feedNewBulletins > 0;
             feedResults.push({
                 label: feed.label,
-                status: feedSkipped > 0 ? 'warning' : hasNew ? 'success' : 'info',
-                message: parts.join(', ')
+                status: cut.capped || feedReportErrors > 0 || feedWarrantErrors > 0 || feedCaveatHeld > 0 ? 'warning' : hasNew ? 'success' : 'info',
+                // A cut pull's line says it was partial.
+                message: cut.capped ? `${FEED_PARTIAL_WORDS} ${parts.join(', ')}` : parts.join(', '),
             });
+
+            // Realtime: feed-synced inserts previously emitted NOTHING, so other
+            // clients never saw imported intel/warrants until a manual refetch.
+            // Signal once per feed, id-LESS (imports are batched + admin-triggered)
+            // → clients fall back to a full gated subset refetch.
+            if (feedNewReports > 0) await broadcastIntelUpdate(feed.organization_id);
+            if (feedNewBulletins > 0) await broadcastBulletinUpdate(feed.organization_id, feedNewOpenBulletins > 0 ? { type: 'new_bulletin' } : {});
+            if (feedNewWarrants > 0) await broadcastToOrg(feed.organization_id, 'intel_update', {});
+
+            // A record this pull brought in that names our live member tells the intel:manage holders who clear it,
+            // generic, never the record's words. Best-effort: it never fails the pull.
+            if (pulled.length > 0) await noticePulledNamesOurPeople(feed.organization_id, pulled);
 
         } catch (err) {
-            log.error('error syncing feed', { feedLabel: feed.label, err });
+            log.error('error syncing feed', { feedId: feed.id, ...failureOf(err) });
             feedResults.push({
                 label: feed.label, status: 'error',
-                message: `Unexpected error: ${err instanceof Error ? err.message : 'Unknown failure'}`
+                message: 'Unexpected error during feed sync.'
             });
+            return { ...tally, feedResults, outcome: 'failed' };
         }
     }
 
-    return { totalReports, totalWarrants, totalBulletins, skippedItems, feedResults };
-}
-
-export async function syncWarrantsToReports(adminId: number) {
-    const query = supabase.from('warrants').select('id, target_rsi_handle, reason').in('status', ['Active', 'Standing']);
-    const { data: warrants } = await query;
-    let createdCount = 0;
-
-    if (warrants && warrants.length > 0) {
-        // Batch-check existing reports instead of N+1.
-        const handles = [...new Set(warrants.map(w => w.target_rsi_handle.toLowerCase()))];
-        const existingReportsQuery = supabase.from('intel_reports')
-            .select('target_id')
-            .in('target_id', handles);
-        const { data: existingReports } = await existingReportsQuery;
-        const existingSet = new Set((existingReports || []).map(r => r.target_id.toLowerCase()));
-
-        for (const w of warrants) {
-            if (!existingSet.has(w.target_rsi_handle.toLowerCase())) {
-                await createIntelReport({
-                    targetId: w.target_rsi_handle,
-                    subjectType: 'Person',
-                    threatLevel: 'High',
-                    tags: ['Caution Note', 'Auto-Sync'],
-                    summary: `[AUTOMATED REPORT FROM CAUTION NOTE] Target has an active caution note: ${w.reason}`,
-                    evidenceUrls: [],
-                    createdById: adminId,
-                    classificationLevel: 0
-                });
-                createdCount++;
-            }
-        }
-    }
-    return createdCount;
-}
-
-export async function deduplicateWarrants() {
-    const query = supabase.from('warrants')
-        .select('id, target_rsi_handle, created_at')
-        .in('status', ['Active', 'Standing'])
-        .order('created_at', { ascending: false });
-    const { data: warrants } = await query;
-
-    if (!warrants) return 0;
-    const seen = new Set<string>();
-    const toDelete: string[] = [];
-
-    for (const w of warrants) {
-        const key = w.target_rsi_handle.toLowerCase();
-        if (seen.has(key)) {
-            toDelete.push(w.id);
-        } else {
-            seen.add(key);
-        }
-    }
-
-    if (toDelete.length > 0) {
-        const deleteQ = supabase.from('warrants').delete().in('id', toDelete);
-        await deleteQ;
-    }
-    return toDelete.length;
-}
-
-export async function deduplicateIntelReports() {
-    const query = supabase.from('intel_reports')
-        .select('id, target_id, summary, external_id, created_by_id, created_at')
-        .order('created_at', { ascending: true });
-    const { data: reports } = await query;
-
-    if (!reports) return 0;
-    const seen = new Map<string, (typeof reports)[number]>();
-    const toDelete: string[] = [];
-
-    for (const r of reports) {
-        const sig = `${r.target_id.toLowerCase()}|${normalizeString(r.summary)}`;
-        if (seen.has(sig)) {
-            const existing = seen.get(sig)!;
-            if (existing.created_by_id && !r.created_by_id) {
-                toDelete.push(r.id);
-            } else if (!existing.created_by_id && r.created_by_id) {
-                toDelete.push(existing.id);
-                seen.set(sig, r);
-            } else {
-                toDelete.push(r.id);
-            }
-        } else {
-            seen.set(sig, r);
-        }
-    }
-
-    if (toDelete.length > 0) {
-        const chunkSize = 500;
-        for (let i = 0; i < toDelete.length; i += chunkSize) {
-            const chunk = toDelete.slice(i, i + chunkSize);
-            const deleteQ = supabase.from('intel_reports').delete().in('id', chunk);
-            await deleteQ;
-        }
-    }
-    return toDelete.length;
-}
-
-export async function saveDossierSummary(targetId: string, summary: string) {
-    const payload: Record<string, unknown> = {
-        target_id: targetId,
-        summary: summary,
-        generated_at: new Date().toISOString()
-    };
-
-    const { error } = await supabase.from('dossier_summaries').upsert(payload, { onConflict: 'target_id' });
-    handleSupabaseError({ error, message: 'Failed to save dossier summary' });
-    // Dossier summaries are RPC-fetched on demand (intel:get_dossier) — they
-    // ride neither the intel subset nor the paginated feed, so clients skip the
-    // refetch entirely for this kind.
-    // The org-wide db-changes channel authorizes ANY authenticated non-deleted
-    // user (no intel:view/clearance check), so the payload must carry NO
-    // restricted content. targetId is the dossier SUBJECT (who intel is
-    // investigating) — emit only the discriminator. The sole consumer
-    // (DataCoreContext) returns early for kind:'dossier' and never reads targetId.
-    await broadcastIntelUpdate({ kind: 'dossier' });
+    // A pull whose cursor stayed did not finish: `failed`, whatever it brought in (counted in the tally). A cut pull whose
+    // cursor moved to its cut is `ok`: the rest comes in on the next pull. One held back by a caveat rule alone is `held`.
+    const failedPull = deadline.stopped || advisoryUnchecked || retractedByFault || takenBack || recordUnchecked || sealedHeld || cutHeld === true;
+    const outcome: FeedPullOutcome = failedPull ? 'failed' : retracted ? 'held' : 'ok';
+    return cursorOut !== undefined ? { ...tally, feedResults, outcome, cursor: cursorOut } : { ...tally, feedResults, outcome };
 }
 
 // --- INTEL BULLETINS ---
 
-function broadcastBulletinUpdate(eventData?: Record<string, unknown>) {
-    broadcastToOrg('bulletin_update', eventData || {});
+function broadcastBulletinUpdate(organizationId?: string, eventData?: Record<string, unknown>) {
+    broadcastToOrg(organizationId, 'bulletin_update', eventData || {});
 }
+
+// The clearance scalar SQL pre-filter:
+// scope a report query to classification_level NULL or <= the viewer's level so
+// above-clearance bodies never leave the DB. intel:manage bypass via
+// INT4_MAX (the int4 column ceiling — see the INT4_MAX note; do NOT substitute
+// Number.MAX_SAFE_INTEGER, it overflows int4). This is the clearance leg only. The per-report
+// marker rule CAN be expressed in PostgREST — as an anti-join on an aliased embed (see
+// applyMarkerGate; intel:search uses it) — and every other report read here still
+// enforces it post-fetch with viewerCanSeeReport. Returns a PostgREST `.or()` filter string.
+function clearanceOrFilter(viewer?: IntelViewerCtx): string {
+    const lvl = canBypassClearance(viewer)
+        ? INT4_MAX
+        : Math.max(0, Math.floor(Number(viewer?.clearanceLevel?.level) || 0));
+    return `classification_level.is.null,classification_level.lte.${lvl}`;
+}
+
+// The single-report clearance+marker gate, a POST-FETCH filter on the v15 report reads (intel:search, the by-id read and
+// the content report) so above-clearance / unmet-marker report bodies never reach the browser. Rule: intel:manage bypass;
+// the report's own author always sees it; classification_level <= viewer level; and EVERY limiting marker on the report
+// is held by the viewer (AND-all). Fail-closed: absent viewer = level 0, no markers. Operates on the mapped
+// HydratedIntelligenceReport (classificationLevel, limitingMarkers[].id, createdBy.id).
+function viewerCanSeeReport(r: HydratedIntelligenceReport, viewer?: IntelViewerCtx): boolean {
+    if (canBypassClearance(viewer)) return true; // intel:manage sees all
+    const userLevel = Math.max(0, Math.floor(Number(viewer?.clearanceLevel?.level) || 0));
+    const userMarkers = new Set<number>((viewer?.limitingMarkers || []).map(m => m.id));
+    const viewerId = viewer?.id;
+    // Author bypass — client reads createdBy?.id (mapper sets no createdById on
+    // reports), with a defensive fall-through to a createdById if ever present.
+    const authorId = r.createdBy?.id ?? (r as { createdById?: number }).createdById;
+    if (viewerId && authorId === viewerId) return true; // creator always sees own
+    if ((r.classificationLevel ?? 0) > userLevel) return false;
+    const lm = r.limitingMarkers;
+    if (lm && lm.length > 0) return lm.every((m) => userMarkers.has(m.id));
+    return true;
+}
+
+/** Allies one bulletin share reads (an org with more Active alliances than this shares with the first, logged). */
+const ALLY_SHARE_CAP = 500;
+type ShareBulletinRow = Pick<Tables<'intel_bulletins'>, 'id' | 'organization_id' | 'title' | 'body' | 'threat_level' | 'location'
+    | 'duration_minutes' | 'expires_at' | 'classification_level' | 'subject_id' | 'subject_kind' | 'subject_handle'>;
 
 /**
- * RESTRICTED := classification_level > 0 OR the bulletin carries any limiting
- * marker — the same two dimensions the in-app read path hides a bulletin on
- * (filterIntelByClearance → passesClearance). Mirrors operationIsRestricted
- * (lib/db/ops.ts) for the intel side.
- *
- * The single definition behind every EGRESS gate that leaves this deployment for
- * an audience the server cannot filter per-recipient: the staff push fan-out and
- * the Discord intel-channel embed (both in api/actions/intel.ts). Testing the
- * level alone let a Level-0 compartmented bulletin post in full to Discord and
- * land its title on every staff lock screen, while the marker hid it in-app.
- *
- * FAIL-CLOSED: supabase-js RESOLVES `{ data: null, error }` / `{ count: null, error }`
- * rather than throwing, so an unread `error` would collapse a classified bulletin
- * to level 0 and a markered one to zero markers — falsely unrestricting it and
- * publishing it exactly when the DB blips. Any probe fault, a missing row, or an
- * unreadable count returns true.
+ * Copy one of our bulletins to our allies. Per partner we hold an Active Alliance with, OUR agreement with them decides it
+ * (lib/db/feedScope.ts decideRecord, the feed's own rules): no live agreement is `unsigned`; bulletins off is `kind_off`; any caveat is
+ * `caveat` (the copy is written without our markers, so a caveated bulletin is never copied); above the LOWER of the agreement's ceiling
+ * and the org's is `ceiling`; places off sends the copy with its location cut (`places_stripped`); a bulletin about our live member or
+ * Client is never copied (a failed read of it shares nothing). EVERY partner's outcome is ledgered (sent, or withheld with its reason),
+ * once per outcome and reason. A copy whose ledger line cannot be written is taken back (never a share the ledger does not know); a
+ * partner whose agreement cannot be read is skipped (logged), never sent on a guess. Never throws (the bulletin is raised; its caller
+ * logs).
  */
-export async function bulletinIsRestricted(bulletinId: string): Promise<boolean> {
-    const { data: row, error: rowErr } = await supabase
-        .from('intel_bulletins')
-        .select('classification_level')
+export async function shareBulletinWithAllies(bulletinId: string, sourceOrgId: string) {
+    if (!sourceOrgId) throw new Error('shareBulletinWithAllies: sourceOrgId is required');
+    const srcOrgId = requireUuid(sourceOrgId, 'sourceOrgId');
+    // 1. The bulletin, scoped to the source org so a caller can only federate ITS OWN bulletins to ITS allies — a bare
+    //    by-id fetch would let an attacker-supplied bulletinId share another org's intel out through the caller's alliances.
+    const { data: found, error: fetchErr } = await supabase.from('intel_bulletins')
+        .select('id, organization_id, title, body, threat_level, location, duration_minutes, expires_at, classification_level, subject_id, subject_kind, subject_handle')
         .eq('id', bulletinId)
+        .eq('organization_id', srcOrgId)
         .maybeSingle();
-    if (rowErr || !row) return true;
-    if ((row.classification_level || 0) > 0) return true;
-    // Head-only probe: the count, no row data.
-    const { count: markerCount, error: markerErr } = await supabase
-        .from('intel_bulletin_limiting_markers')
-        .select('bulletin_id', { count: 'exact', head: true })
-        .eq('bulletin_id', bulletinId);
-    if (markerErr || typeof markerCount !== 'number') return true;
-    return markerCount > 0;
-}
+    const bulletin = found as ShareBulletinRow | null;
+    if (fetchErr || !bulletin) {
+        log.error('ally share: failed to fetch bulletin', { bulletinId, code: fetchErr?.code ?? null });
+        return;
+    }
+    // Its caveats (the link table has no org of its own: guarded by the bulletin's org-scoped read above). A failed read
+    // shares nothing.
+    const { data: caveatRows, error: caveatErr } = await supabase.from('intel_bulletin_limiting_markers')
+        .select('marker_id').eq('bulletin_id', bulletin.id).limit(1);
+    if (caveatErr) {
+        log.error('ally share: the bulletin\'s caveats could not be read; nothing shared', { bulletinId, code: caveatErr.code });
+        return;
+    }
+    const caveated = ((caveatRows ?? []) as unknown[]).length > 0;
+    const level = Math.max(0, Math.floor(Number(bulletin.classification_level) || 0));
 
-export async function createIntelBulletin(data: Record<string, unknown>): Promise<IntelBulletin> {
-    const durationMinutes = (data.durationMinutes as number | undefined) ?? 60;
-    const isIndefinite = durationMinutes === 0;
-    const expiresAt = isIndefinite
-        ? new Date('9999-12-31T23:59:59Z').toISOString()
-        : new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
+    // 2. The org's own ceiling (fail-safe 0 when it cannot be read: nothing above level 0 leaves).
+    const sharingConfig = await getIntelSharingConfig(srcOrgId);
+    const rawCeiling = (sharingConfig as { maxShareableClearance?: unknown } | null)?.maxShareableClearance;
+    const orgCeiling = typeof rawCeiling === 'number' && Number.isSafeInteger(rawCeiling) && rawCeiling >= 0 ? rawCeiling : 0;
 
-    const markerIds = data.markerIds as number[] | undefined;
-    // intel:create_bulletin is gated intel:create (default Member, NOT a clearance
-    // bypass), so the author must not label a bulletin above their own clearance
-    // or apply a marker they don't hold. intel:manage holders classify freely.
-    assertCanClassify(data.user as ClearanceUser | undefined, (data.classificationLevel as number | undefined) ?? 0, markerIds, ['intel:manage']);
+    // 3. Every Active Alliance this org is a party to.
+    const { data: pairRows, error: pairErr } = await supabase.from('org_alliances')
+        .select('id, org_a_id, org_b_id')
+        .or(`org_a_id.eq.${srcOrgId},org_b_id.eq.${srcOrgId}`)
+        .eq('status', 'Active')
+        .eq('type', 'Alliance')
+        .order('id', { ascending: true })
+        .limit(ALLY_SHARE_CAP);
+    if (pairErr) {
+        log.error('ally share: the alliances could not be read; nothing shared', { bulletinId, code: pairErr.code });
+        return;
+    }
+    const pairs = (pairRows ?? []) as Array<{ id: string; org_a_id: string; org_b_id: string }>;
+    if (pairs.length === 0) return;
+    if (pairs.length >= ALLY_SHARE_CAP) log.warn('ally share: more alliances than one share reads; the first are decided', { organizationId: srcOrgId });
 
-    // Validate the marker ids BEFORE the row exists. Checked after the insert, an
-    // invalid id threw with the bulletin already committed — unmarked, so readable
-    // by every intel:view holder at its level. Mirror createIntelReport: verify the
-    // ids belong to this org (don't trust arbitrary client-supplied ids), and fail
-    // closed on a read error rather than reading it as "no markers".
-    if (markerIds && markerIds.length > 0) {
-        const { data: validMarkers, error: markerReadErr } = await supabase.from('security_limiting_markers')
-            .select('id')
-            .in('id', markerIds);
-        if (markerReadErr) throw new Error('Failed to verify limiting markers for intel bulletin');
-        if (!validMarkers || validMarkers.length !== markerIds.length) {
-            throw new Error('One or more limiting markers are not valid for this organization.');
-        }
+    const { data: profile } = await supabase.from('org_directory_profiles')
+        .select('display_name')
+        .eq('organization_id', srcOrgId)
+        .maybeSingle();
+    const sourceOrgName = (profile as { display_name?: string | null } | null)?.display_name || 'Allied Org';
+    const feedClient = supabase as unknown as FeedClient;
+    const ledgerClient = supabase as unknown as LedgerClient;
+    // A bulletin about our live member or Client never leaves (the feed's rule, every partner withheld with its line).
+    let ourPerson: 'member' | 'client' | null;
+    try {
+        ourPerson = (await reportsNamingOurPeople(feedClient, srcOrgId, [bulletinPerson(bulletin)], async () => {
+            const id = (await getSystemRoles(srcOrgId))?.client?.id;
+            return typeof id === 'number' ? id : null;
+        })).get(bulletin.id) ?? null;
+    } catch (err) {
+        log.error('ally share: whether the bulletin names our people could not be read; nothing shared', { bulletinId, ...failureOf(err) });
+        return;
     }
 
-    const { data: row, error } = await supabase.from('intel_bulletins').insert({
-        title: stripHtmlSingleLine(data.title, 200),
-        body: stripHtml(data.body, 8000),
-        threat_level: (data.threatLevel as string | undefined) || 'Medium',
-        location: stripHtmlSingleLine(data.location, 200) || null,
-        duration_minutes: durationMinutes,
-        expires_at: expiresAt,
-        classification_level: (data.classificationLevel as number | undefined) || 0,
-        created_by_id: data.createdById as number | undefined,
-        shared_with_allies: (data.sharedWithAllies as boolean | undefined) || false
-    }).select('id, title, body, threat_level, location, duration_minutes, expires_at, classification_level, created_by_id, created_at, shared_with_allies, source_organization_id, source_bulletin_id, source_organization_name').single();
-
-    handleSupabaseError({ error, message: 'Failed to create intel bulletin' });
-    if (!row) throw new Error('Failed to create intel bulletin');
-
-    if (markerIds && markerIds.length > 0) {
-        // supabase-js RESOLVES a failed insert as `{ error }`, so an unread error
-        // left the bulletin committed with NO markers — visible to every intel:view
-        // holder at its level. There is no transaction here, so compensate: delete
-        // the just-inserted row and throw, before anything is broadcast or pushed.
-        const markers = markerIds.map((mid) => ({ bulletin_id: row.id, marker_id: mid }));
-        const { error: markerInsertErr } = await supabase.from('intel_bulletin_limiting_markers').insert(markers);
-        if (markerInsertErr) {
-            const { error: rollbackErr } = await supabase.from('intel_bulletins').delete().eq('id', row.id);
-            if (rollbackErr) {
-                // Nothing further can be done in-process; surface it loudly so an
-                // operator can remove or re-mark the orphan by id.
-                log.error('intel bulletin rollback failed after limiting-marker attach error — bulletin left unmarked', { bulletinId: row.id, message: rollbackErr.message });
+    let sent = 0;
+    for (const pair of pairs) {
+        const allyOrgId = pair.org_a_id === srcOrgId ? pair.org_b_id : pair.org_b_id === srcOrgId ? pair.org_a_id : null;
+        if (!allyOrgId || allyOrgId === srcOrgId) continue;
+        const pull = { organizationId: srcOrgId, partnerOrgId: allyOrgId, allianceId: pair.id, keyId: null };
+        try {
+            const agreement = await readLiveAgreement(feedClient, srcOrgId, pair.id, allyOrgId);
+            const decision = agreement
+                ? decideRecord({ kind: 'bulletin', level, caveat: caveated, hasPlace: !!bulletin.location, ourPerson },
+                    { kind: 'alliance', keyId: '', allianceId: pair.id, partnerOrgId: allyOrgId, agreement }, orgCeiling)
+                : { outcome: 'withheld' as const, reason: 'unsigned' as const };
+            if (decision.outcome === 'withheld') {
+                await appendShareLedger(ledgerClient, pull, [{ kind: 'bulletin', recordId: bulletin.id, level, outcome: 'withheld', reason: decision.reason }]);
+                continue;
             }
-            throw new Error('Failed to attach limiting markers to intel bulletin');
+
+            // The line BEFORE the copy (serveFeed's order): a failed write throws and nothing is copied; a copy that then
+            // fails to insert leaves the ledger over-recording, the safe direction. Once per outcome, so a copy already
+            // there (shared before, or left by a write that failed after it) gets its line here too, and never twice.
+            await appendShareLedger(ledgerClient, pull, [{ kind: 'bulletin', recordId: bulletin.id, level, outcome: 'sent', reason: decision.reason }]);
+
+            // Deduplicate: a copy already in that org for this bulletin (shared before) is not written again.
+            const { data: existing, error: existErr } = await supabase.from('intel_bulletins')
+                .select('id')
+                .eq('organization_id', allyOrgId)
+                .eq('source_bulletin_id', bulletin.id)
+                .limit(1);
+            if (existErr) throw new Error('the ally\'s copies could not be read');
+            if (((existing ?? []) as unknown[]).length > 0) continue;
+
+            // .select('id') so the ally-org emit below can carry the ally COPY's
+            // id (each org's clients patch their own org-scoped row by id).
+            const { data: allyCopy, error: insertErr } = await supabase.from('intel_bulletins').insert({
+                organization_id: allyOrgId,
+                title: bulletin.title,
+                body: bulletin.body,
+                threat_level: bulletin.threat_level,
+                location: decision.reason === 'places_stripped' ? null : bulletin.location,
+                duration_minutes: bulletin.duration_minutes,
+                expires_at: bulletin.expires_at,
+                classification_level: bulletin.classification_level,
+                created_by_id: null,
+                shared_with_allies: false,
+                source_organization_id: srcOrgId,
+                source_bulletin_id: bulletin.id,
+                source_organization_name: sourceOrgName
+            }).select('id').single();
+
+            if (insertErr || !allyCopy) {
+                log.error('ally share: failed to share bulletin to org', { bulletinId, allyOrgId, code: insertErr?.code ?? null });
+                continue;
+            }
+            const copyId = (allyCopy as { id: string }).id;
+            sent++;
+
+            // Broadcast to the ally org so their UI updates in real-time. No paired
+            // intel_update (bulletins don't feed report aggregates). A copy carries no
+            // caveat (a caveated bulletin is never shared), so only a level-0 one
+            // announces itself to every intel:view socket there.
+            broadcastBulletinUpdate(allyOrgId, level === 0
+                ? { type: 'new_bulletin', bulletinId: copyId }
+                : { bulletinId: copyId });
+        } catch (err) {
+            log.error('ally share: error sharing to org', { bulletinId, allyOrgId, ...failureOf(err) });
         }
     }
 
-    // The realtime 'db-changes' channel is readable by any holder of the public
-    // anon key. A bulletin row carries a classified body + classification_level +
-    // limiting markers — never broadcast it. Emit only non-sensitive routing
-    // metadata; clients re-fetch via the clearance-filtered intel read path
-    // (getIntelState / intel:get_bulletins). threatLevel is CONTENT (the
-    // classification of a clearance-gated bulletin) and must not ride the
-    // broadcast — receivers derive styling after the clearance-gated
-    // bulletin_slice fetch. createdById stays for the author's self-skip in the
-    // toast listener.
-    await broadcastBulletinUpdate({ type: 'new_bulletin', bulletinId: row.id, createdById: row.created_by_id });
-    // No companion intel_update: bulletins feed neither the intel aggregates
-    // (index/stats scan intel_reports only) nor the paginated report feed —
-    // bulletin_update alone drives the bulletin slice refetch.
-
-    return toIntelBulletin(row as unknown as IntelBulletinRow);
+    log.info('ally share: bulletin decided for allied orgs', { bulletinId, alliedOrgCount: pairs.length, sent });
 }
 
-export async function getActiveBulletins(): Promise<IntelBulletin[]> {
-    const query = supabase.from('intel_bulletins')
-        .select('id, title, body, threat_level, location, duration_minutes, expires_at, classification_level, created_by_id, created_at, shared_with_allies, source_organization_id, source_bulletin_id, source_organization_name, createdBy:users!intel_bulletins_created_by_id_fkey(id, name, avatar_url, role_id), intel_bulletin_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .gt('expires_at', new Date().toISOString())
-        .order('created_at', { ascending: false });
-
-    const data = await safeFetch<IntelBulletinRow[]>(query as unknown as SafeFetchQuery<IntelBulletinRow[]>, [], 'Failed to get active bulletins');
-    return data.map(toIntelBulletin);
-}
-
-/**
- * Single-bulletin fetch in the active-list row shape, clearance-filtered for
- * the viewer. Backs the realtime `bulletin_slice` query subset: bulletin
- * broadcasts carry the bulletinId and the client refetches ONLY that row.
- * Returns null when absent, expired, or filtered by the viewer's clearance/
- * markers (the exact same filterIntelByClearance gate the bulk activeBulletins
- * path applies; null → the client removes the row, exactly what a full refetch
- * would have done). THROWS on query errors so a transient DB blip can never
- * masquerade as "bulletin deleted".
- */
-export async function getBulletinByIdForViewer(bulletinId: string, user?: ClearanceUser | null): Promise<IntelBulletin | null> {
-    const { data, error } = await supabase.from('intel_bulletins')
-        .select('id, title, body, threat_level, location, duration_minutes, expires_at, classification_level, created_by_id, created_at, shared_with_allies, source_organization_id, source_bulletin_id, source_organization_name, createdBy:users!intel_bulletins_created_by_id_fkey(id, name, avatar_url, role_id), intel_bulletin_limiting_markers(marker:security_limiting_markers(id, name, code))')
-        .eq('id', bulletinId)
-        .gt('expires_at', new Date().toISOString())
-        .maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to get bulletin slice' });
-    if (!data) return null;
-    const bulletin = toIntelBulletin(data as unknown as IntelBulletinRow);
-    return filterIntelByClearance([bulletin], user)[0] ?? null;
-}
-
-export async function deleteIntelBulletin(bulletinId: string) {
-    // Verify existence before deletion.
-    const { data: bulletin } = await supabase.from('intel_bulletins')
-        .select('id')
-        .eq('id', bulletinId)
-
-        .maybeSingle();
-    if (!bulletin) throw new Error('Bulletin not found');
-
-    const { error } = await supabase.from('intel_bulletins').delete()
-        .eq('id', bulletinId)
-        ;
-    handleSupabaseError({ error, message: 'Failed to delete intel bulletin' });
-    // bulletinId lets clients remove the one row (bulletin_slice → null).
-    await broadcastBulletinUpdate({ type: 'bulletin_deleted', bulletinId });
-    // No companion intel_update — see createIntelBulletin.
-}
-
-export async function cleanupExpiredBulletins() {
-    const { error } = await supabase.from('intel_bulletins')
-        .delete()
-        .lt('expires_at', new Date().toISOString())
-        .neq('duration_minutes', 0);
-    if (error) log.error('bulletin cleanup failed', { message: error.message });
-}

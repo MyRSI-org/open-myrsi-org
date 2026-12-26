@@ -1,6 +1,5 @@
 // Resolves THIS deployment's own public origin — a pure predicate, extracted so
-// the precedence decision it encodes can be tested directly (the lib/oauthState.ts
-// / lib/selfHost.ts pattern).
+// the precedence decision it encodes can be tested directly.
 //
 // WHY IT EXISTS: the origin had two independent sources that disagreed. The DB row
 // `settings.systemConfig.appUrl` used to WIN over `process.env.APP_URL`, so an org
@@ -40,10 +39,10 @@ export interface RejectedAppUrlCandidate {
     /**
      * The offending value, for the boot log. REDACTED for the `userinfo` rejection —
      * that reason fires precisely because the string contains a password, and the boot
-     * diagnostic is written to stderr and shipped to log aggregators. Rule 5: don't
-     * make the one rejection that means "this contains a secret" print the secret.
-     * log.ts is no help here — it redacts by KEY, and value-scans only Errors and
-     * stringified objects, never a plain string field.
+     * diagnostic is written to stderr and shipped to log aggregators. Don't make the
+     * one rejection that means "this contains a secret" print the secret. log.ts is no
+     * help here; it redacts by KEY, and value-scans only Errors and stringified
+     * objects, never a plain string field.
      */
     value: string;
     reason: AppUrlRejection;
@@ -66,8 +65,7 @@ export interface ResolvedAppUrl {
 /** Last resort when neither candidate is usable. Deliberately obvious in a log line. */
 export const APP_URL_FALLBACK = 'http://localhost:3000';
 
-// Hostnames that mean "nobody edited this". `yourdomain.com` is the placeholder
-// .env.example and DEPLOYMENT_GUIDE.md ship; the rest are the RFC 2606 / RFC 6761
+// Hostnames that mean "nobody edited this". The rest are the RFC 2606 / RFC 6761
 // reserved names, which can never be a real deployment.
 const PLACEHOLDER_HOSTS = new Set([
     'yourdomain.com',
@@ -123,9 +121,7 @@ function checkCandidate(raw: unknown): { url: string } | { reason: AppUrlRejecti
     // `https:/host/operations/42` in a Discord embed — not a link to the host at all.
     // Going through u.origin also folds away the differences that made drift detection
     // fire on values that are in fact the same origin (scheme/host case, an explicit
-    // :443 or :80). Trailing slashes are stripped here rather than at the call sites,
-    // which used to each do their own ad-hoc `.replace(/\/$/, '')` (lib/db/system.ts on
-    // write, api/actions/operations.ts on read, nothing at all on process.env).
+    // :443 or :80).
     return { url: `${u.origin}${u.pathname.replace(/\/+$/, '')}` };
 }
 

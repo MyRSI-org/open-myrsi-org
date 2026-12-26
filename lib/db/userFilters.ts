@@ -1,259 +1,279 @@
-import { User } from '../../types.js';
+import type { StaffNoteField, StaffNoteLinks, User } from '../../types.js';
+import { CLIENT_REPUTATION_PERMS, holdsAnyOf, mayReadProbation } from '../personnelVisibility.js';
 
 export interface RequesterContext {
     id: number;
-    /**
-     * DISPLAY tier only (name-derived in lib/db/mappers.ts). Retained because
-     * callers already build it; it is deliberately NOT read by any gate in this
-     * module — see the full-record bypass below.
-     */
     role: string;
-    /** Server-resolved role IDENTITY (lib/db/adminIdentity.ts). */
-    isSystemAdmin?: boolean;
     permissions: string[];
+    /**
+     * What only an office gives the requester (the acting-user read sets it). Added to the requester's OWN row alone,
+     * so their roster row and their user_detail agree with the record their session gates on. Never on anyone else's
+     * row.
+     */
+    officePermissions?: string[];
+    /** When the earliest seat giving one of them ends by its term (types.ts User.officeGrantsUntil). Same carrier. */
+    officeGrantsUntil?: string | null;
 }
 
-const hasPerm = (perms: string[] | undefined, name: string) => !!perms && perms.includes(name);
+/**
+ * What the strip needs to know about the ORG, not the requester.
+ *
+ *   clientRoleId — the org's system Client ROLE ID (getSystemRoles().client.id). A subject on that
+ *                  role is a Client, and a Client's reputation is the org's view of
+ *                  a customer, which client-facing staff read. `null` = not known,
+ *                  and then NO non-self row carries reputation (fail closed). An
+ *                  omitted ctx is the same as `null`.
+ */
+export interface StripContext {
+    clientRoleId: number | null;
+}
 
-// NO PERMISSION BUYS ANOTHER MEMBER'S permissions[]. It is self-only (the isSelf
-// short-circuit below) plus the genuine apex Admin's full-record bypass. There used
-// to be a ROSTER_CAPABILITY_PERMS list that restored it, and it contained
-// 'warrant:view' — a MEMBER_DEFAULT_PERMS entry (lib/roleDefaultPermissions.ts) — so
-// EVERY seeded member received every other member's complete permission array off the
-// `main` subset: a ready-made escalation-target map. (`main` is STAFF-gated as of
-// Phase 3 item 3 — getMainState withholds the roster from a non-staff caller — but it
-// is still auth-only for every STAFF tier, which is the population this exclusion was
-// written for, so it is still required.) The two screens that
-// justified the restore (the HR interviewer and case-officer pickers) now read
-// role-level eligibility from hr:get_eligible_interviewers / hr:get_eligible_officers
-// (lib/db/hr.ts), which return { id, name, avatarUrl } and never a permission string.
-// Do NOT re-add a restore here.
-//
-// clearanceLevel is a different field with a real cross-member consumer, so it keeps a
-// gate — but a Member-DISJOINT one. It is a compartmentalisation map (who is cleared to
-// what), and it goes back ONLY for the surfaces that render another member's level:
-//   admin:user:manage_clearance — components/modals/BulkAssignClearanceModal (the L-badge)
-//   request:dispatch            — the dispatch rap sheet, subject resolved off allUsers
-//   admin:user:update / admin:view:roster / hr:recruiter|manager|admin
-//                               — AdminUserDetailView, UnifiedCaseFileView and
-//                                 SecurityVettingModal render clearance off
-//                                 `user_detail`, which runs THIS SAME strip
-//                                 (api/query.ts). These are permanently load-bearing
-//                                 for those screens, not a loading-state fallback.
-//
-// ENUMERATED, NOT DERIVED from HR_METADATA_PERMS: the two sets answer different
-// questions, and deriving one from the other means a future HR widening silently
-// widens the clearance gate too. Pinned disjoint from MEMBER_DEFAULT_PERMS /
-// CLIENT_DEFAULT_PERMS by tests/rosterCapabilityMinimization.test.ts — never add a
-// Member default (hr:view, intel:view, operations:view, warrant:view) to this list.
-//
-// Net effect on the seeded roles: Admin unchanged (bypass); Dispatcher keeps
-// clearanceLevel and loses permissions[]; Member loses both — INCLUDING the Security
-// Clearance card on another member's service record, which is the intended change.
-export const CLEARANCE_VISIBLE_PERMS = [
-    'admin:user:manage_clearance', 'admin:user:update', 'admin:view:roster',
-    'hr:recruiter', 'hr:manager', 'hr:admin',
-    'request:dispatch',
-];
+const hasPerm = (perms: readonly string[] | null | undefined, name: string) => !!perms && perms.includes(name);
 
-// Viewers who legitimately see other members' personnel metadata (probation, tenure,
-// job title, RSI-verified) — recruiter-grade HR + roster admins. Deliberately EXCLUDES
-// the base 'hr:view' perm: the seeded Member role holds hr:view, and the bulk roster
-// (`main` subset) is STAFF-gated as of Phase 3 item 3 but still auth-only for every
-// STAFF tier — which is precisely the population this exclusion was written for — so
-// including hr:view would still leak this PII to every ordinary member.
-// This matches the recruiter boundary the case-file internals use (isHrRecruiter).
-const HR_METADATA_PERMS = [
-    'admin:view:roster', 'admin:user:update',
-    'hr:recruiter', 'hr:manager', 'hr:admin',
-];
-
-// Backing perms for the genuine apex Admin. The real Admin role is seeded with
-// EVERY permission (seeder.ts assigns `permissions.map(p => p.name)` to 'Admin'),
-// so it holds all of these — they are exactly the granular sensitive-field perms
-// the allow-list ladder restores one by one. They let the full-record bypass below
-// tell a real Admin from a *forged* Admin tier.
-//
-// Why this still matters after the role-name sweep: the bypass below now keys on
-// role IDENTITY (`isSystemAdmin`), so the NAME channel is closed — but toUser
-// DELIBERATELY still infers UserRole.Admin from `admin:access` for display and
-// audience matching, and `admin:access` is an admin-dashboard gate perm the seeded
-// Dispatcher carries too. So a hand-pruned Admin role — the real role id, with its
-// apex perms revoked — must not read every member's adminNotes / personnelNotes /
-// conductRecord / clearanceLevel / limitingMarkers / discordId. Identity answers
-// "is this the Admin role"; this set answers "does it still carry apex authority".
-// DO NOT delete this defusal as redundant: it is the only condition in the strip
-// boundary whose removal would WIDEN.
-const APEX_ADMIN_PERMS = [
-    'admin:user:update',
-    'user:manage:personnel_notes',
-    'user:manage:conduct_record',
-    'admin:user:manage_clearance',
-    'admin:view:roster',
-];
+/** The member record's two staff notes, each read under its own rule (mayReadStaffNote). */
+export const STAFF_NOTE_FIELDS: readonly StaffNoteField[] = Object.freeze(['adminNotes', 'personnelNotes'] as const);
 
 /**
- * The ONLY fields of another member's User a non-self, non-apex viewer may see.
- * Allow-list, not denylist: anything not named here is private by default.
- *
- * SHARED with lib/db/mappers.ts blankSensitiveUserFields (the embedded-card minifier)
- * so the roster boundary and the embed boundary cannot drift apart. The minifier used
- * to be a denylist of ten keys, which left rsiVerified / jobTitle / voiceChannelName /
- * timezone / dateFormat / probationStart / probationEnd / tenureStartDate /
- * tokensValidFrom unblanked — safe only because no embed happened to select those
- * columns. Sharing the builder makes the omission structural instead of incidental.
- *
- * Deliberately EXCLUDES jobTitle, voiceChannelName, timezone, dateFormat, probation*,
- * tenureStartDate, tokensValidFrom, rsiVerified, adminNotes, personnelNotes, discordId,
- * permissions, clearanceLevel, limitingMarkers, conductRecord, rsiVerificationCode,
- * rsiHandlePending, isSystemAdmin, deletedAt and auth_user_id — each is re-added by
- * stripSensitiveUserFields below only under its own permission gate, or never.
- *
- * NOT ported from the hosted build's same-named constant, which additionally hands
- * jobTitle / voiceChannelName / timezone / dateFormat / probation* / tenureStartDate to
- * EVERY viewer. This build gates those behind HR_METADATA_PERMS; keep it that way.
+ * Who reads a member's staff note: admin notes to admin:user:update, personnel notes to the member and
+ * user:manage:personnel_notes (literal includes, like every re-add here). The strip below, the projection of a note's
+ * links (lib/db/staffNoteLinks.ts) and Linked from's Staff notes all ask this one rule.
  */
-export const ROSTER_SAFE_FIELDS: readonly (keyof User)[] = [
+export function mayReadStaffNote(field: StaffNoteField, isSelf: boolean, perms: readonly string[] | null | undefined): boolean {
+    return field === 'adminNotes' ? hasPerm(perms, 'admin:user:update') : isSelf || hasPerm(perms, 'user:manage:personnel_notes');
+}
+
+// ALLOWLIST of User fields safe to expose to OTHER org members (the bulk roster
+// and the user-detail of a non-self member). Built as an allowlist rather than a
+// denylist so a future-added sensitive column (email, tokens, …) cannot leak by
+// default — anything not listed here is dropped for non-self/non-privileged
+// callers. Sensitive/gated and self-only fields are layered on afterwards.
+// Deliberately EXCLUDED entirely (never needed in a client roster):
+//   auth_user_id     — Supabase auth UUID (account identity)
+//   organization_id  — internal snake_case dup of organizationId
+//
+// Gone. timezone / dateFormat — the member's own app settings. The zone is an IANA name (a
+// city).
+//                   auto-detected from the browser, and no screen reads another member's. Kept for self and, on a CLIENT subject,
+//                   for the staff who act on a customer's standing; a member subject's reputation leaves the wire. callsign — IN:
+//                   shown with the name wherever it is set, and it has no hide switch. Fold 3 took two more OUT: probationStart /
+//                   probationEnd — self, HR's rungs and admin:user:update only (PROBATION_VISIBLE_PERMS). Withheld, the key is
+//                   absent, which is what a member not on probation carries anyway (toUser maps an empty date to undefined), so the
+//                   strip is not an oracle. Every position held (the open holdings), as public as position. The last day of the
+//                   spell running today, for anyone who sees the row; never the start, never a reason (lib/db/absences.ts reads it;
+//                   the member alone reads more). 16.0.7 took jobTitle OUT; no screen shows it or sets it, so a value left from v15
+//                   is on nobody's wire, the member's own included.
+const ROSTER_SAFE_FIELDS: (keyof User)[] = [
     'id', 'name', 'displayName', 'discordName', 'avatarUrl', 'rsiHandle',
-    'role', 'roleId', 'rank', 'unit', 'position', 'secondaryPosition',
-    'reputation', 'isDuty', 'isAffiliate', 'isVip', 'createdAt',
-    'specializations', 'certifications', 'commendations', 'averageRating',
-] as const;
+    'role', 'roleId', 'rank', 'unit', 'position', 'positions',
+    'isDuty', 'isAffiliate', 'isVip', 'createdAt',
+    'specializations', 'certifications', 'commendations',
+    'callsign', 'awayUntil',
+    // The departure's date only (who recorded it and why never leave the server).
+    'departedAt',
+    'organizationId', 'tenureStartDate',
+];
+
+// Who reads ANOTHER member's clearance level. Self always reads their own. Now only the surfaces
+// that act on someone else's clearance: admin:user:manage_clearance — setting it (the record's
+// staff rail, the roster's Set clearance) hr:recruiter / hr:manager / hr:admin — the HR case
+// file's vetting request:dispatch / request:triage — the dispatch MDT rap sheet operations:manage
+// — seating people on clearance-gated operations A literal includes, like every re-add in this
+// file: ladder-blind, so it can only over-block.
+const CLEARANCE_VISIBLE_PERMS: readonly string[] = [
+    'admin:user:manage_clearance',
+    'hr:recruiter', 'hr:manager', 'hr:admin',
+    'request:dispatch', 'request:triage',
+    'operations:manage',
+];
+/**
+ * The strip's own rules for the gated fields, each asked by the strip below and by the roster's select (lib/db/users.ts
+ * rosterPlanFor), which names a gated column only when this rule keeps it on ANOTHER member's row for its viewer. One rule
+ * each, so the select can never read a column the strip would send, or miss one it keeps.
+ */
+/** A member's Discord id: self, or admin:user:update (else blanked). */
+export function mayReadDiscordId(isSelf: boolean, perms: readonly string[] | null | undefined): boolean {
+    return isSelf || hasPerm(perms, 'admin:user:update');
+}
+
+/** A member's clearance level: self, or one of CLEARANCE_VISIBLE_PERMS. */
+export function mayReadClearanceLevel(isSelf: boolean, perms: readonly string[] | null | undefined): boolean {
+    return isSelf || CLEARANCE_VISIBLE_PERMS.some(p => hasPerm(perms, p));
+}
+
+/** A member's reputation: self, or a subject on the org's Client role read by one of CLIENT_REPUTATION_PERMS. */
+export function mayReadReputation(isSelf: boolean, perms: readonly string[] | null | undefined, subjectIsClient: boolean): boolean {
+    return isSelf || (subjectIsClient && holdsAnyOf(perms, CLIENT_REPUTATION_PERMS));
+}
+
+/** The member's own settings and their own pending handle change (voiceChannelName, timezone, dateFormat, the RSI pair): self only. */
+export function mayReadOwnOnly(isSelf: boolean): boolean {
+    return isSelf;
+}
+
+// voiceChannelName (the net a member's dock is on) is NOT in the list above either. Every roster
+// reader could see which net every member was on; including `radio-req-SR-…`, i.e. whose request's
+// net. It goes back to the member themself alone until 16.1 removes it. It is now only the lease's
+// write-through for a rollback; the comms board reads who is on a net from LiveKit and the leases,
+// by the hear rule, and Dispatch's move paints from the order's answer. NOT in the list above,
+// deliberately — both were, and both are now re-added below under a permission. Insider threat is
+// in scope: "staff" is not one trust level.
+//
+//   permissions    — every member's full permission array is an ESCALATION TARGET
+//                    MAP. It names who holds admin:access, who can manage clearances,
+//                    who can move money. Any member could read it off the roster.
+//   clearanceLevel — joined to the clearance ladder it is a compartmentalisation map
+//                    (who is cleared to what). The ladder itself is already gated on
+//                    STAFF_VIEW_PERMS; leaving the per-member half ungated made that
+//                    gate half a boundary.
 
 /**
- * Allow-list rebuild + the four keys the `User` type requires to be present.
- * Rebuilding from scratch means a column a future SELECT adds is private by default
- * instead of riding a spread to the browser.
+ * Reduce a User record to what a given requester may see.
  *
- * KEEP THIS MODULE A LEAF: it imports only ../../types.js. mappers.ts imports it (a
- * one-way edge, no cycle), and mappers.ts is imported by nearly every db module — an
- * import of anything under lib/db/ from here would create one.
+ * Always an allowlist rebuild — there is deliberately NO blanket role bypass
+ * (see the note in the body). Start from ROSTER_SAFE_FIELDS, then add back the
+ * sensitive/gated fields the requester is entitled to:
+ *     discordId → self OR admin:user:update (else blanked) adminNotes →
+ *     admin:user:update personnelNotes → self OR user:manage:personnel_notes
+ *     conductRecord → self OR user:manage:conduct_record limitingMarkers → self OR
+ *     admin:user:manage_clearance voiceChannelName → self only timezone /
+ *     dateFormat → self only reputation → self OR (a subject on the org's Client
+ *     role (ctx.clientRoleId)
+ *                        AND one of CLIENT_REPUTATION_PERMS)
+ *     clearanceLevel   → self OR one of CLEARANCE_VISIBLE_PERMS
+ *     probationStart / probationEnd → self OR one of PROBATION_VISIBLE_PERMS (mayReadProbation)
+ *     rsiHandlePending / rsiVerificationCode → self only
+ *
+ * With the subject as their own requester this is also the ONE answer to "what
+ * may a member read about themselves" — see projectSelf below, which every
+ * self-returning response uses. A null requester (unauthenticated / unresolved)
+ * gets only the allowlist with discordId blanked.
  */
-export function buildRosterSafeUser(user: User): User {
+export function stripSensitiveUserFields(user: User, requester: RequesterContext | null, ctx?: StripContext): User {
+    if (!user) return user;
+    // NO ROLE-NAME BYPASS. Role names are free text (addRole applies no
+    // reserved-name check), and "Commander" / "Director" are ordinary names for a
+    // Star Citizen org — so a member holding ZERO permissions received every
+    // member's adminNotes, personnelNotes, conductRecord, limitingMarkers and
+    // rsiVerificationCode.
+
+    const isSelf = !!requester && requester.id === user.id;
+    const perms = requester?.permissions;
+
     const out = {} as User;
     const src = user as unknown as Record<string, unknown>;
     const dst = out as unknown as Record<string, unknown>;
-    for (const f of ROSTER_SAFE_FIELDS) dst[f] = src[f];
-    // Non-optional on the User type — must be present-and-empty, never absent.
-    out.discordId = '';
-    out.permissions = [];
-    out.conductRecord = [];
-    out.limitingMarkers = [];
+    for (const f of ROSTER_SAFE_FIELDS) {
+        dst[f] = src[f];
+    }
+
+    // discordId is a required string — always set it (real value or blanked).
+    out.discordId = mayReadDiscordId(isSelf, perms) ? user.discordId : '';
+    // A note's links ride beside the note alone: a reader the strip gives no note gets none of its links.
+    let noteLinks: StaffNoteLinks | undefined;
+    for (const f of STAFF_NOTE_FIELDS) {
+        if (!mayReadStaffNote(f, isSelf, perms)) continue;
+        out[f] = user[f];
+        const segs = user.staffNoteLinks?.[f];
+        if (segs) (noteLinks ??= {})[f] = segs;
+    }
+    if (noteLinks) {
+        out.staffNoteLinks = noteLinks;
+        if (user.staffNoteLinksUnavailable) out.staffNoteLinksUnavailable = true;
+    }
+    if (isSelf || hasPerm(perms, 'user:manage:conduct_record')) out.conductRecord = user.conductRecord;
+    if (isSelf || hasPerm(perms, 'admin:user:manage_clearance')) out.limitingMarkers = user.limitingMarkers;
+    if (mayReadOwnOnly(isSelf)) out.voiceChannelName = user.voiceChannelName;
+    // Self ALWAYS keeps their own permission array. SessionContext reconciles identity from this
+    // record (it compares permissions to detect a promotion), and after the zero-roster change
+    // the self-detail fetch is the ONLY path that does it for a caller with no roster —
+    // withholding it here would freeze their access level. A row read for the roster or
+    // user_detail carries the ROLE's grants (toUser is role-only); the requester's own office
+    // grants, resolved once for this request, are added to THEIR row alone, so the client never
+    // sees two answers for itself. Nobody else's row ever carries an office grant or
+    // `officePermissions`.
+    if (isSelf) {
+        const office = Array.isArray(requester?.officePermissions)
+            ? requester.officePermissions
+            : Array.isArray(user.officePermissions) ? user.officePermissions : null;
+        out.permissions = office
+            ? [...new Set([...(user.permissions ?? []), ...office])]
+            : user.permissions;
+        if (office) {
+            out.officePermissions = [...office];
+            const until = requester?.officeGrantsUntil !== undefined ? requester.officeGrantsUntil : user.officeGrantsUntil;
+            out.officeGrantsUntil = typeof until === 'string' ? until : null;
+        }
+    }
+    // The member's home arrangement is theirs alone — a preference about their own page,
+    // never a roster fact. Self keeps it; nobody else, whatever they hold.
+    if (isSelf) out.homeLayout = user.homeLayout;
+    // The member's own app settings. The session reads its own zone and format from here
+    // (SessionContext re-hydrates self through user_detail); no screen reads another's.
+    if (mayReadOwnOnly(isSelf)) {
+        out.timezone = user.timezone;
+        out.dateFormat = user.dateFormat;
+    }
+    // Reputation is the org's view of a CLIENT. Self keeps their own (the request form's floor, the
+    // Clients home card). On a Client subject, keyed on the system Client ROLE ID (never the
+    // derived tier), it goes back only to the staff who act on a customer's standing. A plain
+    // member's browser gets no Client's score. An unknown Client role id gives nobody else any
+    // reputation.
+    const clientRoleId = ctx?.clientRoleId ?? null;
+    if (mayReadReputation(isSelf, perms, clientRoleId !== null && user.roleId === clientRoleId)) {
+        out.reputation = user.reputation;
+    }
+    // clearanceLevel goes back for the surfaces that act on another member's level, and no wider
+    // (CLEARANCE_VISIBLE_PERMS above). A custom role holding ONLY user:view:roster still gets
+    // nothing: it can see who exists without seeing who is cleared to what.
+    if (mayReadClearanceLevel(isSelf, perms)) {
+        out.clearanceLevel = user.clearanceLevel;
+    }
+    // Fold 3: probation dates go to the member, HR's rungs and whoever edits members
+    // (PROBATION_VISIBLE_PERMS). hr:view is a Member default and reads neither date. The record's
+    // history filters its probation line on the same rule (mayReadProbation), so the two agree.
+    if (mayReadProbation(isSelf, perms)) {
+        out.probationStart = user.probationStart;
+        out.probationEnd = user.probationEnd;
+    }
+    if (mayReadOwnOnly(isSelf)) {
+        out.rsiVerificationCode = user.rsiVerificationCode;
+        out.rsiHandlePending = user.rsiHandlePending;
+    }
+
     return out;
 }
 
 /**
- * Strip sensitive fields from a User record before sending to a client, based on
- * the requester's role IDENTITY and permissions (never the role NAME).
+ * A member's OWN record, reduced to what they may read about themselves.
  *
- * Field rules (non-admin requester):
- *   adminNotes        → only with `admin:user:update` (admin-only by UX intent;
- *                       not visible to self unless the user has the perm)
- *   personnelNotes    → self OR `user:manage:personnel_notes`
- *   conductRecord     → self OR `user:manage:conduct_record`
- *   limitingMarkers   → self OR `admin:user:manage_clearance`
- *   permissions       → SELF ONLY. No permission buys another member's array.
- *   clearanceLevel    → self OR one of CLEARANCE_VISIBLE_PERMS (Member-disjoint)
+ * Every response that hands a member their own record goes through this: the boot
+ * payload's `currentUser` (api/query.ts initial-state — the bundle AND its degraded
+ * catch branch), the auth:discord_callback login result (reactivation included) and
+ * the account auth:finalize_setup creates. Those used to return the raw toUser()
+ * object, which is built off USER_BASE_COLS and so carried two things the subject
+ * must not read:
  *
- * The genuine apex Admin (the stamped system Admin role AND holding the full
- * APEX_ADMIN_PERMS set) bypasses all checks. A hand-pruned Admin role, and any
- * scoped custom role, fall through to the granular ladder.
+ *   adminNotes      — what admins write ABOUT this member ("Internal notes visible
+ *                     only to admins"). Kept only when the member holds
+ *                     admin:user:update, the permission that reads them on anyone.
+ *   tokensValidFrom — the per-user session-revocation watermark: server-side
+ *                     enforcement state that no client code reads.
  *
- * If `requester` is null (unauthenticated path or no resolved user), all
- * sensitive fields are stripped — defense-in-depth.
+ * It is stripSensitiveUserFields with the subject as their own requester — not a
+ * parallel rule — so the self paths cannot disagree again: user_detail?id=self has
+ * always answered this way. Everything the subject IS entitled to stays: personnel
+ * notes ("visible to member & command"), conduct record, limiting markers, clearance,
+ * permissions, discordId, the RSI verification pair, and their own timezone, date
+ * format and reputation, which the self re-adds carry whatever the ctx says.
+ *
+ * Apply it at the RESPONSE boundary only. Server code before that point still needs
+ * the raw record (the revocation check reads tokensValidFrom).
  */
-export function stripSensitiveUserFields(user: User, requester: RequesterContext | null): User {
+export function projectSelf(user: User): User {
     if (!user) return user;
-
-    const isSelf = !!requester && requester.id === user.id;
-
-    // rsiVerificationCode + rsiHandlePending are a one-time proof-of-ownership for
-    // an in-progress RSI handle change. Only the user themselves should see them —
-    // blank for every other viewer, including Admins, BEFORE the Admin bypass.
-    // isSystemAdmin is a SERVER-INTERNAL fact stamped on the session actor
-    // (lib/db/adminIdentity.ts). It rides `...user` when the record being stripped
-    // IS the actor (the self path at login / user_detail), so clear it on both
-    // branches — the browser must never see or gate on it.
-    const base: User = isSelf
-        ? { ...user, isSystemAdmin: undefined }
-        : { ...user, isSystemAdmin: undefined, rsiVerificationCode: undefined, rsiHandlePending: undefined };
-
-    if (!requester) {
-        // Unauthenticated / unresolved viewer: the SAME allow-list as a non-self
-        // member, with no restores. This was a denylist over `...base`, which let
-        // jobTitle / probation* / tenureStartDate / voiceChannelName / timezone /
-        // dateFormat / tokensValidFrom and any ad-hoc key through — the LEAST trusted
-        // viewer class had the WIDEST projection.
-        return buildRosterSafeUser(base);
-    }
-
-    const perms = requester.permissions;
-
-    // Full-record bypass for the org's system Admin, by role IDENTITY — NOT the
-    // name-derived tier. `requester.role` collapsed a permissionless custom role
-    // called "Commander" to 'Admin', and the admin:access defusal below could not
-    // see it (no perms at all), so that account read every member's adminNotes /
-    // personnelNotes / conductRecord / clearance / markers / discordId off the
-    // `main` subset — which is STAFF-gated as of Phase 3 item 3, but a forged "Admin"
-    // tier clears that gate too (isSystemAdmin is stamped by role identity), so this
-    // defusal is unaffected and still required.
-    // The defusal is RETAINED for a hand-pruned Admin role:
-    // identity answers "is this the Admin role", the apex set answers "does it still
-    // carry apex authority". Unstamped ⇒ false ⇒ the granular ladder (a restriction).
-    if (requester.isSystemAdmin === true) {
-        const adminTierForgedFromAccess =
-            hasPerm(perms, 'admin:access') && !APEX_ADMIN_PERMS.every((p) => hasPerm(perms, p));
-        if (!adminTierForgedFromAccess) return base;
-    }
-
-    if (isSelf) {
-        // Self sees their own record. adminNotes stay admin-only by UX intent, so they
-        // are blanked unless the user also holds admin:user:update.
-        const out: User = { ...base };
-        if (!hasPerm(perms, 'admin:user:update')) out.adminNotes = undefined;
-        return out;
-    }
-
-    // Non-self, non-admin viewer: build an allow-list of the roster/profile fields a
-    // member may see about another member, rather than deleting known-sensitive keys.
-    // Rebuilding from scratch means any field not listed there is private by default, so
-    // it can't silently leak the way the old denylist let probationStart/End,
-    // tenureStartDate, jobTitle, rsiVerified, voiceChannelName, tokensValidFrom and
-    // auth_user_id through to every authenticated viewer. Capability / PII fields start
-    // empty and are restored below only for a viewer holding the matching permission.
-    const out: User = buildRosterSafeUser(user);
-
-    if (hasPerm(perms, 'admin:user:update')) out.adminNotes = user.adminNotes;
-    if (hasPerm(perms, 'user:manage:personnel_notes')) out.personnelNotes = user.personnelNotes;
-    if (hasPerm(perms, 'user:manage:conduct_record')) out.conductRecord = user.conductRecord ?? [];
-    if (hasPerm(perms, 'admin:user:manage_clearance')) out.limitingMarkers = user.limitingMarkers ?? [];
-    // A member's Discord snowflake is PII (enables account targeting). Only roster /
-    // Discord administrators get it for other members.
-    if (hasPerm(perms, 'admin:view:roster') || hasPerm(perms, 'admin:config:discord')) out.discordId = user.discordId;
-    // clearanceLevel ONLY, and only for the Member-disjoint set above. `permissions`
-    // stays [] from the rebuild for every non-self, non-apex viewer — see the
-    // CLEARANCE_VISIBLE_PERMS header. Do not add `out.permissions = user.permissions`
-    // back here; the HR pickers that used to need it now call the role-level
-    // eligibility RPCs instead.
-    if (CLEARANCE_VISIBLE_PERMS.some((p) => hasPerm(perms, p))) {
-        out.clearanceLevel = user.clearanceLevel;
-    }
-    // HR/roster-capability viewers also need the personnel metadata the HR tooling
-    // renders across the whole roster — the bulk `main` subset feeds the Probation tab
-    // and the member tenure display. Without restoring these the allow-list would blank
-    // probation/tenure for every non-Admin HR role (e.g. Dispatcher), killing those
-    // features. Still withheld from rank-and-file members (no HR/roster perm).
-    if (HR_METADATA_PERMS.some((p) => hasPerm(perms, p))) {
-        out.probationStart = user.probationStart;
-        out.probationEnd = user.probationEnd;
-        out.tenureStartDate = user.tenureStartDate;
-        out.jobTitle = user.jobTitle;
-        out.rsiVerified = user.rsiVerified;
-    }
-
-    return out;
+    return stripSensitiveUserFields(user, { id: user.id, role: user.role, permissions: user.permissions ?? [], officePermissions: user.officePermissions, officeGrantsUntil: user.officeGrantsUntil });
 }
 
-export function stripSensitiveUserFieldsBulk(users: User[], requester: RequesterContext | null): User[] {
-    return users.map(u => stripSensitiveUserFields(u, requester));
+export function stripSensitiveUserFieldsBulk(users: User[], requester: RequesterContext | null, ctx?: StripContext): User[] {
+    return users.map(u => stripSensitiveUserFields(u, requester, ctx));
 }

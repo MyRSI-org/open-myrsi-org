@@ -1,369 +1,215 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { useFormatDate } from '../../../../contexts/AuthContext';
-import { useData } from '../../../../contexts/DataContext';
-import { useMembers } from '../../../../contexts/MembersContext';
-import type {
-    DossierData,
-    HydratedIntelligenceReport,
-    HydratedWarrant,
-    HydratedServiceRequest,
-    User,
-    IntelThreatLevel,
-    WarrantStatus,
-} from '../../../../types';
-import HeroStat from '../../../shared/ui/HeroStat';
-import EmptyState from '../../../shared/ui/EmptyState';
-import IntelligenceReportCard from '../../intel/IntelligenceReportCard';
-import RapSheetHeader from './RapSheetHeader';
-import RapSheetAlerts from './RapSheetAlerts';
-import MdtRequestRow from './MdtRequestRow';
-import MdtWarrantRow from './MdtWarrantRow';
-import { useModalRegistry } from '../../../../contexts/ModalRegistryContext';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../../../../contexts/AuthContext';
+import type { IntelIndexRow } from '../../../../lib/intelReads';
+import { ActionButton, MonoLabel, Panel } from '../../../shared/ui';
+import EmptyNote from '../../../shared/ui/surface/EmptyNote';
+import StandingMark from '../../../shared/ui/surface/StandingMark';
+import { cx } from '../../../shared/ui/surface/cx';
+import IntelSubjectChip from '../../intel/IntelSubjectChip';
+import { readIntel } from '../../intel/intelClient';
+import { useEncounterSheet } from '../../intel/collection/useEncounterSheet';
+import RiskVerdictPanel, { FileLink } from '../requests/RiskVerdictPanel';
+import HandleSearch from './HandleSearch';
+import { CLASSIFIED_MARK } from '../../../../lib/capture/marks';
+import { lookUpHandle, type Lookup } from './mdtLookup';
 
 interface Props {
     target: string | null;
+    /** Intelligence opens for this viewer at all (`intel:view` reads the file; `intel:create` alone may only log). */
     canViewIntel: boolean;
-    onOpenRequest: (req: HydratedServiceRequest) => void;
     onChangeTarget: (handle: string) => void;
 }
 
-type RapTab = 'overview' | 'warrants' | 'intel' | 'requests';
+type Shown = { state: 'reading' } | Lookup;
 
-export default function MDTPanel({ target, canViewIntel, onOpenRequest, onChangeTarget }: Props) {
-    const { rpcAction } = useData();
-    const { allUsers } = useMembers();
-    const { openIntelReportWindow } = useModalRegistry();
-
-    const [dossier, setDossier] = useState<DossierData | null>(null);
-    // Lazy-init to the mount-time fetch decision so a valid target shows the
-    // loading spinner from the first paint (the fetch effect below resolves it),
-    // matching the old effect that set loading true at its head. On later target
-    // changes the render-time tracker re-primes this.
-    const [loading, setLoading] = useState(() => !!target && canViewIntel);
-    const [error, setError] = useState<string | null>(null);
-    const [rapTab, setRapTab] = useState<RapTab>('overview');
-    const [formQuery, setFormQuery] = useState('');
-
-    // Resolve the subject User from allUsers if the handle belongs to a
-    // registered member. Missing match is fine — the RAP sheet still renders
-    // from dossier-only data.
-    const subject: User | undefined = useMemo(() => {
-        if (!target) return undefined;
-        const h = target.toLowerCase();
-        return allUsers.find(u => (u.rsiHandle || '').toLowerCase() === h);
-    }, [target, allUsers]);
-
-    // Reset-on-change tracker. We re-seed the editable view state during render
-    // (React's "adjust state during render" pattern) so it never lags a frame
-    // behind the effect.
-    //   * rapTab -> 'overview' when the subject handle changes, so the operator
-    //     sees the overview first rather than lingering on Requests from the
-    //     last query (was a [target]-only effect, so it is gated on target).
-    //   * dossier/error cleared and loading primed when target OR canViewIntel
-    //     changes (matching the old fetch effect's [target, canViewIntel] deps)
-    //     so the previous subject's RAP sheet can't flash while the new fetch
-    //     (below) is pending. When the subject is absent or intel access is
-    //     denied there is nothing to fetch, so loading stays false; otherwise it
-    //     is primed true to match the old synchronous setLoading(true) at the
-    //     head of the fetch effect.
-    const [prevTarget, setPrevTarget] = useState(target);
-    const [prevCanViewIntel, setPrevCanViewIntel] = useState(canViewIntel);
-    if (target !== prevTarget || canViewIntel !== prevCanViewIntel) {
-        if (target !== prevTarget) setRapTab('overview');
-        setPrevTarget(target);
-        setPrevCanViewIntel(canViewIntel);
-        setDossier(null);
-        setError(null);
-        setLoading(!!target && canViewIntel);
-    }
-
-    // Fetch dossier when target changes. Only runs for users with intel view;
-    // otherwise the panel renders the permission-denied placeholder below. The
-    // synchronous resets/priming above are handled in the render-time tracker;
-    // this effect performs ONLY the async fetch and its async state writes.
+/** The handle's rows on the Index as this reader sees them (lookUpHandle: its cursor followed until found or spent). */
+function useSubjectLookup(handle: string | null, reads: boolean): { lookup: Shown; retry: () => void } {
+    const [attempt, setAttempt] = useState(0);
+    // The answer is held against the lookup it answers: a new handle or a retry reads as reading until its own lands.
+    const key = `${handle ?? ''}|${attempt}`;
+    const [got, setGot] = useState<{ key: string; lookup: Lookup } | null>(null);
+    const setLookup = useCallback((l: Lookup) => setGot({ key, lookup: l }), [key]);
     useEffect(() => {
-        if (!target || !canViewIntel) return;
-        let cancelled = false;
-        rpcAction('intel:get_dossier', { targetId: target })
-            .then((data: any) => { if (!cancelled) setDossier(data || null); })
-            .catch((err: any) => { if (!cancelled) setError(err?.message || 'Failed to load dossier.'); })
-            .finally(() => { if (!cancelled) setLoading(false); });
-        return () => { cancelled = true; };
-    }, [target, canViewIntel, rpcAction]);
+        if (!handle || !reads) return undefined;
+        let live = true;
+        lookUpHandle(handle, (q) => readIntel(q))
+            .then((l) => { if (live) setLookup(l); })
+            .catch(() => { if (live) setLookup({ state: 'failed' }); });
+        return () => { live = false; };
+    }, [handle, reads, setLookup]);
+    const retry = useCallback(() => setAttempt((n) => n + 1), []);
+    return { lookup: got?.key === key ? got.lookup : { state: 'reading' }, retry };
+}
 
-    // Highest-severity threat in the dossier. Computed above any conditional returns so the
-    // hook count stays stable across the empty/permission-denied/loaded states.
-    const highestThreat: IntelThreatLevel | null = useMemo(() => {
-        const reports = dossier?.reports || [];
-        const order: IntelThreatLevel[] = ['Critical', 'High', 'Medium', 'Low'] as IntelThreatLevel[];
-        for (const level of order) {
-            if (reports.some(r => r.threatLevel === level)) return level;
-        }
-        return null;
-    }, [dossier]);
+const recordsWord = (n: number): string => (n === 1 ? '1 record' : `${n.toLocaleString('en-GB')} records`);
+
+/**
+ * The MDT (Org Dashboard 1g with Intelligence 1i): look up a handle and get the subject as the kit draws it everywhere
+ * (the chip and its peek), the risk verdict inline under it (the word's hue from WATCH, taped at HOSTILE, the evidence
+ * the reader clears), "Open the full file" last, and the one encounter gesture where the viewer may log. A handle with no
+ * row the reader may read says so and names the files it may be. Every read is the Index's own (`intel_index`,
+ * `intel_peek`): the server's listing rule, clearance and Client denial decide what is drawn.
+ */
+export default function MDTPanel({ target, canViewIntel, onChangeTarget }: Props) {
+    const { hasPermission } = useAuth();
+    const reads = hasPermission('intel:view');
+    const encounter = useEncounterSheet();
+    const { lookup, retry } = useSubjectLookup(target, reads);
+    const [formQuery, setFormQuery] = useState(target ?? '');
+    // The field says the handle on screen whenever one is looked up from elsewhere (the CAD board's field, a near file).
+    const [fieldFor, setFieldFor] = useState(target);
+    if (fieldFor !== target) { setFieldFor(target); setFormQuery(target ?? ''); }
 
     if (!canViewIntel) {
         return (
             <div className="px-4 sm:px-8 py-16">
-                <EmptyState
-                    icon="fa-lock"
-                    accent="cyan"
-                    heading="Intel access required"
-                    description="The MDT requires the intel:view permission. Ask an admin to grant it, or use CAD to manage the live queue."
-                />
+                <EmptyNote icon="fa-lock" words="Intelligence is not open to you" detail="The MDT looks a handle up in Intelligence. Work the live queue from CAD." />
             </div>
         );
     }
+
+    const lookupForm = (
+        <HandleSearch
+            value={formQuery}
+            onChange={setFormQuery}
+            onSubmit={onChangeTarget}
+            reads={reads}
+            label="RSI handle"
+            placeholder="An RSI handle"
+            leadingIcon
+            inputClassName="border-accent-line"
+            button={<ActionButton type="submit" variant="ghost" disabled={!formQuery.trim()} icon={<i className="fa-solid fa-magnifying-glass" />}>Look up</ActionButton>}
+        />
+    );
 
     if (!target) {
         return (
-            <div className="px-4 sm:px-8 py-20">
-                <div className="max-w-xl mx-auto text-center">
-                    <i className="fa-solid fa-magnifying-glass-plus text-5xl text-cyan-500/30 mb-5" />
-                    <h2 className="text-xl font-black text-white tracking-tight">Mobile Data Terminal</h2>
-                    <p className="mt-2 text-sm text-slate-400">
-                        Search any RSI handle to pull a subject RAP sheet — warrants, intel reports, request history, and reputation in one view.
-                    </p>
-                    <form
-                        onSubmit={(e) => { e.preventDefault(); if (formQuery.trim()) onChangeTarget(formQuery.trim()); }}
-                        className="mt-6 flex gap-2"
-                    >
-                        <input
-                            autoFocus
-                            type="search"
-                            value={formQuery}
-                            onChange={(e) => setFormQuery(e.target.value)}
-                            placeholder="e.g. ShadowRunner_07"
-                            className="flex-1 bg-slate-900/60 text-white px-4 py-3 rounded-lg border border-cyan-500/30 placeholder:text-slate-600 font-mono text-sm focus:ring-1 focus:ring-cyan-500/50 focus:border-cyan-500/50 outline-hidden"
-                        />
-                        <button
-                            type="submit"
-                            disabled={!formQuery.trim()}
-                            className="px-5 py-3 rounded-lg text-xs font-bold uppercase tracking-widest text-white bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed transition whitespace-nowrap"
-                        >
-                            Run MDT
-                        </button>
-                    </form>
+            <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-16 sm:px-8">
+                <div className="text-center">
+                    <h2 className="text-[18px] font-bold text-ink">Mobile data terminal</h2>
+                    <p className="mt-2 text-[13px] text-dim">Look up an RSI handle: what Intelligence holds on them, at a glance.</p>
                 </div>
+                {lookupForm}
             </div>
         );
     }
 
-    const reports = dossier?.reports || [];
-    const warrants = dossier?.warrants || [];
-    const requests: HydratedServiceRequest[] = (dossier?.requests || []) as HydratedServiceRequest[];
-    const hasAnyData = reports.length + warrants.length + requests.length > 0;
-
-    const activeWarrants = warrants.filter(w => (w.status as WarrantStatus) === 'Active' || (w.status as WarrantStatus) === 'Standing');
-
-    return (
-        <div className="px-4 sm:px-8 py-6">
-            <div className="max-w-5xl mx-auto space-y-6">
-                <RapSheetHeader
-                    handle={target}
-                    subject={subject}
-                    onChangeTarget={onChangeTarget}
-                />
-
-                <RapSheetAlerts
-                    activeWarrants={activeWarrants}
-                    highestThreat={highestThreat}
-                    subject={subject}
-                />
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <HeroStat icon="fa-bullseye" label="Warrants" value={warrants.length} accent="red" emphasize={activeWarrants.length > 0} sub={activeWarrants.length > 0 ? `${activeWarrants.length} active` : 'None active'} />
-                    <HeroStat icon="fa-folder-open" label="Intel Reports" value={reports.length} accent="rose" emphasize={highestThreat === 'Critical' || highestThreat === 'High'} sub={highestThreat ? `${highestThreat} max` : 'No reports'} />
-                    <HeroStat icon="fa-file-invoice" label="Requests" value={requests.length} accent="sky" sub="As client" />
-                    <HeroStat
-                        icon="fa-scale-balanced"
-                        label="Reputation"
-                        value={subject ? subject.reputation ?? '—' : '—'}
-                        sub={subject ? undefined : 'Unregistered'}
-                        accent={!subject ? 'slate' : (subject.reputation ?? 50) <= 15 ? 'rose' : (subject.reputation ?? 50) >= 75 ? 'emerald' : 'slate'}
-                        emphasize={!!subject && (subject.reputation ?? 100) <= 15}
-                    />
-                </div>
-
-                <div className="border-b border-white/5">
-                    <div className="flex gap-0 -mb-px overflow-x-auto custom-scrollbar">
-                        {(['overview', 'warrants', 'intel', 'requests'] as RapTab[]).map(t => (
-                            <button
-                                key={t}
-                                onClick={() => setRapTab(t)}
-                                className={`flex items-center gap-2 px-4 py-2.5 text-[11px] font-bold uppercase tracking-widest border-b-2 transition-colors whitespace-nowrap ${
-                                    rapTab === t
-                                        ? 'text-cyan-300 border-cyan-400'
-                                        : 'text-slate-500 border-transparent hover:text-slate-300'
-                                }`}
-                            >
-                                {t === 'overview' && <><i className="fa-solid fa-gauge-high"></i>Overview</>}
-                                {t === 'warrants' && <><i className="fa-solid fa-bullseye"></i>Warrants {warrants.length > 0 && <span className="min-w-[18px] h-[18px] px-1.5 text-[10px] font-bold bg-red-500/20 text-red-300 rounded-full flex items-center justify-center">{warrants.length}</span>}</>}
-                                {t === 'intel' && <><i className="fa-solid fa-satellite-dish"></i>Intel {reports.length > 0 && <span className="min-w-[18px] h-[18px] px-1.5 text-[10px] font-bold bg-rose-500/20 text-rose-300 rounded-full flex items-center justify-center">{reports.length}</span>}</>}
-                                {t === 'requests' && <><i className="fa-solid fa-file-invoice"></i>Requests {requests.length > 0 && <span className="min-w-[18px] h-[18px] px-1.5 text-[10px] font-bold bg-sky-500/20 text-sky-300 rounded-full flex items-center justify-center">{requests.length}</span>}</>}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {loading && (
-                    <div className="flex items-center justify-center py-16">
-                        <i className="fa-solid fa-circle-notch fa-spin text-cyan-400 text-3xl" aria-hidden />
-                    </div>
-                )}
-
-                {!loading && error && (
-                    <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-sm text-red-300">
-                        <i className="fa-solid fa-triangle-exclamation mr-2"></i>
-                        {error}
-                    </div>
-                )}
-
-                {!loading && !error && !hasAnyData && (
-                    <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/30">
-                        <EmptyState
-                            icon="fa-folder-open"
-                            accent="cyan"
-                            heading="No records on file"
-                            description={`No intel, warrants, or request history on file for "${target}".`}
-                        />
-                    </div>
-                )}
-
-                {!loading && !error && hasAnyData && (
-                    <>
-                        {rapTab === 'overview' && (
-                            <OverviewTab
-                                reports={reports}
-                                warrants={warrants}
-                                requests={requests}
-                                summary={dossier?.cachedSummary}
-                                summaryDate={dossier?.cachedSummaryDate}
-                                onOpenReport={openIntelReportWindow}
-                                onOpenRequest={onOpenRequest}
-                            />
-                        )}
-                        {rapTab === 'warrants' && (
-                            warrants.length === 0
-                                ? <EmptyStateInline icon="fa-bullseye" heading="No warrants on file" />
-                                : (
-                                    <div className="space-y-2">
-                                        {warrants.map(w => <MdtWarrantRow key={w.id} warrant={w} />)}
-                                    </div>
-                                )
-                        )}
-                        {rapTab === 'intel' && (
-                            reports.length === 0
-                                ? <EmptyStateInline icon="fa-satellite-dish" heading="No intel reports" />
-                                : (
-                                    <div className="space-y-3">
-                                        {reports.map(r => (
-                                            <IntelligenceReportCard
-                                                key={r.id}
-                                                report={r}
-                                                onClick={() => openIntelReportWindow(r)}
-                                                onViewDossier={(id: string) => onChangeTarget(id)}
-                                            />
-                                        ))}
-                                    </div>
-                                )
-                        )}
-                        {rapTab === 'requests' && (
-                            requests.length === 0
-                                ? <EmptyStateInline icon="fa-file-invoice" heading="No request history" />
-                                : (
-                                    <div className="space-y-2">
-                                        {requests.map(r => (
-                                            <MdtRequestRow key={r.id} request={r} onClick={() => onOpenRequest(r)} />
-                                        ))}
-                                    </div>
-                                )
-                        )}
-                    </>
-                )}
+    const handle = target.trim();
+    const logFor = (row: IntelIndexRow | null) => encounter.open({
+        suggest: row
+            ? { id: row.id, handle: row.handle, kind: row.kind, standing: row.word }
+            : { id: null, handle, kind: 'person' },
+    });
+    const logButton = (row: IntelIndexRow | null) => (encounter.may ? (
+        <ActionButton variant="ghost" size="sm" icon={<i className="fa-solid fa-fingerprint" />} onClick={() => logFor(row)} data-testid="mdt-log-sighting">
+            Log sighting
+        </ActionButton>
+    ) : null);
+    const card = (key: string, body: React.ReactNode, opts: { title?: string; hostile?: boolean; testId?: string } = {}) => (
+        <Panel key={key} as="section" padding="none" tone={opts.hostile ? 'danger' : 'default'} aria-label={`MDT: ${opts.title ?? handle}`} className="overflow-hidden">
+            {/* Hazard tape only at HOSTILE (the subject file's own rule): decoration, the verdict says the word. */}
+            {opts.hostile && <div aria-hidden="true" className="sf-tape sf-tape-risk h-1.5" />}
+            <div className="flex items-center gap-2.5 border-b border-line-2 bg-chrome px-5 py-3">
+                <i className="fa-solid fa-magnifying-glass text-[11px] text-accent" aria-hidden="true" />
+                <MonoLabel as="h2" size="sm" tone="accent" className="min-w-0 flex-1 truncate">{opts.title ?? handle}</MonoLabel>
+                <MonoLabel size="xs" tone="faint">MDT</MonoLabel>
             </div>
-        </div>
+            <div className="flex flex-col gap-3 px-5 py-4" data-testid={opts.testId}>{body}</div>
+        </Panel>
     );
-}
 
-// Overview tab: most recent of each + cached summary.
-function OverviewTab({
-    reports, warrants, requests, summary, summaryDate, onOpenReport, onOpenRequest,
-}: {
-    reports: HydratedIntelligenceReport[];
-    warrants: HydratedWarrant[];
-    requests: HydratedServiceRequest[];
-    summary?: string;
-    summaryDate?: string;
-    onOpenReport: (r: HydratedIntelligenceReport) => void;
-    onOpenRequest: (r: HydratedServiceRequest) => void;
-}) {
-    const fmt = useFormatDate();
-    const recentWarrants = [...warrants].sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime()).slice(0, 3);
-    const recentReports = [...reports].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
-    const recentRequests = [...requests].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 3);
+    let result: React.ReactNode;
+    if (!reads) {
+        result = card('log', (
+            <div className="flex flex-wrap items-center gap-3">
+                <p className="min-w-0 flex-1 text-[13px] text-mute">You can log a sighting of this handle; reading its file is for those who read Intelligence.</p>
+                {logButton(null)}
+            </div>
+        ));
+    } else if (lookup.state === 'reading') {
+        result = card('reading', (
+            <div className="flex flex-col gap-2" aria-hidden="true" data-testid="mdt-reading">
+                <span className="h-4 w-1/2 rounded-sm bg-line-2 motion-safe:animate-pulse" />
+                <span className="h-3 w-1/3 rounded-sm bg-line-2 motion-safe:animate-pulse" />
+            </div>
+        ));
+    } else if (lookup.state === 'failed') {
+        result = card('failed', (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-mute" data-testid="mdt-failed">
+                <span>Couldn&apos;t look this handle up.</span>
+                <ActionButton variant="link" size="sm" onClick={retry}>Try again</ActionButton>
+            </p>
+        ));
+    } else if (lookup.state === 'none') {
+        result = card('none', (
+            <>
+                <div className="flex flex-wrap items-center gap-3">
+                    <p className="min-w-0 flex-1 text-[13px] text-mute">Nothing on file you can read for this handle.</p>
+                    {logButton(null)}
+                </div>
+                {lookup.near.length > 0 && (
+                    <div className="flex flex-col gap-2 border-t border-line-2 pt-3" data-testid="mdt-near">
+                        <MonoLabel as="h3" size="xs" tone="mute">Similar handles on file</MonoLabel>
+                        <ul className="flex flex-col gap-1">
+                            {lookup.near.map((r) => (
+                                <li key={r.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => onChangeTarget(r.handle)}
+                                        data-handle={r.handle}
+                                        {...CLASSIFIED_MARK}
+                                        className="flex w-full min-h-11 items-center gap-2.5 rounded-lg border border-line bg-well px-3 py-2 text-left transition-colors hover:border-line-strong md:min-h-0 outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-line"
+                                    >
+                                        <i className={cx('fa-solid w-3 flex-none text-center text-[11px] text-faint', r.kind === 'org' ? 'fa-building' : 'fa-user')} aria-hidden="true" />
+                                        <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] font-semibold text-ink">{r.handle}</span>
+                                        <StandingMark standing={r.word} size="sm" className="flex-none" />
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+            </>
+        ), { testId: 'mdt-none' });
+    } else {
+        result = lookup.rows.map((row) => card(row.id, (
+            <>
+                <div className="flex flex-wrap items-center gap-3">
+                    <IntelSubjectChip
+                        density="row"
+                        className="min-w-0 flex-1"
+                        subject={{
+                            id: row.id,
+                            handle: row.handle,
+                            kind: row.kind,
+                            standing: row.word,
+                            // A confidence withheld from this reader is not drawn (it is not "Not checked").
+                            ...(row.confidence !== null ? { confidence: row.confidence } : {}),
+                            meta: recordsWord(row.records),
+                        }}
+                        actions={encounter.may ? [{ key: 'sighting', label: 'Log sighting', icon: 'fa-fingerprint', onSelect: () => logFor(row) }] : []}
+                    />
+                    {logButton(row)}
+                </div>
+                {row.word ? (
+                    <RiskVerdictPanel subjectId={row.id} word={row.word} confidence={row.confidence} records={row.records} openLabel="Open the full file ›" testIdPrefix="mdt" />
+                ) : (
+                    // No assessment on file yet: no verdict to draw, and the way into the file still last.
+                    <div className="flex items-center gap-2.5 rounded-[11px] border border-line bg-ground px-[15px] py-[11px]" data-testid="mdt-not-checked">
+                        <span className="min-w-0 font-mono text-[10px] uppercase leading-[1.4] text-dim" {...CLASSIFIED_MARK}>Not checked · {recordsWord(row.records)}</span>
+                        <div className="flex-1" />
+                        <FileLink id={row.id} tint="text-accent" label="Open the full file ›" testId="mdt-open-dossier" />
+                    </div>
+                )}
+            </>
+        ), { title: row.handle, hostile: row.word === 'hostile', testId: 'mdt-found' }));
+    }
 
     return (
-        <div className="space-y-6">
-            {summary && (
-                <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-5">
-                    <div className="flex items-center gap-2 mb-2">
-                        <i className="fa-solid fa-robot text-cyan-400"></i>
-                        <span className="text-[10px] font-black text-cyan-300 uppercase tracking-[0.2em]">Summary</span>
-                        {summaryDate && (
-                            <span className="text-[10px] text-slate-500 font-mono ml-auto">
-                                {fmt.date(summaryDate)}
-                            </span>
-                        )}
-                    </div>
-                    <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap">{summary}</p>
-                </div>
-            )}
-
-            {recentWarrants.length > 0 && (
-                <div>
-                    <h3 className="text-[10px] font-black text-red-300 uppercase tracking-[0.25em] mb-2">Recent Cautions</h3>
-                    <div className="space-y-2">
-                        {recentWarrants.map(w => <MdtWarrantRow key={w.id} warrant={w} />)}
-                    </div>
-                </div>
-            )}
-
-            {recentReports.length > 0 && (
-                <div>
-                    <h3 className="text-[10px] font-black text-rose-300 uppercase tracking-[0.25em] mb-2">Recent Intel</h3>
-                    <div className="space-y-3">
-                        {recentReports.map(r => (
-                            <IntelligenceReportCard
-                                key={r.id}
-                                report={r}
-                                onClick={() => onOpenReport(r)}
-                                onViewDossier={() => {}}
-                            />
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            {recentRequests.length > 0 && (
-                <div>
-                    <h3 className="text-[10px] font-black text-sky-300 uppercase tracking-[0.25em] mb-2">Recent Requests</h3>
-                    <div className="space-y-2">
-                        {recentRequests.map(r => (
-                            <MdtRequestRow key={r.id} request={r} onClick={() => onOpenRequest(r)} />
-                        ))}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-}
-
-function EmptyStateInline({ icon, heading }: { icon: string; heading: string }) {
-    return (
-        <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/30 py-10 text-center">
-            <i className={`fa-solid ${icon} text-3xl text-slate-600 mb-3`}></i>
-            <p className="text-sm text-slate-500 font-bold">{heading}</p>
+        <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:px-8" data-testid="mdt-panel">
+            {lookupForm}
+            {result}
+            {encounter.sheet}
         </div>
     );
 }

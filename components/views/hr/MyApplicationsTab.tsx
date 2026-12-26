@@ -1,24 +1,27 @@
-
 import React, { useMemo } from 'react';
 import { useHR } from '../../../contexts/HRContext';
+import NotYetRead from './NotYetRead';
 import { useAuth, useFormatDate } from '../../../contexts/AuthContext';
-import { ApplicationStatus, formatReferralSource } from '../../../types';
-import EmptyState from '../../shared/ui/EmptyState';
-
-const getStatusChip = (status: ApplicationStatus) => {
-    if (status === ApplicationStatus.Hired || status === ApplicationStatus.Accepted) return 'bg-green-500/10 text-green-400 border-green-500/30';
-    if (status === ApplicationStatus.Rejected || status === ApplicationStatus.Withdrawn) return 'bg-red-500/10 text-red-400 border-red-500/30';
-    if (status === ApplicationStatus.Interviewing) return 'bg-purple-500/10 text-purple-400 border-purple-500/30';
-    if (status === ApplicationStatus.OnHold) return 'bg-slate-500/10 text-slate-400 border-slate-500/30';
-    if (status === ApplicationStatus.Offered) return 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30';
-    if (status === ApplicationStatus.Screening) return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
-    return 'bg-sky-500/10 text-sky-400 border-sky-500/30';
-};
+import { ApplicationStatus, formatReferralSource, type HydratedHRApplication, type HydratedHRInterview } from '../../../types';
+import { Chip, RowTable, type Column } from '../../shared/ui';
+import MemberChip from '../../shared/ui/surface/MemberChip';
+import { toChipData } from '../../../lib/memberChip';
+import { applicationTone } from './hrTones';
+import HrSection from './HrSection';
 
 const getDisplayName = formatReferralSource;
 
+type MyInterview = HydratedHRInterview & { context: string };
+
+/**
+ * The member's own applications and interviews, each on the kit RowTable; the same rows, columns and words as before. A phone
+ * draws each row as RowTable's two lines (the file over its status, the interview over its time); the opened date and the
+ * officer ride under the file there, the interviewer under the interview.
+ */
 const MyApplicationsTab: React.FC = () => {
-    const { hrApplicants, hrInterviews } = useHR();
+    const { hrApplicants, hrInterviews, hrRead } = useHR();
+    const appsRead = hrRead.applicants;
+    const interviewsRead = hrRead.applicants && hrRead.interviews;
     const { currentUser } = useAuth();
     const fmt = useFormatDate();
 
@@ -29,7 +32,7 @@ const MyApplicationsTab: React.FC = () => {
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }, [hrApplicants, currentUser]);
 
-    const myInterviews = useMemo(() => {
+    const myInterviews = useMemo<MyInterview[]>(() => {
         const myAppIds = new Set(myApplications.map(a => a.id));
         return hrInterviews
             .filter(int => myAppIds.has(int.applicationId))
@@ -40,181 +43,80 @@ const MyApplicationsTab: React.FC = () => {
             .sort((a, b) => new Date(a.scheduledAt || 0).getTime() - new Date(b.scheduledAt || 0).getTime());
     }, [myApplications, hrInterviews]);
 
+    const officer = (app: HydratedHRApplication) => (app.assignedRecruiter
+        ? <MemberChip userId={app.assignedRecruiter.id} person={toChipData(app.assignedRecruiter)} density="inline" />
+        : <span className="text-dim">Not assigned yet</span>);
+
+    const fileColumns: readonly Column<HydratedHRApplication>[] = [
+        {
+            key: 'file', header: 'File', width: 'minmax(0,2fr)', render: (app) => (
+                <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[13.5px] font-semibold text-ink">{getDisplayName(app.referralSource)}</span>
+                    <span className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-dim">REF: {app.id.substring(0, 8).toUpperCase()}</span>
+                    {/* A phone draws the file over its status: the opened date and the officer ride here. */}
+                    <span className="mt-1 flex min-w-0 items-center gap-2 text-[11.5px] text-mute sm:hidden" data-phone-line="">
+                        <span className="shrink-0 font-mono text-[10px] text-dim">{fmt(app.createdAt)}</span>
+                        <span className="min-w-0 truncate">{officer(app)}</span>
+                    </span>
+                </span>
+            ),
+        },
+        { key: 'opened', header: 'Opened', width: '150px', inRegion: false, render: (app) => <span className="font-mono text-xs text-mute">{fmt(app.createdAt)}</span> },
+        { key: 'officer', header: 'Case officer', width: 'minmax(0,1.4fr)', inRegion: false, render: officer },
+        { key: 'status', header: 'Status', width: '130px', align: 'end', render: (app) => <Chip tone={applicationTone(app.status as ApplicationStatus)} className="shrink-0">{app.status}</Chip> },
+    ];
+
+    const interviewColumns: readonly Column<MyInterview>[] = [
+        {
+            key: 'application', header: 'Application', width: 'minmax(0,2fr)', phone: true, render: (int) => (
+                <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-[13.5px] font-semibold text-ink">{int.context}</span>
+                    <span className="mt-0.5 truncate text-[11.5px] text-mute">{int.template.name}</span>
+                    {/* A phone draws the interview over its time: the interviewer rides here. */}
+                    <span className="mt-1 min-w-0 sm:hidden" data-phone-line="">
+                        <MemberChip userId={int.interviewer.id} person={toChipData(int.interviewer)} density="inline" className="min-w-0" />
+                    </span>
+                </span>
+            ),
+        },
+        { key: 'when', header: 'When', width: '170px', phone: true, render: (int) => <span className="font-mono text-xs font-bold text-accent">{fmt(int.scheduledAt)}</span> },
+        { key: 'interviewer', header: 'Interviewer', width: 'minmax(0,1.4fr)', inRegion: false, render: (int) => <MemberChip userId={int.interviewer.id} person={toChipData(int.interviewer)} density="inline" /> },
+    ];
+
     return (
-        <div className="space-y-6 animate-fade-in">
-            <div className="flex justify-between items-center">
-                <div>
-                    <h2 className="text-xl font-black text-white flex items-center gap-3 uppercase tracking-tight">
-                        <i className="fa-solid fa-file-signature text-emerald-300"></i>
-                        My Applications
-                    </h2>
-                    <p className="text-slate-400 text-sm mt-1">Status of your open case files, vetting requests, and job applications.</p>
-                </div>
+        <div className="space-y-6">
+            <div>
+                <h2 className="m-0 text-[15px] font-semibold text-ink">My applications</h2>
+                <p className="m-0 mt-1 text-[12.5px] text-mute">An application can't be changed once it is sent. Anything to add goes to your case officer.</p>
             </div>
 
-            <div className="bg-sky-500/5 border border-sky-500/20 p-4 rounded-xl flex items-start gap-3">
-                <i className="fa-solid fa-circle-info text-sky-300 mt-0.5"></i>
-                <div>
-                    <p className="text-sm text-sky-200 font-bold mb-1">Status Tracking Only</p>
-                    <p className="text-xs text-sky-200/70 leading-relaxed">
-                        This view is read-only. You cannot edit applications once submitted.
-                        If you need to provide additional information, please contact your assigned Case Officer via Discord.
-                    </p>
-                </div>
-            </div>
-
-            {/* Applications List */}
-            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/50 rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-white/5 bg-white/5 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-300">
-                        <i className="fa-solid fa-folder-open text-sm"></i>
-                    </div>
-                    <h3 className="font-bold text-white text-sm uppercase tracking-wider">Active Files</h3>
-                </div>
-
-                {myApplications.length > 0 ? (
-                    <>
-                        <table className="w-full text-left hidden md:table">
-                            <thead>
-                                <tr className="bg-slate-950/40 border-b border-slate-800 text-slate-500 text-[10px] uppercase tracking-widest font-black">
-                                    <th className="px-5 py-3">File / Context</th>
-                                    <th className="px-5 py-3">Date Opened</th>
-                                    <th className="px-5 py-3">Assigned Officer</th>
-                                    <th className="px-5 py-3 text-right">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-800">
-                                {myApplications.map(app => (
-                                    <tr key={app.id} className="hover:bg-slate-800/40 transition-colors">
-                                        <td className="px-5 py-3">
-                                            <p className="text-white font-bold text-sm">{getDisplayName(app.referralSource)}</p>
-                                            <p className="text-[10px] text-slate-500 font-mono mt-0.5 uppercase tracking-widest">REF: {app.id.substring(0, 8).toUpperCase()}</p>
-                                        </td>
-                                        <td className="px-5 py-3 text-xs text-slate-400 font-mono">{fmt(app.createdAt)}</td>
-                                        <td className="px-5 py-3 text-sm text-slate-300">
-                                            {app.assignedRecruiter ? (
-                                                <div className="flex items-center gap-2">
-                                                    <img src={app.assignedRecruiter.avatarUrl} className="h-5 w-5 rounded-full border border-slate-700 object-cover shrink-0" alt="" />
-                                                    <span>{app.assignedRecruiter.name}</span>
-                                                </div>
-                                            ) : <span className="italic text-slate-500">Pending Assignment</span>}
-                                        </td>
-                                        <td className="px-5 py-3 text-right">
-                                            <span className={`px-2.5 py-0.5 rounded-sm text-[10px] font-black uppercase tracking-wider border ${getStatusChip(app.status as ApplicationStatus)}`}>
-                                                {app.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        <div className="md:hidden divide-y divide-slate-800">
-                            {myApplications.map(app => (
-                                <div key={app.id} className="p-4 space-y-3">
-                                    <div className="flex justify-between items-start gap-3">
-                                        <div className="min-w-0">
-                                            <p className="text-white font-bold text-sm truncate">{getDisplayName(app.referralSource)}</p>
-                                            <p className="text-[10px] text-slate-500 font-mono mt-0.5 uppercase tracking-widest">REF: {app.id.substring(0, 8).toUpperCase()}</p>
-                                        </div>
-                                        <span className={`px-2.5 py-0.5 rounded-sm text-[10px] font-black uppercase tracking-wider border shrink-0 ${getStatusChip(app.status as ApplicationStatus)}`}>
-                                            {app.status}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between items-center text-xs gap-3">
-                                        <div className="text-slate-400 min-w-0">
-                                            {app.assignedRecruiter ? (
-                                                <div className="flex items-center gap-2">
-                                                    <img src={app.assignedRecruiter.avatarUrl} className="h-4 w-4 rounded-full border border-slate-700 object-cover shrink-0" alt="" />
-                                                    <span className="truncate">{app.assignedRecruiter.name}</span>
-                                                </div>
-                                            ) : <span className="italic text-slate-500">Pending</span>}
-                                        </div>
-                                        <span className="text-slate-500 font-mono text-[10px] shrink-0">{fmt(app.createdAt)}</span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </>
+            <HrSection id="my-applications-files" icon="fa-folder-open" title="Active files">
+                {myApplications.length === 0 && !appsRead ? (
+                    <NotYetRead what="Your applications" testId="my-applications-unread" />
                 ) : (
-                    <EmptyState
-                        icon="fa-folder-open"
-                        accent="emerald"
-                        heading="No applications yet"
-                        description="Your case files will appear here once you apply for a position or vetting begins."
-                        compact
+                    <RowTable<HydratedHRApplication>
+                        caption="Active files"
+                        columns={fileColumns}
+                        rows={myApplications}
+                        rowKey={(app) => app.id}
+                        emptyState="No applications yet"
                     />
                 )}
-            </div>
+            </HrSection>
 
-            {/* Interviews List */}
-            <div className="bg-slate-900/60 backdrop-blur-md border border-slate-700/50 rounded-xl overflow-hidden">
-                <div className="px-5 py-4 border-b border-white/5 bg-white/5 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-300">
-                        <i className="fa-solid fa-calendar-check text-sm"></i>
-                    </div>
-                    <h3 className="font-bold text-white text-sm uppercase tracking-wider">My Interviews</h3>
-                </div>
-
-                {myInterviews.length > 0 ? (
-                    <>
-                        <table className="w-full text-left hidden md:table">
-                            <thead>
-                                <tr className="bg-slate-950/40 border-b border-slate-800 text-slate-500 text-[10px] uppercase tracking-widest font-black">
-                                    <th className="px-5 py-3">Related Application</th>
-                                    <th className="px-5 py-3">Scheduled Time</th>
-                                    <th className="px-5 py-3">Interviewer</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-800">
-                                {myInterviews.map(int => (
-                                    <tr key={int.id} className="hover:bg-slate-800/40 transition-colors">
-                                        <td className="px-5 py-3">
-                                            <p className="text-white font-bold text-sm">{int.context}</p>
-                                            <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-widest">{int.template.name}</p>
-                                        </td>
-                                        <td className="px-5 py-3 text-xs text-emerald-300 font-mono font-bold">
-                                            {fmt(int.scheduledAt)}
-                                        </td>
-                                        <td className="px-5 py-3 text-sm text-slate-300">
-                                            <div className="flex items-center gap-2">
-                                                <img src={int.interviewer.avatarUrl} className="h-5 w-5 rounded-full border border-slate-700 object-cover shrink-0" alt="" />
-                                                <span>{int.interviewer.name}</span>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        <div className="md:hidden divide-y divide-slate-800">
-                            {myInterviews.map(int => (
-                                <div key={int.id} className="p-4 space-y-2">
-                                    <div>
-                                        <p className="text-white font-bold text-sm">{int.context}</p>
-                                        <p className="text-[10px] text-slate-500 mt-0.5 uppercase tracking-widest">{int.template.name}</p>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-3">
-                                        <p className="text-xs text-emerald-300 font-mono font-bold">{fmt(int.scheduledAt)}</p>
-                                        <div className="flex items-center gap-2 text-xs text-slate-300 min-w-0">
-                                            <img src={int.interviewer.avatarUrl} className="h-4 w-4 rounded-full border border-slate-700 object-cover shrink-0" alt="" />
-                                            <span className="truncate">{int.interviewer.name}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </>
+            <HrSection id="my-applications-interviews" icon="fa-calendar-check" title="My interviews">
+                {myInterviews.length === 0 && !interviewsRead ? (
+                    <NotYetRead what="Your interviews" testId="my-interviews-unread" />
                 ) : (
-                    <EmptyState
-                        icon="fa-calendar-xmark"
-                        accent="emerald"
-                        heading="No interviews scheduled"
-                        description="Interview invitations will appear here once a recruiter schedules you."
-                        compact
+                    <RowTable<MyInterview>
+                        caption="My interviews"
+                        columns={interviewColumns}
+                        rows={myInterviews}
+                        rowKey={(int) => int.id}
+                        emptyState="No interviews scheduled"
                     />
                 )}
-            </div>
+            </HrSection>
         </div>
     );
 };

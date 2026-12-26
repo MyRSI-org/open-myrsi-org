@@ -9,120 +9,59 @@ const ENCRYPTED_PREFIX = 'enc:';
 const IV_LENGTH = 16;
 const AUTH_TAG_LENGTH = 16;
 
-/** BAKED INTO EVERY EXISTING CIPHERTEXT. Changing it makes every stored secret on every
- *  existing deployment permanently unreadable. Never change it. */
-const SCRYPT_SALT = 'myrsi-org-secrets';
-
 /**
- * Derive a 32-byte key from a raw env secret using scrypt.
- * Cached per RAW STRING (not a single slot) so the current and previous keys can coexist
- * during a rotation, and so a test that mutates the env var is not served a stale key.
+ * Derive a 32-byte key from an env secret using scrypt. Cached per *raw value*:
+ * steady-state is a single derivation (scrypt is intentionally expensive), but a
+ * changed env var (key rotation, or tests) transparently re-derives.
  */
-const keyCache = new Map<string, Buffer>();
-function deriveKey(raw: string): Buffer {
-    const hit = keyCache.get(raw);
-    if (hit) return hit;
-    const k = scryptSync(raw, SCRYPT_SALT, 32);
-    keyCache.set(raw, k);
-    return k;
-}
+const KEY_SALT = 'myrsi-org-secrets';
 
-/**
- * The ENCRYPT key. Reads SECRETS_ENCRYPTION_KEY directly and is deliberately NOT "the first
- * entry of the decrypt ring": if it were, then with only SECRETS_ENCRYPTION_KEY_PREVIOUS set
- * the retired key would silently become the encrypt key. A decrypt-only key must never become
- * an encrypt key — that is what keeps encryptSecret fail-closed.
- */
-function getKey(): Buffer | null {
+let _primaryRaw: string | undefined;
+let _primaryKey: Buffer | null = null;
+function getPrimaryKey(): Buffer | null {
     const raw = process.env.SECRETS_ENCRYPTION_KEY;
-    return raw ? deriveKey(raw) : null;
-}
-
-/** Is a previous (decrypt-only) key configured? Single source of truth — callers outside this
- *  module must not read the env var themselves, or the ring and the health report can disagree
- *  (notably on the empty-string value a copied .env.example produces). */
-export function hasPreviousKey(): boolean {
-    return !!process.env.SECRETS_ENCRYPTION_KEY_PREVIOUS;
-}
-
-/**
- * The DECRYPT ring, current key first, each entry tagged with whether it is the current one.
- * Tagged rather than positional so `underCurrentKey` cannot silently mean "index 0" in a state
- * where index 0 is the previous key.
- *
- * Trial decryption is unambiguous here: AES-GCM's auth tag makes a wrong key fail `final()`
- * with probability 1 - 2^-128, so no key identifier is needed in the envelope — which is why
- * rotation requires no ciphertext format change and stays readable by an older build.
- */
-function getKeyring(): Array<{ key: Buffer; isCurrent: boolean }> {
-    const cur = process.env.SECRETS_ENCRYPTION_KEY;
-    const prev = process.env.SECRETS_ENCRYPTION_KEY_PREVIOUS;
-    const ring: Array<{ key: Buffer; isCurrent: boolean }> = [];
-    if (cur) ring.push({ key: deriveKey(cur), isCurrent: true });
-    // Identical values are ONE key, not two — an operator who sets both to the same string
-    // should not get a ring that reports rotation as pending forever.
-    if (prev && prev !== cur) ring.push({ key: deriveKey(prev), isCurrent: false });
-    return ring;
-}
-
-export type DecryptProbe =
-    | { ok: true; plaintext: string; underCurrentKey: boolean }
-    | { ok: false; reason: 'no_key' | 'undecryptable' };
-
-/**
- * Decrypt against every configured key. NEVER throws — including on a non-string input, which
- * the rotation pass can hand it because it walks raw jsonb values rather than pre-guarded
- * strings. Returns the plaintext, so it is for the rotation pass and for lib/db/starcomms.ts (a
- * polled read, where decryptSecret would log an error on every poll). Anything that only needs to
- * know WHICH key a value is under must use probeSecretKeyState instead.
- */
-export function tryDecryptSecret(value: string): DecryptProbe {
-    if (typeof value !== 'string' || !value) return { ok: true, plaintext: value, underCurrentKey: true };
-    if (!value.startsWith(ENCRYPTED_PREFIX)) return { ok: true, plaintext: value, underCurrentKey: true };
-    const ring = getKeyring();
-    if (ring.length === 0) return { ok: false, reason: 'no_key' };
-    const payload = value.slice(ENCRYPTED_PREFIX.length);
-    const [ivB64, tagB64, dataB64] = payload.split(':');
-    for (const entry of ring) {
-        try {
-            const decipher = createDecipheriv(ALGORITHM, entry.key, Buffer.from(ivB64, 'base64'), { authTagLength: AUTH_TAG_LENGTH });
-            decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
-            const out = Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]);
-            return { ok: true, plaintext: out.toString('utf8'), underCurrentKey: entry.isCurrent };
-        } catch { /* wrong key — the auth tag says so; try the next one */ }
+    if (raw !== _primaryRaw) {
+        _primaryRaw = raw;
+        _primaryKey = raw ? scryptSync(raw, KEY_SALT, 32) : null;
     }
-    return { ok: false, reason: 'undecryptable' };
+    return _primaryKey;
 }
 
-export type SecretKeyState = 'plaintext' | 'current' | 'previous' | 'undecryptable' | 'no_key';
-
 /**
- * Which key is a stored value under? Discards the decrypted bytes immediately and returns only
- * the discriminator, so the health check can report rotation progress without ever
- * materialising a live credential — a read path that has never pulled secrets into memory and
- * must not start.
+ * Optional previous key, consulted ONLY when decrypting. Set SECRETS_ENCRYPTION_KEY_OLD
+ * during a key rotation so values written with the old key still read while they are
+ * migrated to the new key (see reencryptOrgSecrets). New values are ALWAYS encrypted
+ * with the primary key.
  */
-export function probeSecretKeyState(value: unknown): SecretKeyState {
-    if (typeof value !== 'string' || !value || !value.startsWith(ENCRYPTED_PREFIX)) return 'plaintext';
-    const probe = tryDecryptSecret(value);
-    if (!probe.ok) return probe.reason === 'no_key' ? 'no_key' : 'undecryptable';
-    return probe.underCurrentKey ? 'current' : 'previous';
+let _oldRaw: string | undefined;
+let _oldKey: Buffer | null = null;
+function getOldKey(): Buffer | null {
+    // 15.x called it SECRETS_ENCRYPTION_KEY_PREVIOUS.
+    const raw = process.env.SECRETS_ENCRYPTION_KEY_OLD || process.env.SECRETS_ENCRYPTION_KEY_PREVIOUS;
+    if (raw !== _oldRaw) {
+        _oldRaw = raw;
+        _oldKey = raw ? scryptSync(raw, KEY_SALT, 32) : null;
+    }
+    return _oldKey;
+}
+
+/** Whether a rotation fallback key is currently configured. */
+export function hasOldKey(): boolean {
+    return getOldKey() !== null;
 }
 
 /**
  * Encrypt a plaintext string. Returns prefixed ciphertext string.
- * If no encryption key is configured, returns the plaintext unchanged.
+ * FAILS CLOSED: throws if SECRETS_ENCRYPTION_KEY is not configured rather than
+ * silently persisting the secret as plaintext. server.ts requires the key at
+ * boot (production), so in a correctly-configured deploy this throw is
+ * unreachable — it exists to make a misconfig loud instead of silent.
+ * (Empty input is passed through — there's nothing to protect.)
  */
 export function encryptSecret(plaintext: string): string {
     if (!plaintext) return plaintext;
-    const key = getKey();
-    // Fail closed: refuse to "encrypt" without a key rather than storing the
-    // admin-entered secret (Discord bot token, LiveKit/Gemini keys) in cleartext.
-    // The server requires SECRETS_ENCRYPTION_KEY at boot in production
-    // (server.ts), so this only trips on a misconfigured/dev instance.
-    if (!key) {
-        throw new Error('Cannot store secret: SECRETS_ENCRYPTION_KEY is not configured (encryption-at-rest is required).');
-    }
+    const key = getPrimaryKey();
+    if (!key) throw new Error('SECRETS_ENCRYPTION_KEY is not configured. Refusing to store a secret in plaintext.');
 
     const iv = randomBytes(IV_LENGTH);
     const cipher = createCipheriv(ALGORITHM, key, iv);
@@ -133,51 +72,127 @@ export function encryptSecret(plaintext: string): string {
     return `${ENCRYPTED_PREFIX}${iv.toString('base64')}:${authTag.toString('base64')}:${encrypted.toString('base64')}`;
 }
 
+/** One `enc:` value opened with one key. Throws on the wrong key or a corrupt value (GCM's tag). */
+function openWith(key: Buffer, value: string): string {
+    const [ivB64, tagB64, dataB64] = value.slice(ENCRYPTED_PREFIX.length).split(':');
+    const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(ivB64, 'base64'));
+    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+    return Buffer.concat([decipher.update(Buffer.from(dataB64, 'base64')), decipher.final()]).toString('utf8');
+}
+
+/** Is this stored value ciphertext (ours, by its prefix)? */
+export function isCiphertext(value: string): boolean {
+    return value.startsWith(ENCRYPTED_PREFIX);
+}
+
+/** The whole shape encryptSecret writes: `enc:`, a 16-byte IV, a 16-byte tag and a non-empty body, each in base64. Free text that
+ *  merely begins `enc:` does not have it. */
+const CIPHERTEXT_SHAPE = /^enc:[A-Za-z0-9+/]{22}==:[A-Za-z0-9+/]{22}==:(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$/;
+export function hasCiphertextShape(value: string): boolean {
+    return CIPHERTEXT_SHAPE.test(value);
+}
+
+/** Does the CURRENT key alone open this stored value? A plaintext value, or one only the old key opens, does not. */
+export function isUnderCurrentKey(value: string): boolean {
+    const key = getPrimaryKey();
+    if (!key || !isCiphertext(value)) return false;
+    try {
+        openWith(key, value);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Decrypt an encrypted string. Handles both encrypted (prefixed) and plaintext values.
- * If no encryption key is configured, returns the value unchanged.
+ * Plaintext (non-`enc:`) values pass through unchanged. FAILS CLOSED: an `enc:`
+ * value with no key configured throws rather than returning the raw ciphertext —
+ * a missing key for an encrypted value is a misconfig, and silently handing the
+ * blob downstream (Discord/LiveKit/etc.) just fails confusingly far from the cause.
  */
 export function decryptSecret(value: string): string {
     if (!value) return value;
     if (!value.startsWith(ENCRYPTED_PREFIX)) return value; // Plaintext passthrough
 
-    const probe = tryDecryptSecret(value);
-    if (probe.ok) return probe.plaintext;
-
-    if (probe.reason === 'no_key') {
-        log.warn('encrypted value found but SECRETS_ENCRYPTION_KEY is not set, returning raw value');
-        return value;
+    // Try the current key first, then the rotation fallback (if configured). GCM's
+    // auth tag makes a wrong key fail cleanly, so trying both is safe.
+    const keys = [getPrimaryKey(), getOldKey()].filter((k): k is Buffer => k !== null);
+    if (keys.length === 0) {
+        // Fail closed — symmetric with encryptSecret and the key-mismatch path below.
+        // server.ts requires the key at boot in production, so this throw is a
+        // misconfig guard (dev/non-prod pointed at encrypted data, key removed
+        // without re-entry), not a normal code path.
+        log.error('encrypted value found but SECRETS_ENCRYPTION_KEY is not configured');
+        throw new Error('Encrypted secret found but SECRETS_ENCRYPTION_KEY is not configured.');
     }
 
-    // Throw rather than returning ciphertext — silent fallback would hand the encrypted blob
-    // to downstream callers (Discord API, LiveKit, etc.) where it fails in a confusing way far
-    // from the root cause. It is also what stops a read-decrypt-merge-encrypt write path
-    // persisting an empty string over a live credential. Most common cause: the key was
-    // changed without carrying the old one across.
-    log.error('decryption failed under every configured key');
-    throw new Error('Failed to decrypt stored secret (key mismatch or corrupted ciphertext). If you changed SECRETS_ENCRYPTION_KEY, set SECRETS_ENCRYPTION_KEY_PREVIOUS to the old value and restart.');
+    let lastErr: unknown;
+    for (const key of keys) {
+        try {
+            return openWith(key, value);
+        } catch (e) {
+            lastErr = e;
+        }
+    }
+    // Throw rather than returning ciphertext — silent fallback would hand the
+    // encrypted blob to downstream callers (Discord API, LiveKit, etc.) where it
+    // fails in a confusing way far from the root cause. Most common cause: a
+    // SECRETS_ENCRYPTION_KEY mismatch (and, during a rotation, the value matching
+    // neither SECRETS_ENCRYPTION_KEY nor SECRETS_ENCRYPTION_KEY_OLD).
+    log.error('decryption failed with all configured keys', { err: lastErr });
+    throw new Error('Failed to decrypt stored secret (key mismatch or corrupted ciphertext).');
 }
 
-// maskSecret / maskConfigSecrets were removed — they had no callers. Settings sent
-// to the browser are never decrypted and masked; stripSecrets (api/query.ts) sends
-// presence flags only. Don't add a decrypt-then-mask path that would pull live
-// credentials into a response.
+/**
+ * Mask a secret value for safe display.
+ * Returns a hint showing the last 4 characters prefixed with bullets, or null if empty.
+ * Example: "sk_abc123xyz" → "••••3xyz"
+ */
+export function maskSecret(value: string | undefined | null): string | null {
+    if (!value || typeof value !== 'string') return null;
+    // Don't mask already-encrypted values that weren't decrypted
+    if (value.startsWith(ENCRYPTED_PREFIX)) return null;
+    const visibleChars = Math.min(4, value.length);
+    return '••••' + value.slice(-visibleChars);
+}
 
-/** List of sensitive field names within config JSONB objects.
- *
- *  CAUTION for anything that iterates this table generically (e.g. the rotation pass):
- *  `aiConfig` is DECLARED BUT DEAD. encryptConfigSecrets/decryptConfigSecrets are only ever
- *  called with 'discordConfig', 'radioConfig' and 'starCommsConfig'; updateAIConfig stores the Gemini key in its
- *  own row instead, and lib/secrets.ts reads aiConfig.apiKey WITHOUT decrypting. So nothing
- *  writes it encrypted, and anything that "helpfully" encrypts it would start handing a raw
- *  `enc:…` blob to the Gemini API. Never opportunistically encrypt a value found here —
- *  re-encrypt only what already carries the `enc:` prefix. */
+/**
+ * Replace sensitive fields in a config object with masked hints.
+ * Returns an object with the same shape but sensitive values replaced with
+ * `{ configured: true, hint: "••••xxxx" }`.
+ * Non-sensitive fields are left as-is.
+ */
+export function maskConfigSecrets(key: string, config: any): any {
+    if (!config || typeof config !== 'object') return config;
+    const fields = SENSITIVE_FIELDS[key];
+    if (!fields) return config;
+
+    const result = { ...config };
+    for (const field of fields) {
+        if (result[field] && typeof result[field] === 'string') {
+            result[field] = { configured: true, hint: maskSecret(result[field]) };
+        }
+    }
+    return result;
+}
+
+/** List of sensitive field names within config JSONB objects */
 export const SENSITIVE_FIELDS: Record<string, string[]> = {
     discordConfig: ['clientSecret', 'botToken'],
     radioConfig: ['apiKey', 'apiSecret'],
-    starCommsConfig: ['apiKey'],
     aiConfig: ['apiKey'],
+    // Star Comms Owner API key (scok_…) — privileged/destructive; encrypted at
+    // rest like LiveKit creds. baseUrl is non-secret (validated, not encrypted).
+    starCommsConfig: ['apiKey'],
 };
+
+/** Settings rows whose WHOLE value is one secret string (older rows hold an object; its `enc:` fields count too). */
+export const SENSITIVE_STRING_KEYS: readonly string[] = ['geminiKey', 'uexKey'];
+
+/** Every settings key that can hold ciphertext: what a key rotation reads (lib/db/secretRotation.ts). Derived, so a config blob
+ *  added to SENSITIVE_FIELDS is rotated without anyone remembering to. */
+export const ENCRYPTED_SETTINGS_KEYS: readonly string[] = Object.freeze([...Object.keys(SENSITIVE_FIELDS), ...SENSITIVE_STRING_KEYS]);
 
 /**
  * Encrypt sensitive fields within a config object before writing to DB.
@@ -195,6 +210,26 @@ export function encryptConfigSecrets(key: string, config: any): any {
         }
     }
     return result;
+}
+
+/**
+ * A stored config object for a change to it. A secret this encryption key does not open is set apart as it is stored: it can be replaced
+ * or taken out, the others can be saved, and it is not lost if the old encryption key comes back.
+ */
+export function openConfigSecrets(key: string, stored: unknown): { opened: Record<string, unknown>; unopened: Record<string, unknown> } {
+    const opened: Record<string, unknown> = stored !== null && typeof stored === 'object' && !Array.isArray(stored) ? { ...stored } : {};
+    const unopened: Record<string, unknown> = {};
+    for (const field of SENSITIVE_FIELDS[key] ?? []) {
+        const value = opened[field];
+        if (typeof value !== 'string' || !isCiphertext(value)) continue;
+        try {
+            opened[field] = decryptSecret(value);
+        } catch {
+            unopened[field] = value;
+            delete opened[field];
+        }
+    }
+    return { opened, unopened };
 }
 
 /**

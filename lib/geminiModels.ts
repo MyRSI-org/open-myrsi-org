@@ -8,8 +8,7 @@
 // "%2e%2e/batches/x:cancel#" makes the server POST, with the org's API key, to other Gemini API
 // endpoints. Only the exact ids below are ever stored or sent.
 //
-// Sources (checked 2026-12-09): https://aistudio.google.com/docs/models, /docs/deprecations and
-// /docs/changelog. Adding a model is a code change: append it here with its exact id.
+// Adding a model is a code change: append it here with its exact id.
 
 export interface GeminiModelOption {
     /** The exact model code the API expects. */
@@ -39,7 +38,7 @@ export const DEFAULT_GEMINI_MODEL_NAME: string = DEFAULT_MODEL.name;
 
 /**
  * Retired ids an older install may have saved, and the listed model each one now uses. Where
- * Google routes the old id, this matches its routing (since 2026-12-01: gemini-2.5-flash to
+ * Google routes the old id, this matches its routing (gemini-2.5-flash to
  * gemini-3.5-flash-lite, gemini-2.5-pro to gemini-3.8-flash). gemini-2.5-flash-lite is not
  * retired, but new Google projects can't call it, so it moves to the default too.
  */

@@ -36,12 +36,12 @@ const TXLevelMeter: React.FC<TXLevelMeterProps> = ({
         // First 60% green, next 20% amber, top 20% red.
         const greenCut = Math.floor(segments * 0.6);
         const amberCut = Math.floor(segments * 0.8);
-        if (i < greenCut) return 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.7)]';
-        if (i < amberCut) return 'bg-amber-400 shadow-[0_0_4px_rgba(251,191,36,0.7)]';
-        return 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.7)]';
+        if (i < greenCut) return 'bg-ok shadow-[0_0_4px_var(--sf-ok)]';
+        if (i < amberCut) return 'bg-warn shadow-[0_0_4px_var(--sf-warn)]';
+        return 'bg-risk shadow-[0_0_4px_var(--sf-risk)]';
     };
 
-    const offClass = 'bg-slate-800 border border-slate-700/50';
+    const offClass = 'bg-well border border-line';
 
     const isHorizontal = orientation === 'horizontal';
     const containerCls = isHorizontal
@@ -67,7 +67,7 @@ const TXLevelMeter: React.FC<TXLevelMeterProps> = ({
         <div className={`flex items-center gap-2 ${className}`}>
             {label && (
                 <span
-                    className={`text-[9px] font-black uppercase tracking-widest shrink-0 ${active ? 'text-green-400' : 'text-slate-600'}`}
+                    className={`font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] shrink-0 ${active ? 'text-ok' : 'text-dim'}`}
                 >
                     {label}
                 </span>

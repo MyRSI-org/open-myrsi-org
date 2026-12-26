@@ -1,16 +1,5 @@
 import { IntelThreatLevel, IntelSubjectType } from '../../../types';
-import type { AccentKey } from '../../shared/ui/accents';
 import { formatUserDateTime, type FormatPrefs } from '../../../lib/time';
-
-export const threatAccent = (level: IntelThreatLevel | string | null | undefined): AccentKey => {
-    switch (level) {
-        case IntelThreatLevel.Critical: return 'red';
-        case IntelThreatLevel.High: return 'orange';
-        case IntelThreatLevel.Medium: return 'amber';
-        case IntelThreatLevel.Low: return 'emerald';
-        default: return 'slate';
-    }
-};
 
 export const threatIcon = (level: IntelThreatLevel | string | null | undefined): string => {
     switch (level) {
@@ -35,7 +24,9 @@ export const subjectIcon = (t: IntelSubjectType | string | null | undefined): st
     t === IntelSubjectType.Organization ? 'fa-building' : 'fa-user';
 
 export const subjectLabel = (t: IntelSubjectType | string | null | undefined): string =>
-    t === IntelSubjectType.Organization ? 'Organization' : 'Individual';
+    t === IntelSubjectType.Organization ? 'Organisation' : 'Individual';
+
+/* ── Time helpers ─────────────────────────────────────────────────────────── */
 
 export const timeAgoShort = (iso: string | null | undefined): string => {
     if (!iso) return '';
@@ -56,13 +47,16 @@ export const timeAgoShort = (iso: string | null | undefined): string => {
 
 /**
  * Renders a stored ISO timestamp using the viewer's preferred format + zone.
- * Pass `fmt.prefs` from `useFormatDate()` for per-viewer formatting; omit it to
- * fall back to the browser zone + the `compact_12h` default preset.
+ * Pass `fmt.prefs` from `useFormatDate()` at the call site so each viewer
+ * gets their own formatting; omit prefs and you'll fall back to the browser
+ * zone + the `compact_12h` default preset.
  */
 export const formatDateCompact = (iso: string | null | undefined, prefs?: FormatPrefs): string => {
     if (!iso) return 'N/A';
     return formatUserDateTime(iso, prefs);
 };
+
+/* ── AI error humanisation ────────────────────────────────────────────────── */
 
 export interface HumanisedAiError {
     title: string;

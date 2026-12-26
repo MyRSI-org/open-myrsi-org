@@ -1,34 +1,54 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useData } from '../../../../contexts/DataContext';
 import { useWarehouse } from '../../../../contexts/WarehouseContext';
-import WindowFrame from '../../../layout/WindowFrame';
 import CatalogSearchCombobox, { ComboboxItem } from '../../../ui/CatalogSearchCombobox';
 import { useNotification } from '../../../../contexts/NotificationContext';
+import { activePlaces } from '../../../../contexts/QuartermasterContext';
+import type { QmLocation } from '../../../../types';
+import { ActionButton, Field, Modal, Select, TextArea, TextInput, refusalWords } from '../../../shared/ui';
+import { STOCK_NOTES_MAX } from '../../../../lib/logistics/rules';
+import { useDiscardQuestion } from '../../../shared/useDiscardQuestion';
 
 interface Props {
     isOpen: boolean;
+    /** The org's places. Archived ones are never offered. */
+    locations: QmLocation[];
+    /** The viewer may read the org's places; without it none held says nothing about the org. */
+    canViewPlaces?: boolean;
+    /** True until the place list has loaded. */
+    locationsLoading?: boolean;
+    /** True when the place list failed to load, so an empty list says nothing about the org. */
+    locationsFailed?: boolean;
+    /** Reloads the place list after a failed load. */
+    onRetryLocations?: () => Promise<void> | void;
     onClose: () => void;
     onSubmitted: () => void;
 }
 
-interface QmLocationOption {
-    id: number;
-    name: string;
-}
-
-export default function WhStockCreateDialog({ isOpen, onClose, onSubmitted }: Props) {
+export default function WhStockCreateDialog({ isOpen, locations: allLocations, canViewPlaces = true, locationsLoading = false, locationsFailed = false, onRetryLocations, onClose, onSubmitted }: Props) {
     const { rpcAction } = useData();
     const { warehouseCatalog } = useWarehouse();
     const { addToast } = useNotification();
 
-    const [locations, setLocations] = useState<QmLocationOption[]>([]);
-    const [locationsLoading, setLocationsLoading] = useState(false);
+    // Stock can only be placed at an active place; the server refuses an archived one.
+    const locations = useMemo(() => activePlaces(allLocations), [allLocations]);
+
+    const [retryingLocations, setRetryingLocations] = useState(false);
+    const retryLocations = async () => {
+        if (!onRetryLocations) return;
+        setRetryingLocations(true);
+        try {
+            await onRetryLocations();
+        } finally {
+            setRetryingLocations(false);
+        }
+    };
 
     const [selectedCommodity, setSelectedCommodity] = useState<ComboboxItem | null>(null);
 
     // Surface the org's existing custom catalog as defaults so admins don't
     // have to type to discover what's already there. Archived rows are
-    // excluded — they shouldn't seed new stock placements.
+    // excluded; they shouldn't seed new stock placements.
     const customCatalogDefaults = useMemo<ComboboxItem[]>(() => (
         (warehouseCatalog || [])
             .filter((c) => !c.archivedAt)
@@ -44,8 +64,30 @@ export default function WhStockCreateDialog({ isOpen, onClose, onSubmitted }: Pr
     const [notes, setNotes] = useState('');
     const [qualityLabel, setQualityLabel] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    // The line this dialog tried to add to and what it held before, when the try got no answer: it may have landed.
+    const [tried, setTried] = useState<{ id: number; before: number } | null>(null);
+    const confirmDiscard = useDiscardQuestion();
 
-    // Lock the quality field when an existing custom commodity is picked —
+    // Reset all form fields the moment the dialog transitions to open. Done as a
+    // during-render previous-value sync (not an effect) so it's behavior-equivalent
+    // without a cascading render.
+    const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+    if (isOpen !== prevIsOpen) {
+        setPrevIsOpen(isOpen);
+        if (isOpen) {
+            setSelectedCommodity(null);
+            setLocationId('');
+            setInitialQty('');
+            setNotes('');
+            setQualityLabel('');
+            setSubmitting(false);
+            setRefusal(null);
+            setTried(null);
+        }
+    }
+
+    // Lock the quality field when an existing custom commodity is picked.
     // its quality is a property of the catalog row itself and changing it
     // requires the dedicated Edit Commodity flow (warehouse:admin).
     const lockedCustom = selectedCommodity?.source === 'custom'
@@ -53,11 +95,18 @@ export default function WhStockCreateDialog({ isOpen, onClose, onSubmitted }: Pr
         : null;
     const qualityLocked = !!lockedCustom;
 
-    // When a custom commodity is picked the quality is owned by its catalog row,
-    // so show that value (read-only) instead of the user-typed state. Derived
-    // during render — the field is disabled while locked and `qualityLabel` is
-    // not sent for custom rows (see handleSubmit), so this preserves behavior.
-    const displayedQuality = lockedCustom ? (lockedCustom.qualityLabel || '') : qualityLabel;
+    // Mirror the picked catalog row's quality so the displayed value matches.
+    // Done as a during-render previous-value sync (not an effect) keyed on the
+    // locked row's quality; while locked the input is disabled, so this is the
+    // only writer and stays behavior-equivalent to the prior effect.
+    const lockedQuality = lockedCustom ? (lockedCustom.qualityLabel || '') : null;
+    const [prevLockedQuality, setPrevLockedQuality] = useState(lockedQuality);
+    if (lockedQuality !== prevLockedQuality) {
+        setPrevLockedQuality(lockedQuality);
+        if (lockedQuality !== null) {
+            setQualityLabel(lockedQuality);
+        }
+    }
 
     const qualitySuggestions = useMemo(() => {
         const name = selectedCommodity?.name?.split(' · ')[0]?.trim();
@@ -69,184 +118,167 @@ export default function WhStockCreateDialog({ isOpen, onClose, onSubmitted }: Pr
         ));
     }, [warehouseCatalog, selectedCommodity]);
 
-    // Reset all user-editable form fields on the dialog's closed→open transition.
-    // Done during render via a prevIsOpen tracker (React re-renders before paint,
-    // so it is behavior-equivalent to the old open-reset effect) instead of a
-    // synchronous setState inside the effect. The async locations fetch (which
-    // owns locationsLoading on its async path) stays in the effect below; the
-    // synchronous setLocationsLoading(true) moves here so the effect carries no
-    // synchronous set.
-    const [prevIsOpen, setPrevIsOpen] = useState(false);
-    if (isOpen && !prevIsOpen) {
-        setPrevIsOpen(true);
-        setSelectedCommodity(null);
-        setLocationId('');
-        setInitialQty('');
-        setNotes('');
-        setQualityLabel('');
-        setSubmitting(false);
-        setLocationsLoading(true);
-    } else if (!isOpen && prevIsOpen) {
-        setPrevIsOpen(false);
-    }
-
-    useEffect(() => {
-        if (isOpen) {
-            // Kick off the locations fetch on open. The loading flag was already
-            // flipped true in the render-time open-reset above; only the async
-            // result handlers (not flagged) set state here.
-            rpcAction('warehouse:list_locations', {})
-                .then((rows: any[]) => setLocations(Array.isArray(rows) ? rows : []))
-                .catch((err: any) => {
-                    addToast('Could not load locations',
-                        <i className="fa-solid fa-xmark" />,
-                        'bg-red-500/10 text-red-400 border-red-500/50',
-                        { description: err?.message });
-                    setLocations([]);
-                })
-                .finally(() => setLocationsLoading(false));
-        }
-    }, [isOpen, rpcAction, addToast]);
-
     if (!isOpen) return null;
 
     const qtyNum = initialQty.trim() ? parseInt(initialQty, 10) : 0;
     let validationError: string | null = null;
     if (!selectedCommodity) validationError = 'Pick a commodity.';
-    else if (!locationId) validationError = 'Pick a location.';
+    else if (!locationId) validationError = 'Pick a place.';
     else if (initialQty.trim() && (!Number.isFinite(qtyNum) || qtyNum < 0)) validationError = 'Initial quantity must be zero or positive.';
 
     const handleSubmit = async () => {
         if (validationError || !selectedCommodity) return;
         setSubmitting(true);
+        setRefusal(null);
         try {
             const stock = await rpcAction('warehouse:create_stock', {
                 catalogId: selectedCommodity.id,
                 source: selectedCommodity.source === 'platform' ? 'platform' : 'custom',
                 locationId,
                 notes: notes.trim() || undefined,
-                // Only meaningful when source='platform' — server ignores it otherwise.
+                // Only meaningful when source='platform'; server ignores it otherwise.
                 qualityLabel: selectedCommodity.source === 'platform' ? (qualityLabel.trim() || null) : null,
             });
-            if (qtyNum > 0 && stock?.id) {
-                await rpcAction('warehouse:adjust_stock', {
-                    stockId: stock.id, delta: qtyNum, reason: 'initial',
-                    notes: 'Initial stock seed',
+            // The place already kept this commodity: that line's own note stands.
+            const noteLost = Boolean(stock?.consolidated) && notes.trim() !== '' && notes.trim() !== (stock.notes ?? '').trim();
+            if (qtyNum > 0 && tried && tried.id === stock?.id && tried.before !== stock.quantityOnHand) {
+                // Moved since the try that got no answer: never added a second time.
+                addToast(`That line now holds ${Number(stock.quantityOnHand).toLocaleString('en-GB')}`, null, '', {
+                    variant: 'warning', description: `Your first try may have gone through, so nothing more was added. Check the line.${noteLost ? ' Your note was not saved.' : ''}`,
                 });
+                onSubmitted();
+                onClose();
+                return;
             }
-            addToast('Stock created',
-                <i className="fa-solid fa-check" />,
-                'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
+            if (qtyNum > 0 && stock?.id) {
+                setTried({ id: stock.id, before: stock.quantityOnHand });
+                await rpcAction('warehouse:adjust_stock', stock.consolidated
+                    ? { stockId: stock.id, delta: qtyNum, reason: 'restock' }
+                    : { stockId: stock.id, delta: qtyNum, reason: 'initial', notes: 'Initial stock seed' });
+            }
+            if (stock?.consolidated) {
+                addToast(qtyNum > 0 ? 'Added to the line already there' : 'That line is already there', null, '', {
+                    variant: qtyNum > 0 && !noteLost ? 'success' : 'warning',
+                    description: [
+                        qtyNum > 0 ? null : 'This place already keeps that commodity. Nothing was added.',
+                        noteLost ? 'Your note was not saved.' : null,
+                    ].filter(Boolean).join(' ') || undefined,
+                });
+            } else {
+                addToast('Stock created',
+                    <i className="fa-solid fa-check" />,
+                    'bg-ok/10 text-ok border-ok/50');
+            }
             onSubmitted();
             onClose();
         } catch (err: any) {
-            addToast('Could not create stock',
-                <i className="fa-solid fa-xmark" />,
-                'bg-red-500/10 text-red-400 border-red-500/50',
-                { description: err?.message });
+            setRefusal(refusalWords(err, 'Could not create the stock. Try again.'));
         } finally {
             setSubmitting(false);
         }
     };
 
+    // Esc, the backdrop and the X ask before dropping what was typed.
+    const dirty = notes.trim() !== '' || initialQty !== '' || selectedCommodity !== null;
+
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Place a commodity at a location"
-            subtitle="New Stock Row"
-            icon="fa-solid fa-warehouse"
-            color="sky"
-            width="max-w-lg"
-        >
-            <div className="flex flex-col h-full">
-                <div className="p-6 space-y-5 overflow-y-auto custom-scrollbar flex-1">
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Commodity</label>
-                        <CatalogSearchCombobox
-                            rpcName="warehouse:search_catalog"
-                            value={selectedCommodity}
-                            onChange={setSelectedCommodity}
-                            initialScope="both"
-                            showScopeToggle
-                            placeholder="Search org and platform commodities…"
-                            helpText="Your org's commodities appear by default; type to also search the platform catalog. Picking a platform commodity adds it to your catalog automatically."
-                            defaultItems={customCatalogDefaults}
-                            defaultItemsLabel="Your org commodities"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">
-                            Quality label {qualityLocked ? '' : '(optional)'}
-                        </label>
-                        <input
-                            type="text"
-                            list="wh-stock-quality-suggestions"
-                            value={displayedQuality}
-                            onChange={(e) => setQualityLabel(e.target.value)}
-                            disabled={qualityLocked || !selectedCommodity}
-                            placeholder="500-600"
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-2 focus:ring-sky-500 outline-hidden disabled:opacity-50"
-                        />
-                        {qualitySuggestions.length > 0 && (
-                            <datalist id="wh-stock-quality-suggestions">
-                                {qualitySuggestions.map((q) => <option key={q} value={q} />)}
-                            </datalist>
-                        )}
-                        <p className="text-[10px] text-slate-500 mt-1 font-mono uppercase tracking-widest">
-                            {qualityLocked
-                                ? 'Locked to this commodity’s catalog row — use Edit Commodity on the stock card to change it.'
-                                : selectedCommodity
-                                    ? 'Free-text — pick a banding scheme that fits your org.'
-                                    : 'Pick a commodity first to set its quality.'}
-                        </p>
-                    </div>
-
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Location</label>
-                        <select value={locationId} onChange={(e) => setLocationId(e.target.value ? Number(e.target.value) : '')}
-                            disabled={locationsLoading}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:ring-2 focus:ring-sky-500 outline-hidden disabled:opacity-50">
-                            <option value="">{locationsLoading ? 'Loading…' : 'Select…'}</option>
-                            {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                        </select>
-                        {!locationsLoading && locations.length === 0 && (
-                            <p className="text-[11px] text-amber-300 mt-1">No locations exist yet — open the Locations tab to add one.</p>
-                        )}
-                    </div>
-
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Initial quantity (optional)</label>
-                        <input type="number" min={0} value={initialQty} onChange={(e) => setInitialQty(e.target.value)} placeholder="0"
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-base font-mono text-white focus:ring-2 focus:ring-sky-500 outline-hidden" />
-                        <p className="text-[10px] text-slate-500 mt-1 font-mono uppercase tracking-widest">Records as an "initial" movement.</p>
-                    </div>
-
-                    <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] mb-2">Notes (optional)</label>
-                        <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-600 focus:ring-2 focus:ring-sky-500 outline-hidden resize-none" />
-                    </div>
-
+            busy={submitting}
+            dirty={dirty}
+            confirmDiscard={confirmDiscard}
+            refusal={refusal}
+            eyebrow="New stock row"
+            title="Add stock at a place"
+            footer={(
+                <>
                     {validationError && (
-                        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-                            <i className="fa-solid fa-triangle-exclamation mr-2" />{validationError}
-                        </div>
+                        <p className="mr-auto self-center text-[12px] text-mute">{validationError}</p>
                     )}
-                </div>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={submitting}>Cancel</ActionButton>
+                    <ActionButton onClick={() => { void handleSubmit(); }} loading={submitting} disabled={submitting || !!validationError}>
+                        Create
+                    </ActionButton>
+                </>
+            )}
+        >
+            <div className="flex flex-col gap-4">
+                <Field label="Commodity" control={false}>
+                    <CatalogSearchCombobox
+                        rpcName="warehouse:search_catalog"
+                        value={selectedCommodity}
+                        onChange={setSelectedCommodity}
+                        initialScope="both"
+                        showScopeToggle
+                        placeholder="Search the org's and the game's commodities"
+                        helpText="Your org's commodities show first; type to search the game's too. A commodity of the game you pick joins your catalogue."
+                        defaultItems={customCatalogDefaults}
+                        defaultItemsLabel="Your org commodities"
+                        openOnFocus={false}
+                    />
+                </Field>
 
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex justify-end gap-3 rounded-b-xl">
-                    <button onClick={onClose} disabled={submitting}
-                        className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-colors disabled:opacity-50">
-                        Cancel
-                    </button>
-                    <button onClick={handleSubmit} disabled={submitting || !!validationError}
-                        className="flex items-center gap-2 px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-white bg-sky-600 hover:bg-sky-500 border border-sky-500/40 rounded-lg shadow-lg shadow-sky-900/30 transition disabled:opacity-50 disabled:cursor-not-allowed">
-                        {submitting ? <><i className="fa-solid fa-spinner fa-spin" />Saving…</> : <><i className="fa-solid fa-plus" />Create</>}
-                    </button>
-                </div>
+                <Field
+                    label="Quality label"
+                    hint={qualityLocked
+                        ? 'Set by this commodity in the catalogue. Change it with Edit commodity on the stock card.'
+                        : selectedCommodity
+                            ? 'Free text. Use the banding your org uses.'
+                            : 'Pick a commodity first to set its quality.'}
+                >
+                    <TextInput
+                        list="wh-stock-quality-suggestions"
+                        value={qualityLabel}
+                        onChange={(e) => setQualityLabel(e.target.value)}
+                        disabled={qualityLocked || !selectedCommodity}
+                        placeholder="500-600"
+                    />
+                </Field>
+                {qualitySuggestions.length > 0 && (
+                    <datalist id="wh-stock-quality-suggestions">
+                        {qualitySuggestions.map((q) => <option key={q} value={q} />)}
+                    </datalist>
+                )}
+
+                <Field label="Place">
+                    <Select
+                        value={locationId}
+                        onChange={(e) => setLocationId(e.target.value ? Number(e.target.value) : '')}
+                        disabled={locationsLoading || retryingLocations}
+                    >
+                        <option value="">{locationsLoading || retryingLocations ? 'Loading…' : 'Select…'}</option>
+                        {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                    </Select>
+                </Field>
+                {locationsFailed ? (
+                    <div role="alert" className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-risk">
+                        <span>Places didn't load.</span>
+                        {onRetryLocations && (
+                            <ActionButton size="sm" variant="link" onClick={() => { void retryLocations(); }} disabled={retryingLocations}>
+                                {retryingLocations ? 'Loading…' : 'Try again'}
+                            </ActionButton>
+                        )}
+                    </div>
+                ) : canViewPlaces && !locationsLoading && locations.length === 0 && (
+                    <p className="-mt-2 text-[12px] text-warn">No places yet. Add one in Logistics › Places.</p>
+                )}
+
+                <Field label="Initial quantity" hint="Recorded as an initial movement.">
+                    <TextInput
+                        type="number"
+                        min={0}
+                        value={initialQty}
+                        onChange={(e) => setInitialQty(e.target.value)}
+                        placeholder="0"
+                        className="font-mono"
+                    />
+                </Field>
+
+                <Field label="Notes">
+                    <TextArea rows={2} maxLength={STOCK_NOTES_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} className="resize-none" />
+                </Field>
             </div>
-        </WindowFrame>
+        </Modal>
     );
 }

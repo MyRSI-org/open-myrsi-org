@@ -1,129 +1,83 @@
-// First-boot install hook for the single-org self-hosted build.
-//
-// On server start we check whether any Admin user exists. If not, this is a
-// fresh install: we seed default structural data (roles, ranks, units,
-// permissions, locations, settings) and mint a one-time admin setup code,
-// which is printed to the server console/logs. The operator logs in with
-// Discord and redeems the code (state = `admin_setup:<code>`) to claim the
-// single Admin seat. The code is single-use and rate-limited (see
-// api/actions/auth.ts validateClaimCode).
-
+// The first Admin of an install, as in 15.x: a one-time code in the server's own console. Whoever can read that console runs the
+// server. The first Discord sign-in that gives the code becomes Admin; the code is gone in the same statement (api/actions/auth.ts).
 import { randomBytes } from 'node:crypto';
-import { supabase, getSystemRoles } from './db/common.js';
-import { seedInstall } from './db/seeder.js';
+import { supabase } from './supabaseServer.js';
+import { THE_ORG_ID } from './installation.js';
+import { adminRoleAsRead, seedNeverSeeded } from './orgSetup.js';
+import { refusedDenial } from './errors.js';
 import { log as baseLog } from './log.js';
 
 const log = baseLog.child({ module: 'lib.firstBoot' });
 
-/** True when at least one non-deleted Admin user exists. Exported so the
- *  org-claim / setup-code redemption paths can refuse self-promotion once an
- *  admin is established — the setup code is first-admin-only. */
-export async function adminExists(): Promise<boolean> {
-    const roles = await getSystemRoles();
-    if (!roles.admin) return false; // roles not seeded yet → definitely no admin
-    const { count, error } = await supabase
-        .from('users')
-        .select('id', { count: 'exact', head: true })
-        .eq('role_id', roles.admin.id)
-        .is('deleted_at', null);
-    if (error) {
-        log.error('admin existence check failed', { err: error });
-        // Fail closed: assume an admin exists so we never overwrite a live install
-        // or spam setup codes on a transient DB error.
-        return true;
-    }
-    return (count ?? 0) > 0;
-}
+export const SETUP_CODE_KEY = 'admin_setup_code';
+/** As long as a code is taken for (api/actions/auth.ts, CODE_TTL). An older one is made again. */
+const CODE_HOURS = 72;
+const CODE_RE = /^SETUP-[0-9A-F]{16}$/;
 
-/** Generate, persist, and console-print a one-time admin setup code. */
-async function mintSetupCode(): Promise<string> {
-    const code = `SETUP-${randomBytes(4).toString('hex').toUpperCase()}`;
-    const { error } = await supabase.from('settings').upsert(
-        { key: 'admin_setup_code', value: { code, created_at: new Date().toISOString(), failed_attempts: 0 } },
-        { onConflict: 'key' },
-    );
-    if (error) {
-        log.error('failed to persist admin setup code', { err: error });
-        throw error;
-    }
-    printSetupCodeBanner(code);
-    return code;
-}
+export const newSetupCode = (): string => `SETUP-${randomBytes(8).toString('hex').toUpperCase()}`;
 
-/** Loud, log-aggregator-friendly banner so the operator can't miss the code. */
-function printSetupCodeBanner(code: string): void {
+/** Plain lines, not the JSON log: to be read and copied in any host's console, whatever LOG_LEVEL is. The log never holds the code. */
+export function printSetupCode(code: string, what: string): void {
     const line = '='.repeat(66);
-    // Plain console.log (not the JSON logger) so it's copy-pasteable from a raw
-    // terminal or Coolify log pane regardless of LOG_LEVEL.
-    console.log('');
-    console.log(line);
-    console.log('  OPEN MYRSI.ORG  —  FIRST-BOOT SETUP');
-    console.log(line);
-    console.log('  Greetings from Jenk0 — thanks for self-hosting Open MyRSI.org! 🫡');
-    console.log('  The in-app setup wizard will guide you through the rest; first,');
-    console.log('  claim your Admin seat with the one-time code below.');
-    console.log('');
-    console.log('  YOUR ONE-TIME ADMIN CLAIM CODE:');
-    console.log('');
-    console.log(`      >>>   ${code}   <<<`);
-    console.log('');
-    console.log('  Enter it in the app when prompted. Single-use; restart the server');
-    console.log('  to regenerate it if lost.');
-    console.log(line);
-    console.log('');
-    // The code is a redeemable admin credential — do NOT persist it to
-    // structured/JSON log storage. The console banner above is the intended
-    // operator-facing output (transient terminal/boot log); the structured line
-    // only records that a code was generated, never its value.
-    log.warn('admin setup code generated (first boot) — see console banner for the one-time code');
+    const lines = ['', line, '  MYRSI SETUP', line, '', `  ${what}`, '', `      >>>   ${code}   <<<`, '',
+        '  It works once. If it is lost, restart the server to see it again.', line, ''];
+    console.log(lines.join('\n'));
+    log.warn('a setup code was printed to the console');
+}
+export const CLAIM_CODE_SAYS = 'YOUR ONE-TIME ADMIN CODE. Enter it on your MyRSI site:';
+
+/** Whether the organisation has a live member on its Admin role. Throws where that could not be read: never taken for "none". */
+export async function adminExists(organizationId: string = THE_ORG_ID): Promise<boolean> {
+    if (!organizationId) throw new Error('adminExists: organizationId is required');
+    const role = await adminRoleAsRead(organizationId);
+    if (role.state !== 'placed' && role.state !== 'bare') return false;
+    const { count, error } = await supabase.from('users').select('id', { count: 'exact', head: true })
+        .eq('organization_id', organizationId).eq('role_id', role.id).is('deleted_at', null);
+    if (error || typeof count !== 'number') throw Object.assign(new Error('whether there is an admin could not be read'), { code: error?.code });
+    return count > 0;
+}
+
+export const ADMIN_IS_HERE_WORDS = 'This organisation already has an admin, so the setup code does nothing any more. Ask them to give you a role.';
+
+/** The setup code makes the first admin and no other. */
+export async function assertNoAdminYet(organizationId: string): Promise<void> {
+    let there: boolean;
+    try {
+        there = await adminExists(organizationId);
+    } catch (e) {
+        log.error('a claim could not check for an admin', { organizationId, code: (e as { code?: unknown })?.code ?? null });
+        throw new Error('The claim could not be checked, so your code has not been used. Try again in a moment.', { cause: e });
+    }
+    if (!there) return;
+    // A code nobody needs any more is not left lying about.
+    const { error } = await supabase.from('settings').delete().eq('organization_id', organizationId).eq('key', SETUP_CODE_KEY);
+    if (error) log.warn('an unneeded setup code was not removed', { organizationId, code: error.code });
+    throw refusedDenial(ADMIN_IS_HERE_WORDS, { auditEvent: 'auth.claim.admin_exists', fields: { organizationId }, httpStatus: 409 });
 }
 
 /**
- * Run once at server startup. If this is a fresh install (no Admin user),
- * seed defaults and print a one-time setup code. Idempotent and best-effort:
- * any failure is logged but never aborts boot (the server must still come up
- * so the operator can investigate).
+ * For an organisation with no admin: its first roles and records, then a code to claim it with. One that is still good is printed
+ * again and never replaced. `wizardCode`: the code the browser setup was opened with, so that the same one makes the admin.
  */
-export async function runFirstBootCheck(): Promise<void> {
-    try {
-        if (await adminExists()) {
-            log.info('first-boot check: admin present, skipping install seed');
-            // Backfill: an instance that already has an admin but predates the
-            // onboarding wizard must never show it — mark setup complete if unset.
-            try {
-                const { data } = await supabase.from('settings').select('value').eq('key', 'setup_completed').maybeSingle();
-                if (data?.value !== true) {
-                    await supabase.from('settings').upsert({ key: 'setup_completed', value: true }, { onConflict: 'key' });
-                    log.info('backfilled setup_completed=true for existing-admin instance');
-                }
-            } catch (err) {
-                log.warn('setup_completed backfill failed (non-fatal)', { err });
-            }
-            return;
-        }
+export async function runFirstBoot(wizardCode: string | null): Promise<'admin' | 'code'> {
+    if (await adminExists()) return 'admin';
+    const seeded = await seedNeverSeeded(THE_ORG_ID);
+    if (seeded === 'failed' || seeded === 'busy') throw new Error('the starting roles and records were not written');
+    if (await adminExists()) return 'admin';
 
-        log.info('first-boot check: no admin found, running install seed');
-        await seedInstall(); // idempotent (upserts) — safe even if partially seeded
-
-        // Re-check after seeding in case an admin was created concurrently
-        // (e.g. another instance redeemed a code mid-seed).
-        if (await adminExists()) {
-            log.info('admin appeared during seed; not minting setup code');
-            return;
-        }
-
-        // Don't clobber an unredeemed code from a previous boot.
-        const { data: existing } = await supabase
-            .from('settings').select('value').eq('key', 'admin_setup_code').maybeSingle();
-        if (existing?.value) {
-            const code = typeof existing.value === 'string' ? existing.value : (existing.value as { code?: string }).code;
-            log.info('reusing existing unredeemed admin setup code');
-            if (code) printSetupCodeBanner(code);
-            return;
-        }
-
-        await mintSetupCode();
-    } catch (err) {
-        log.error('first-boot check failed (continuing startup)', { err });
+    const { data, error } = await supabase.from('settings').select('value').eq('organization_id', THE_ORG_ID).eq('key', SETUP_CODE_KEY).maybeSingle();
+    if (error) throw Object.assign(new Error('the setup code could not be read'), { code: error.code });
+    const kept = data?.value as { code?: unknown; created_at?: unknown } | null | undefined;
+    const age = Date.now() - Date.parse(String(kept?.created_at ?? ''));
+    if (typeof kept?.code === 'string' && CODE_RE.test(kept.code) && age < CODE_HOURS * 3_600_000 && (wizardCode === null || kept.code === wizardCode)) {
+        printSetupCode(kept.code, CLAIM_CODE_SAYS);
+        return 'code';
     }
+    const code = wizardCode ?? newSetupCode();
+    const { error: unwritten } = await supabase.from('settings').upsert(
+        { organization_id: THE_ORG_ID, key: SETUP_CODE_KEY, value: { code, created_at: new Date().toISOString(), failed_attempts: 0 } },
+        { onConflict: 'organization_id,key' });
+    if (unwritten) throw Object.assign(new Error('the setup code was not written'), { code: unwritten.code });
+    printSetupCode(code, CLAIM_CODE_SAYS);
+    return 'code';
 }

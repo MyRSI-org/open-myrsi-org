@@ -1,13 +1,11 @@
-
 import React, { useState, useCallback } from 'react';
 import { OrganizationalUnit } from '../../types';
 import { useData } from '../../contexts/DataContext';
 import { useMembers } from '../../contexts/MembersContext';
 import { useAuth } from '../../contexts/AuthContext';
-
-import WindowFrame from '../layout/WindowFrame';
 import { useNotification } from '../../contexts/NotificationContext';
-import ImageInput from '../common/ImageInput';
+import { ActionButton, Field, ImageField, Modal, Select, TextArea, TextInput, refusalWords } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 interface UnitModalProps {
     isOpen: boolean;
@@ -20,64 +18,52 @@ const UnitModal: React.FC<UnitModalProps> = ({ isOpen, onClose, unit }) => {
     const { units, addUnit, updateUnit, members } = useMembers();
     const { hasPermission } = useAuth();
     const { addToast } = useNotification();
-    const [name, setName] = useState('');
-    const [parentUnitId, setParentUnitId] = useState<string>('');
-    const [leaderId, setLeaderId] = useState<string>('');
-    const [logoUrl, setLogoUrl] = useState('');
-    const [motto, setMotto] = useState('');
-    const [description, setDescription] = useState('');
-    const [sortOrder, setSortOrder] = useState<number>(0);
-    const [hasRadioChannel, setHasRadioChannel] = useState(true);
-    const [linkedChannelId, setLinkedChannelId] = useState<string>('');
-    const [isRestricted, setIsRestricted] = useState(false);
+    const [name, setName] = useState(() => unit?.name ?? '');
+    const [parentUnitId, setParentUnitId] = useState<string>(() => unit?.parentUnitId !== undefined && unit?.parentUnitId !== null ? unit.parentUnitId.toString() : '');
+    const [leaderId, setLeaderId] = useState<string>(() => unit?.leaderId !== undefined && unit?.leaderId !== null ? unit.leaderId.toString() : '');
+    const [logoUrl, setLogoUrl] = useState(() => unit?.logoUrl || '');
+    const [motto, setMotto] = useState(() => unit?.motto || '');
+    const [description, setDescription] = useState(() => unit?.description || '');
+    const [sortOrder, setSortOrder] = useState<number>(() => unit?.sortOrder || 0);
+    const [hasRadioChannel, setHasRadioChannel] = useState(() => unit ? unit.hasRadioChannel !== false : true);
+    const [linkedChannelId, setLinkedChannelId] = useState<string>(() => unit?.linkedChannelId || '');
+    const [isRestricted, setIsRestricted] = useState(() => !!unit?.isRestricted);
     const [isLoading, setIsLoading] = useState(false);
-    const isEditing = !!unit;
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const confirmDiscard = useDiscardQuestion();
 
-    // Only admins can change structure. Unit leaders can only edit details.
-    const canManageStructure = hasPermission('admin:config:units');
-
-    // Seed/reset the editable form when the modal opens or the edited unit
-    // changes while open. Adjusts state during render (React's documented
-    // pattern) instead of in an effect; the controlled fields must stay
-    // user-editable so they cannot be derived during render.
-    const [prevIsOpen, setPrevIsOpen] = useState(false);
-    const [prevUnit, setPrevUnit] = useState(unit);
-    if (isOpen !== prevIsOpen || unit !== prevUnit) {
-        setPrevIsOpen(isOpen);
-        setPrevUnit(unit);
-        if (isOpen) {
-            if (unit) {
-                setName(unit.name);
-                setParentUnitId(unit.parentUnitId !== undefined && unit.parentUnitId !== null ? unit.parentUnitId.toString() : '');
-                setLeaderId(unit.leaderId !== undefined && unit.leaderId !== null ? unit.leaderId.toString() : '');
-                setLogoUrl(unit.logoUrl || '');
-                setMotto(unit.motto || '');
-                setDescription(unit.description || '');
-                setSortOrder(unit.sortOrder || 0);
-                setHasRadioChannel(unit.hasRadioChannel !== false);
-                setLinkedChannelId(unit.linkedChannelId || '');
-                setIsRestricted(!!unit.isRestricted);
-            } else {
-                setName('');
-                setParentUnitId('');
-                setLeaderId('');
-                setLogoUrl('');
-                setMotto('');
-                setDescription('');
-                setSortOrder(0);
-                setHasRadioChannel(true);
-                setLinkedChannelId('');
-                setIsRestricted(false);
-            }
-            setIsLoading(false);
-        }
+    // Re-sync the form when the edited unit changes while the dialog stays mounted;
+    // the lazy initializers above only run on mount, so without this the form would
+    // keep the previous unit's values. Tracked by id (not object identity) so a same-unit realtime update doesn't
+    // clobber unsaved edits.
+    const [prevUnitId, setPrevUnitId] = useState(unit?.id);
+    if (unit?.id !== prevUnitId) {
+        setPrevUnitId(unit?.id);
+        setName(unit?.name ?? '');
+        setParentUnitId(unit?.parentUnitId !== undefined && unit?.parentUnitId !== null ? unit.parentUnitId.toString() : '');
+        setLeaderId(unit?.leaderId !== undefined && unit?.leaderId !== null ? unit.leaderId.toString() : '');
+        setLogoUrl(unit?.logoUrl || '');
+        setMotto(unit?.motto || '');
+        setDescription(unit?.description || '');
+        setSortOrder(unit?.sortOrder || 0);
+        setHasRadioChannel(unit ? unit.hasRadioChannel !== false : true);
+        setLinkedChannelId(unit?.linkedChannelId || '');
+        setIsRestricted(!!unit?.isRestricted);
+        setIsLoading(false);
     }
 
-    const handleSubmit = useCallback(async (e: React.FormEvent) => {
-        e.preventDefault();
+    const isEditing = !!unit;
+
+    // Structure (parent, lead, radio, access, order) is admin:config:units territory. A unit's own people edit its
+    // four cosmetic fields in place on its page, so without the permission these inputs are not drawn at all (hide,
+    // don't disable).
+    const canManageStructure = hasPermission('admin:config:units');
+
+    const handleSubmit = useCallback(async () => {
         if (!name.trim()) return;
 
         setIsLoading(true);
+        setRefusal(null);
         // Use null instead of undefined for DB updates to properly clear fields
         const unitData = {
             name: name.trim(),
@@ -94,88 +80,91 @@ const UnitModal: React.FC<UnitModalProps> = ({ isOpen, onClose, unit }) => {
 
         try {
             if (isEditing && unit) {
-                // Do NOT spread ...unit here. The unit from the tree view carries a
-                // recursive 'children' array; passing it to the RPC causes payload
-                // bloat and circular-reference errors. Only pass the ID and new data.
+                // IMPORTANT: Do NOT spread ...unit here. The unit object from the tree view contains
+                // a recursive 'children' array which can be massive. Passing it to the RPC causes
+                // payload bloat and circular reference errors. Only pass the ID and the new data.
                 await updateUnit({ id: unit.id, ...unitData });
-                addToast("Unit Updated", <i className="fa-solid fa-check"></i>, "bg-green-500/10 text-green-400 border-green-500/50", { description: "Unit details have been saved successfully." });
+                addToast('Unit saved', null, '', { variant: 'success' });
             } else {
                 await addUnit(unitData);
-                addToast("Unit Created", <i className="fa-solid fa-check"></i>, "bg-green-500/10 text-green-400 border-green-500/50", { description: "New unit has been added to the organizational structure." });
+                addToast('Unit created', null, '', { variant: 'success' });
             }
             onClose();
         } catch (err) {
             console.error("Failed to save unit:", err);
-            addToast("Save Failed", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "Failed to save unit. Please try again." });
+            setRefusal(refusalWords(err, 'Could not save the unit. Try again.'));
             setIsLoading(false);
         }
     }, [name, parentUnitId, leaderId, logoUrl, motto, description, sortOrder, hasRadioChannel, linkedChannelId, isRestricted, isEditing, unit, addUnit, updateUnit, onClose, addToast]);
 
     const availableParents = [...units].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || a.name.localeCompare(b.name)).filter(u => u.id !== unit?.id);
 
-    const inputClass = "w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-hidden transition-all disabled:opacity-50 disabled:cursor-not-allowed";
-    const labelClass = "block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2";
+    const SECTION = 'border-t border-line-2 pt-4';
+    const SECTION_HEAD = 'mb-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.14em] text-accent';
+
+    // Esc, the backdrop and the X ask before dropping what was typed.
+    const dirty = name !== (unit?.name ?? '') || motto !== (unit?.motto || '') || description !== (unit?.description || '') || logoUrl !== (unit?.logoUrl || '')
+        || sortOrder !== (unit?.sortOrder || 0);
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title={isEditing ? 'Edit Unit' : 'Create Unit'}
-            subtitle="Organizational Structure"
-            icon="fa-solid fa-sitemap"
-            color="sky"
-            width="max-w-xl"
+            busy={isLoading}
+            dirty={dirty}
+            confirmDiscard={confirmDiscard}
+            refusal={refusal}
+            eyebrow="Organisation structure"
+            title={isEditing ? 'Edit unit' : 'Create unit'}
+            onSubmit={() => { void handleSubmit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton type="submit" loading={isLoading} disabled={isLoading}>{isEditing ? 'Save changes' : 'Create unit'}</ActionButton>
+                </>
+            )}
         >
-            <form onSubmit={handleSubmit} className="flex flex-col h-full">
-                {/* Body */}
-                <div className="p-6 space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label className={labelClass}>Unit Name</label>
-                            <input type="text" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} required disabled={isLoading} />
-                        </div>
-                        <div>
-                            <label className={labelClass}>Parent Unit</label>
-                            <select
-                                value={parentUnitId}
-                                onChange={(e) => setParentUnitId(e.target.value)}
-                                className={inputClass}
-                                disabled={isLoading || !canManageStructure}
-                            >
-                                <option value="">- Top Level -</option>
+            <div className="flex flex-col gap-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <Field label="Unit name" required>
+                        <TextInput type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" disabled={isLoading} />
+                    </Field>
+                    {canManageStructure && (
+                        <Field label="Parent unit">
+                            <Select value={parentUnitId} onChange={(e) => setParentUnitId(e.target.value)} disabled={isLoading}>
+                                <option value="">Top level</option>
                                 {availableParents.map(parent => <option key={parent.id} value={parent.id}>{parent.name}</option>)}
-                            </select>
-                            {!canManageStructure && <p className="text-[9px] text-slate-500 mt-1 italic">Contact admin to change hierarchy.</p>}
-                        </div>
-                    </div>
+                            </Select>
+                        </Field>
+                    )}
+                </div>
 
-                    <div>
-                        <label className={labelClass}>Unit Leader</label>
-                        <select value={leaderId} onChange={(e) => setLeaderId(e.target.value)} className={inputClass} disabled={isLoading}>
-                            <option value="">- No Assigned Leader -</option>
+                {canManageStructure && (
+                    <Field label="Unit leader">
+                        <Select value={leaderId} onChange={(e) => setLeaderId(e.target.value)} disabled={isLoading}>
+                            <option value="">No assigned leader</option>
                             {members.map(m => <option key={m.id} value={m.id}>{m.name} ({m.rank?.name || 'Unranked'})</option>)}
-                        </select>
-                    </div>
+                        </Select>
+                    </Field>
+                )}
 
-                    <div className="border-t border-slate-700/50 pt-6">
-                        <h4 className="text-sm font-bold text-white mb-4">Branding & Identity</h4>
-                        <div>
-                            <label className={labelClass}>Logo URL</label>
-                            <ImageInput feature="unit" preview="square" value={logoUrl} onChange={(v) => setLogoUrl(v ?? '')} placeholder="https://..." inputClassName={inputClass} />
-                        </div>
-                        <div className="mt-4">
-                            <label className={labelClass}>Motto</label>
-                            <input type="text" value={motto} onChange={(e) => setMotto(e.target.value)} placeholder="e.g. Semper Fidelis" className={inputClass} disabled={isLoading} />
-                        </div>
-                        <div className="mt-4">
-                            <label className={labelClass}>Mission Statement / Description</label>
-                            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className={`${inputClass} resize-none`} disabled={isLoading} />
-                        </div>
+                <section className={SECTION} aria-labelledby="unit-branding">
+                    <h3 id="unit-branding" className={SECTION_HEAD}>Branding and identity</h3>
+                    <div className="flex flex-col gap-4">
+                        <ImageField label="Logo" feature="unit" preview="square" value={logoUrl} onChange={(v) => setLogoUrl(v ?? '')} disabled={isLoading} />
+                        <Field label="Motto">
+                            <TextInput type="text" value={motto} onChange={(e) => setMotto(e.target.value)} placeholder="e.g. Semper Fidelis" autoComplete="off" disabled={isLoading} />
+                        </Field>
+                        <Field label="Mission statement or description">
+                            <TextArea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="resize-none" disabled={isLoading} />
+                        </Field>
                     </div>
+                </section>
 
-                    <div className="border-t border-slate-700/50 pt-6">
-                        <h4 className="text-sm font-bold text-white mb-4">Radio Configuration</h4>
-                        <label className="flex items-center gap-3 cursor-pointer group">
+                {canManageStructure && (<>
+                    <section className={SECTION} aria-labelledby="unit-radio">
+                        <h3 id="unit-radio" className={SECTION_HEAD}>Radio</h3>
+                        <label className="flex cursor-pointer items-start gap-3">
                             <input
                                 type="checkbox"
                                 checked={hasRadioChannel}
@@ -183,78 +172,63 @@ const UnitModal: React.FC<UnitModalProps> = ({ isOpen, onClose, unit }) => {
                                     setHasRadioChannel(e.target.checked);
                                     if (!e.target.checked) setLinkedChannelId('');
                                 }}
-                                className="w-4 h-4 rounded-sm border-slate-600 bg-slate-950 text-sky-500 focus:ring-sky-500 focus:ring-offset-0 cursor-pointer"
+                                className="mt-0.5 size-4 accent-accent"
                                 disabled={isLoading}
                             />
-                            <span className="text-sm text-slate-300 group-hover:text-white transition-colors">Create radio frequency for this unit</span>
+                            <span>
+                                <span className="block text-[13px] text-ink-2">Create a radio frequency for this unit</span>
+                                <span className="mt-1 block text-[12px] text-mute">
+                                    {hasRadioChannel
+                                        ? 'A tactical radio channel will be available for this unit.'
+                                        : 'This unit will be structural only. No radio frequency will be generated.'}
+                                </span>
+                            </span>
                         </label>
-                        <p className="text-[10px] text-slate-500 mt-1.5 ml-7">
-                            {hasRadioChannel
-                                ? 'A tactical radio channel will be available for this unit.'
-                                : 'This unit will be structural only — no radio frequency will be generated.'}
-                        </p>
                         {hasRadioChannel && radioChannels.length > 0 && (
-                            <div className="mt-4">
-                                <label className={labelClass}>Link Existing Channel (Optional)</label>
-                                <select
-                                    value={linkedChannelId}
-                                    onChange={(e) => setLinkedChannelId(e.target.value)}
-                                    className={inputClass}
-                                    disabled={isLoading}
-                                >
-                                    <option value="">- Auto-generate frequency -</option>
+                            <Field label="Link an existing channel" hint="Optional. Links an existing channel instead of making a new one." className="mt-4">
+                                <Select value={linkedChannelId} onChange={(e) => setLinkedChannelId(e.target.value)} disabled={isLoading}>
+                                    <option value="">Make a new frequency</option>
                                     {radioChannels.map(ch => <option key={ch.id} value={ch.id}>{ch.name} ({ch.id})</option>)}
-                                </select>
-                                <p className="text-[10px] text-slate-500 mt-1">Link to an existing channel instead of auto-generating one.</p>
-                            </div>
+                                </Select>
+                            </Field>
                         )}
-                    </div>
+                    </section>
 
-                    <div className="border-t border-slate-700/50 pt-6">
-                        <h4 className="text-sm font-bold text-white mb-4">Visibility</h4>
-                        <label className="flex items-start gap-3 cursor-pointer group">
+                    <section className={SECTION} aria-labelledby="unit-visibility">
+                        <h3 id="unit-visibility" className={SECTION_HEAD}>Visibility</h3>
+                        <label className="flex cursor-pointer items-start gap-3">
                             <input
                                 type="checkbox"
                                 checked={isRestricted}
                                 onChange={(e) => setIsRestricted(e.target.checked)}
-                                className="mt-0.5 w-4 h-4 rounded-sm border-slate-600 bg-slate-950 text-amber-500 focus:ring-amber-500 focus:ring-offset-0 cursor-pointer"
+                                className="mt-0.5 size-4 accent-accent"
                                 disabled={isLoading}
                             />
-                            <div>
-                                <span className="text-sm text-slate-300 group-hover:text-white transition-colors">
-                                    <i className="fa-solid fa-lock text-amber-400/80 mr-1.5 text-xs"></i>
+                            <span>
+                                <span className="block text-[13px] text-ink-2">
+                                    <i className="fa-solid fa-lock mr-1.5 text-[11px] text-warn" aria-hidden="true" />
                                     Restrict this unit to members only
                                 </span>
-                                <p className="text-[10px] text-slate-500 mt-1 leading-relaxed">
-                                    When enabled, the unit appears in the Org Chart with a lock badge, but its detail page (members, feed, operations) is only accessible to members of this unit and org admins.
-                                </p>
-                            </div>
+                                <span className="mt-1 block text-[12px] leading-relaxed text-mute">
+                                    Only its members, its lead and anyone who can see every unit can read its posts. Who is in it stays listed.
+                                </span>
+                            </span>
                         </label>
-                    </div>
+                    </section>
 
-                    <div>
-                        <label className={labelClass}>Sort Order (Precedence)</label>
-                        <input
+                    <Field label="Precedence" hint="Lower numbers sort first.">
+                        <TextInput
                             type="number"
                             value={sortOrder}
                             onChange={(e) => setSortOrder(parseInt(e.target.value) || 0)}
-                            className={inputClass}
-                            disabled={isLoading || !canManageStructure}
+                            className="font-mono tabular-nums"
+                            disabled={isLoading}
                             placeholder="0"
                         />
-                        {!canManageStructure && <p className="text-[9px] text-slate-500 mt-1 italic">Contact admin to change precedence.</p>}
-                    </div>
-                </div>
-
-                {/* Footer */}
-                <div className="flex justify-end items-center p-6 bg-slate-900/50 border-t border-white/5 rounded-b-2xl shrink-0 gap-3">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors" disabled={isLoading}>Cancel</button>
-                    <button type="submit" className="px-6 py-2 text-xs font-bold uppercase tracking-wider text-white bg-sky-600 rounded-lg hover:bg-sky-500 transition-all shadow-lg shadow-sky-900/20 disabled:bg-slate-800 border border-sky-500/50" disabled={isLoading}>
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : (isEditing ? 'Save Changes' : 'Create Unit')}
-                    </button>
-                </div>
-            </form>
-        </WindowFrame>
+                    </Field>
+                </>)}
+            </div>
+        </Modal>
     );
 };
 

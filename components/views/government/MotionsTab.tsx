@@ -1,303 +1,205 @@
-
-import React, { useState, useRef, useMemo } from 'react';
-import { useAuth } from '../../../contexts/AuthContext';
-import { useData } from '../../../contexts/DataContext';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useAuth, useFormatDate } from '../../../contexts/AuthContext';
 import { useGovernment } from '../../../contexts/GovernmentContext';
-import WindowFrame from '../../layout/WindowFrame';
-import WikiEditor from '../wiki/WikiEditor';
-import { GovernmentMotion, MotionStatus } from '../../../types';
-import { useNotification } from '../../../contexts/NotificationContext';
-import { classifyVoteFailure } from './governmentUiRules';
+import { useNow } from '../../../hooks/useNow';
+import apiService from '../../../services/apiService';
+import { FilterBar, MonoLabel, Pager, StatusChip, useCursorPages, usePageSize } from '../../shared/ui';
+import { cx } from '../../shared/ui/surface/cx';
+import type { GovMotionRow, GovStatusCounts } from '../../../lib/governmentReads';
+import { GOVERNMENT_UPDATE_EVENT, type GovernmentUpdateDetail } from '../../../lib/governmentRealtime';
+import {
+    GOV_LIST_SEARCH_MAX, MOTION_QUICK, NO_LIST_FILTER, countedQuick, hasIdTitleStatus, idListQuery, instrumentsFor, isIdCursor, isListFiltered,
+    landPage, landStatusCounts, liveOfficesOf, searchProblem, type ListFilter,
+} from './shell/govList';
+import { useHeldCounts } from './shell/useHeldCounts';
+import MotionEditor from './motions/MotionEditor';
+import { motionStatusWord } from './motions/motionModel';
+import { BlockSkeleton, Unavailable } from './shell/states';
 
-const statusColors: Record<string, string> = {
-    Open: 'bg-amber-500/10 text-amber-400',
-    Voting: 'bg-emerald-500/10 text-emerald-400',
-    Passed: 'bg-sky-500/10 text-sky-400',
-    Failed: 'bg-red-500/10 text-red-400',
-    Cancelled: 'bg-slate-500/10 text-slate-500',
+/**
+ * The Motions page: the server's own list on the kit FilterBar (the search, the stage quick row) and ONE list panel ending
+ * in the kit Pager. A secret motion's row carries no tally until it is decided. Each row opens the motion's record address.
+ * The page's verb is the header's Raise a motion, for gov:manage or a member in a live seat that can propose (the server
+ * decides again).
+ */
+interface MotionsTabProps {
+    /** Opens a motion's record. */
+    onViewMotion?: (motion: { id: number }) => void;
+    /** Inside the module shell, whose header names the page and carries its verb. */
+    embedded?: boolean;
+    /** The shell's header asked to raise a motion; the dialog opens here. */
+    createOpen?: boolean;
+    onCreateClose?: () => void;
+    /** Whether this viewer may raise a motion, so the shell draws the verb or leaves it out. */
+    onCanCreate?: (can: boolean) => void;
+}
+
+const SEARCH_DELAY_MS = 300;
+const statusOf = (err: unknown): number | null => {
+    const s = (err as { status?: unknown } | null)?.status;
+    return typeof s === 'number' ? s : null;
 };
 
-const MotionsTab: React.FC = () => {
+const MotionsTab: React.FC<MotionsTabProps> = ({ onViewMotion, embedded = false, createOpen = false, onCreateClose, onCanCreate }) => {
     const { currentUser, hasPermission } = useAuth();
-    const { rpcAction } = useData();
-    const { governmentMotions, governmentPositions, refreshGovernment } = useGovernment();
-    const { addToast, confirm } = useNotification();
+    const { governmentPositions, governmentPositionHolders } = useGovernment();
+    const fmt = useFormatDate();
+    const nowMs = useNow(30_000).getTime();
+    const headRef = useRef<HTMLHeadingElement>(null);
+    const problemId = useId();
 
-    const [showCreateModal, setShowCreateModal] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    // Motions this member has a stored ballot on, from THIS session: the government
-    // subset carries no per-viewer hasVoted, so without this the vote buttons came back
-    // after every vote and a second click could only answer "already voted". The value
-    // is the vote when known ('' when not, e.g. the server reported an earlier ballot).
-    const [votedHere, setVotedHere] = useState<Record<number, string>>({});
-
-    // Create form
-    const [formTitle, setFormTitle] = useState('');
-    const formDescriptionRef = useRef<any>({});
-    const [formSecretBallot, setFormSecretBallot] = useState(false);
-    const [formRestrictedPositions, setFormRestrictedPositions] = useState<number[]>([]);
-    const emptyContent = useMemo(() => ({}), []);
-
-    const canManage = hasPermission('gov:manage');
+    const offices = useMemo(() => liveOfficesOf(currentUser?.id, governmentPositions, governmentPositionHolders, nowMs),
+        [currentUser?.id, governmentPositions, governmentPositionHolders, nowMs]);
+    const canRaise = instrumentsFor(offices, hasPermission('gov:manage')).motion;
+    useEffect(() => { onCanCreate?.(canRaise); }, [onCanCreate, canRaise]);
+    const creating = createOpen && canRaise;
     const canParticipate = hasPermission('gov:participate');
 
-    const activeMotions = governmentMotions.filter(m => [MotionStatus.Open, MotionStatus.Voting].includes(m.status as MotionStatus));
-    const pastMotions = governmentMotions.filter(m => [MotionStatus.Passed, MotionStatus.Failed, MotionStatus.Cancelled].includes(m.status as MotionStatus));
+    const [filter, setFilter] = useState<ListFilter>(NO_LIST_FILTER);
+    const [typed, setTyped] = useState('');
+    const typedProblem = searchProblem(typed);
+    useEffect(() => {
+        if (typedProblem) return undefined;
+        const t = setTimeout(() => setFilter((f) => (f.search === typed ? f : { ...f, search: typed })), SEARCH_DELAY_MS);
+        return () => clearTimeout(t);
+    }, [typed, typedProblem]);
 
-    const handleCreate = async () => {
-        if (!formTitle.trim()) return;
-        setIsLoading(true);
-        try {
-            await rpcAction('gov:create_motion', {
-                motionData: {
-                    title: formTitle,
-                    description: formDescriptionRef.current && Object.keys(formDescriptionRef.current).length > 0 ? formDescriptionRef.current : null,
-                    isSecretBallot: formSecretBallot,
-                    restrictedToPositionIds: formRestrictedPositions.length > 0 ? formRestrictedPositions : null,
-                }
-            });
-            setShowCreateModal(false);
-            setFormTitle(''); formDescriptionRef.current = {}; setFormSecretBallot(false); setFormRestrictedPositions([]);
-            addToast('Motion Created', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50', { description: 'Motion has been created.' });
-            await refreshGovernment();
-        } catch (err: any) {
-            addToast('Create Failed', <i className="fa-solid fa-circle-exclamation" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err.message || 'Failed to create motion.' });
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    const [size, setSize] = usePageSize('gov-motions');
+    // The quick row's exact counts ride the first page, counted under the search (never the pill chosen).
+    const countsKey = filter.search.trim();
+    const { counts, hold } = useHeldCounts<GovStatusCounts>(countsKey);
+    const load = useCallback(async (cursor: number | null) => {
+        const raw: unknown = await apiService.getStateSubset(idListQuery('gov_motions', MOTION_QUICK, filter, size, cursor)).catch((e: unknown) => {
+            if (cursor === null) hold(countsKey, null);
+            throw e;
+        });
+        const page = landPage<GovMotionRow, number>(raw, 'govMotions', hasIdTitleStatus as (r: unknown) => r is GovMotionRow, isIdCursor);
+        if (cursor === null) hold(countsKey, page ? landStatusCounts(raw, 'govMotionsCounts') : null);
+        if (!page) throw new Error('bad page');
+        return { rows: page.rows, next: page.next };
+    }, [filter, size, countsKey, hold]);
+    const pages = useCursorPages<GovMotionRow, number>(load, `${JSON.stringify(filter)}|${size}`);
+    const { refresh } = pages;
 
-    const handleStartVote = async (motionId: number) => {
-        setIsLoading(true);
-        try {
-            await rpcAction('gov:start_motion_vote', { motionId });
-            addToast('Voting Started', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
-            await refreshGovernment();
-        } catch (err: any) { addToast('Start Failed', <i className="fa-solid fa-circle-exclamation" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err.message || 'Failed to start voting.' }); }
-        finally { setIsLoading(false); }
-    };
+    useEffect(() => {
+        const onUpdate = (ev: Event) => {
+            const d = (ev as CustomEvent<GovernmentUpdateDetail>).detail ?? {};
+            if (!d.kind || d.kind === 'motion' || d.kind === 'structure') refresh();
+        };
+        window.addEventListener(GOVERNMENT_UPDATE_EVENT, onUpdate);
+        return () => window.removeEventListener(GOVERNMENT_UPDATE_EVENT, onUpdate);
+    }, [refresh]);
 
-    const handleCastVote = async (motionId: number, vote: 'for' | 'against' | 'abstain') => {
-        setIsLoading(true);
-        try {
-            await rpcAction('gov:cast_motion_vote', { motionId, vote });
-            setVotedHere(prev => ({ ...prev, [motionId]: vote }));
-            addToast('Vote Cast', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
-            await refreshGovernment();
-        } catch (err: any) {
-            const message: string = err?.message || 'Failed to cast vote.';
-            const failure = classifyVoteFailure(message);
-            if (failure === 'failed') {
-                addToast('Vote Failed', <i className="fa-solid fa-circle-exclamation" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: message });
-            } else {
-                // The ballot IS stored (only the tally refresh failed, or an earlier attempt
-                // already counted). Show the server's words as-is, stop offering the vote —
-                // a retry only answers "already voted" — and refetch the domain.
-                setVotedHere(prev => ({ ...prev, [motionId]: failure === 'recorded' ? vote : '' }));
-                addToast(failure === 'recorded' ? 'Vote Recorded' : 'Already Voted', <i className="fa-solid fa-triangle-exclamation" />, 'bg-amber-500/10 text-amber-400 border-amber-500/50', { description: message });
-                await refreshGovernment();
-            }
-        }
-        finally { setIsLoading(false); }
-    };
-
-    const handleConclude = async (motionId: number) => {
-        setIsLoading(true);
-        try {
-            await rpcAction('gov:conclude_motion', { motionId });
-            addToast('Motion Concluded', <i className="fa-solid fa-check" />, 'bg-emerald-500/10 text-emerald-400 border-emerald-500/50');
-            await refreshGovernment();
-        } catch (err: any) { addToast('Conclude Failed', <i className="fa-solid fa-circle-exclamation" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err.message || 'Failed to conclude motion.' }); }
-        finally { setIsLoading(false); }
-    };
-
-    const handleCancel = async (motionId: number) => {
-        const confirmed = await confirm({ title: 'Cancel Motion', message: 'Cancel this motion?', confirmText: 'Cancel Motion', variant: 'danger' });
-        if (!confirmed) return;
-        setIsLoading(true);
-        try {
-            await rpcAction('gov:cancel_motion', { motionId });
-            addToast('Motion Cancelled', <i className="fa-solid fa-ban" />, 'bg-slate-500/10 text-slate-300 border-slate-500/40');
-            await refreshGovernment();
-        } catch (err: any) { addToast('Cancel Failed', <i className="fa-solid fa-circle-exclamation" />, 'bg-red-500/10 text-red-400 border-red-500/50', { description: err.message || 'Failed to cancel motion.' }); }
-        finally { setIsLoading(false); }
-    };
-
-    const togglePositionRestriction = (posId: number) => {
-        setFormRestrictedPositions(prev =>
-            prev.includes(posId) ? prev.filter(id => id !== posId) : [...prev, posId]
-        );
-    };
-
-    const renderMotionCard = (motion: GovernmentMotion) => {
-        const total = motion.votesFor + motion.votesAgainst + motion.votesAbstain;
-        const isVoting = motion.status === MotionStatus.Voting;
-        const hasVoted = !!motion.hasVoted || motion.id in votedHere;
-        const myVote = motion.myVote || votedHere[motion.id];
-
-        return (
-            <div key={motion.id} className="bg-slate-800/40 border border-slate-700/50 rounded-lg p-4">
-                <div className="flex items-start justify-between mb-2">
-                    <div className="flex-1">
-                        <h3 className="text-sm font-bold text-white">{motion.title}</h3>
-                        {motion.description && (
-                            typeof motion.description === 'object' && motion.description.type ? (
-                                <div className="mt-0.5"><WikiEditor content={motion.description} editable={false} /></div>
-                            ) : (
-                                <p className="text-xs text-slate-400 mt-0.5">{typeof motion.description === 'string' ? motion.description : ''}</p>
-                            )
-                        )}
-                    </div>
-                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-sm ml-2 shrink-0 ${statusColors[motion.status] || statusColors.Open}`}>
-                        {motion.status}
-                    </span>
-                </div>
-
-                <div className="flex items-center gap-3 text-[10px] text-slate-500 mb-3">
-                    <span>by {motion.createdBy?.name || 'Unknown'}</span>
-                    {motion.isSecretBallot && <span className="text-purple-400"><i className="fa-solid fa-mask mr-0.5"></i>Secret</span>}
-                    {motion.restrictedToPositionIds && motion.restrictedToPositionIds.length > 0 && (
-                        <span className="text-amber-400"><i className="fa-solid fa-lock mr-0.5"></i>Restricted</span>
-                    )}
-                </div>
-
-                {/* Vote counts */}
-                {total > 0 && (
-                    <div className="mb-3">
-                        <div className="flex items-center gap-4 text-xs mb-1">
-                            <span className="text-emerald-400">{motion.votesFor} for</span>
-                            <span className="text-red-400">{motion.votesAgainst} against</span>
-                            <span className="text-slate-400">{motion.votesAbstain} abstain</span>
-                        </div>
-                        <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden flex">
-                            <div className="bg-emerald-500 h-full" style={{ width: `${(motion.votesFor / total) * 100}%` }}></div>
-                            <div className="bg-red-500 h-full" style={{ width: `${(motion.votesAgainst / total) * 100}%` }}></div>
-                            <div className="bg-slate-500 h-full" style={{ width: `${(motion.votesAbstain / total) * 100}%` }}></div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Quick vote */}
-                {isVoting && canParticipate && !hasVoted && (
-                    <div className="flex gap-1.5">
-                        <button onClick={() => handleCastVote(motion.id, 'for')} disabled={isLoading} className="flex-1 py-1.5 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-sm hover:bg-emerald-500/20 transition-colors disabled:opacity-40">For</button>
-                        <button onClick={() => handleCastVote(motion.id, 'against')} disabled={isLoading} className="flex-1 py-1.5 text-[10px] font-bold text-red-400 bg-red-500/10 border border-red-500/20 rounded-sm hover:bg-red-500/20 transition-colors disabled:opacity-40">Against</button>
-                        <button onClick={() => handleCastVote(motion.id, 'abstain')} disabled={isLoading} className="flex-1 py-1.5 text-[10px] font-bold text-slate-400 bg-slate-500/10 border border-slate-500/20 rounded-sm hover:bg-slate-500/20 transition-colors disabled:opacity-40">Abstain</button>
-                    </div>
-                )}
-
-                {isVoting && hasVoted && (
-                    <p className="text-[10px] text-emerald-400"><i className="fa-solid fa-check mr-0.5"></i>
-                        Voted{myVote && !motion.isSecretBallot ? ` "${myVote}"` : ''}
-                    </p>
-                )}
-
-                {/* Admin controls */}
-                {canManage && (
-                    <div className="flex gap-1.5 mt-2">
-                        {motion.status === 'Open' && (
-                            <button onClick={() => handleStartVote(motion.id)} disabled={isLoading} className="text-[10px] text-emerald-400 hover:underline disabled:opacity-40">Start Vote</button>
-                        )}
-                        {isVoting && (
-                            <button onClick={() => handleConclude(motion.id)} disabled={isLoading} className="text-[10px] text-sky-400 hover:underline disabled:opacity-40">Conclude</button>
-                        )}
-                        {['Open', 'Voting'].includes(motion.status) && (
-                            <button onClick={() => handleCancel(motion.id)} disabled={isLoading} className="text-[10px] text-red-400 hover:underline disabled:opacity-40">Cancel</button>
-                        )}
-                    </div>
-                )}
-            </div>
-        );
-    };
+    const rows = pages.rows;
+    const filtered = isListFiltered(filter);
+    const clearAll = () => { setTyped(''); setFilter(NO_LIST_FILTER); };
+    const refusal = pages.status === 'error' && statusOf(pages.error) === 400 ? "These filters couldn't be used. Clear them to see every motion." : null;
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-white">Motions</h2>
-                {canManage && (
-                    <button onClick={() => setShowCreateModal(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-purple-400 bg-purple-500/10 border border-purple-500/20 rounded-md hover:bg-purple-500/20 transition-colors">
-                        <i className="fa-solid fa-plus"></i> New Motion
-                    </button>
-                )}
+        <div className="flex flex-col gap-4" data-testid="motions-page">
+            {!embedded && <h2 className="text-[15px] font-semibold text-ink">Motions</h2>}
+            <div className="flex flex-col gap-2">
+                <FilterBar
+                    label="Filter motions"
+                    search={{ value: typed, onChange: setTyped, placeholder: 'Title', label: 'Search motions by title', maxLength: GOV_LIST_SEARCH_MAX, invalid: typedProblem !== null, describedBy: problemId }}
+                    quick={{
+                        label: 'Filter by stage',
+                        options: countedQuick(MOTION_QUICK, counts),
+                        value: filter.quick,
+                        defaultValue: 'all',
+                        onChange: (k) => setFilter((f) => ({ ...f, quick: k })),
+                        tone: (k) => (k === 'voting' ? 'warn' : 'accent'),
+                    }}
+                    count={{ shown: null, noun: 'motions', nounOne: 'motion', order: 'newest first', narrowedOnly: true }}
+                    onClearAll={clearAll}
+                />
+                {typedProblem && <p id={problemId} role="alert" className="text-[12px] text-risk" data-testid="motions-search-problem">{typedProblem}</p>}
             </div>
 
-            {activeMotions.length > 0 && (
-                <div>
-                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Active</h3>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{activeMotions.map(renderMotionCard)}</div>
+            {pages.status === 'error' && rows.length === 0 && (
+                <div className="rounded-xl border border-line bg-panel px-5 py-4" data-testid="motions-unavailable">
+                    <Unavailable what="the motions" words={refusal} onRetry={refusal ? undefined : pages.retry} />
                 </div>
             )}
-
-            {pastMotions.length > 0 && (
-                <div>
-                    <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Past</h3>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{pastMotions.map(renderMotionCard)}</div>
-                </div>
+            {pages.status === 'loading' && rows.length === 0 && <BlockSkeleton rows={6} label="Loading the motions" className="rounded-xl border border-line bg-panel p-5" />}
+            {pages.status === 'ready' && rows.length === 0 && pages.page === 1 && (
+                <p className="animate-rise flex items-center gap-3 rounded-xl border border-line bg-panel px-5 py-6 text-[14px] text-mute" data-testid="motions-empty">
+                    <i className="fa-solid fa-scale-balanced text-[16px] text-faint" aria-hidden="true" />
+                    {filtered ? 'No motions match.' : 'No motions have been raised yet.'}
+                </p>
             )}
 
-            {governmentMotions.length === 0 && (
-                <div className="text-center py-12">
-                    <i className="fa-solid fa-scale-balanced text-3xl text-slate-600 mb-3"></i>
-                    <p className="text-sm text-slate-400">No motions have been raised yet.</p>
-                </div>
-            )}
-
-            <WindowFrame
-                isOpen={showCreateModal}
-                onClose={() => setShowCreateModal(false)}
-                title="New Motion"
-                subtitle="Government"
-                icon="fa-solid fa-scale-balanced"
-                color="purple"
-                width="max-w-2xl"
-            >
-                <div className="flex flex-col h-full">
-                    <div className="p-6 space-y-4">
-                        <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Title</label>
-                            <input value={formTitle} onChange={e => setFormTitle(e.target.value)} className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-purple-500 focus:border-purple-500 outline-hidden transition-all" placeholder="e.g. Increase Patrol Routes" disabled={isLoading} />
+            {(rows.length > 0 || pages.page > 1) && (
+                <div className="flex min-w-0 flex-col">
+                <section aria-labelledby="motions-list-head" className="overflow-hidden rounded-xl border border-line bg-panel" data-testid="motions-panel">
+                    <h2 id="motions-list-head" ref={headRef} tabIndex={-1} className="sr-only">{`Motions, page ${pages.page}`}</h2>
+                    <ul key={pages.page} aria-label="Motions" className="animate-rise" data-testid="motions-list" data-page={pages.page}>
+                        {rows.map((row, i) => (
+                            <MotionRowItem key={row.id} row={row} index={i} canVote={canParticipate && (row.restrictedToOfficeIds.length === 0 || row.restrictedToOfficeIds.some((id) => offices.some((o) => o.id === id)))} nowMs={nowMs} when={(iso) => fmt(iso)} onOpen={() => onViewMotion?.({ id: row.id })} />
+                        ))}
+                    </ul>
+                    {pages.status === 'error' && rows.length > 0 && (
+                        <div className="border-t border-line-2 px-4 py-2 md:px-5" data-testid="motions-older-unavailable">
+                            <Unavailable what="the next page" words={refusal} onRetry={refusal ? undefined : pages.retry} />
                         </div>
-                        <div>
-                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Description</label>
-                            <WikiEditor
-                                content={emptyContent}
-                                editable={true}
-                                onChange={(json) => { formDescriptionRef.current = json; }}
-                            />
-                        </div>
-                        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                            <input type="checkbox" checked={formSecretBallot} onChange={e => setFormSecretBallot(e.target.checked)} className="rounded-sm bg-slate-800 border-slate-600 text-purple-500 focus:ring-purple-500" disabled={isLoading} />
-                            Secret ballot (votes are anonymous)
-                        </label>
-                        {governmentPositions.length > 0 && (
-                            <div>
-                                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Restrict voting to positions (optional)</label>
-                                <div className="space-y-1 max-h-40 overflow-y-auto bg-slate-950/40 border border-slate-800 rounded-lg p-3">
-                                    {governmentPositions.map(p => (
-                                        <label key={p.id} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                                            <input type="checkbox" checked={formRestrictedPositions.includes(p.id)} onChange={() => togglePositionRestriction(p.id)} className="rounded-sm bg-slate-800 border-slate-600 text-purple-500 focus:ring-purple-500" disabled={isLoading} />
-                                            {p.name}
-                                        </label>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                    <div className="flex justify-end items-center p-4 bg-slate-900/50 border-t border-white/5 shrink-0 gap-3">
-                        <button type="button" onClick={() => setShowCreateModal(false)} disabled={isLoading} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-50">Cancel</button>
-                        <button
-                            type="button"
-                            onClick={handleCreate}
-                            disabled={isLoading || !formTitle.trim()}
-                            className="px-6 py-2 text-xs font-bold uppercase tracking-wider text-white bg-purple-600 rounded-lg hover:bg-purple-500 transition-all shadow-lg shadow-purple-900/20 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none border border-purple-500/50"
-                        >
-                            {isLoading ? <i className="fa-solid fa-spinner animate-spin" /> : 'Create Motion'}
-                        </button>
-                    </div>
+                    )}
+                </section>
+                <Pager className="mt-3"
+                    page={pages.page} pages={null} hasNext={pages.hasOlder} busy={pages.status === 'loading'} noun="motions" nounOne="motion" words="time"
+                    onPage={(p) => (p > pages.page ? pages.older() : pages.newer())} size={size} onSize={setSize} focusRef={headRef} label="Motions pages"
+                />
                 </div>
-            </WindowFrame>
+            )}
+
+            {creating && (
+                <MotionEditor
+                    onClose={() => onCreateClose?.()}
+                    onSaved={(id) => { onCreateClose?.(); refresh(); if (id) onViewMotion?.({ id }); }}
+                />
+            )}
         </div>
     );
 };
+
+function MotionRowItem({ row, index, canVote, nowMs, when, onOpen }: {
+    row: GovMotionRow; index: number; canVote: boolean; nowMs: number; when: (iso: string) => string; onOpen: () => void;
+}) {
+    const voting = row.status === 'Voting';
+    const closed = voting && row.closesAt !== null && !(Date.parse(row.closesAt) > nowMs);
+    const decided = row.status === 'Passed' || row.status === 'Failed';
+    return (
+        <li
+            className={cx(
+                'sf-enter group relative flex flex-col gap-1.5 border-t border-line-2 px-4 py-3.5 transition-colors duration-150 first:border-t-0 hover:bg-panel-2 md:px-5',
+                voting && 'before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-warn',
+            )}
+            style={{ '--sf-stagger': `${Math.min(index, 10) * 22}ms` } as React.CSSProperties}
+            data-testid="motion-row"
+            data-status={row.status}
+        >
+            <div className="flex items-start justify-between gap-3">
+                <h3 className="min-w-0 font-serif text-[15.5px] font-semibold leading-snug text-ink break-words">
+                    <button type="button" onClick={onOpen} className="text-left outline-hidden after:absolute after:inset-0 focus-visible:after:outline-solid focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent-line">
+                        {row.title}
+                    </button>
+                </h3>
+                <StatusChip word={motionStatusWord(row.status)} size="sm" dot live={voting && !closed} className="shrink-0" />
+            </div>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-mute">
+                {row.createdBy && <span>{`Raised by ${row.createdBy.name}`}</span>}
+                {row.isSecretBallot && <MonoLabel size="xs" tone="mute">Secret ballot</MonoLabel>}
+                {row.restrictedToOfficeIds.length > 0 && <span><i className="fa-solid fa-lock mr-1.5 text-[10px]" aria-hidden="true" />{row.restrictedToOfficeIds.length === 1 ? 'One office votes' : `${row.restrictedToOfficeIds.length} offices vote`}</span>}
+                {voting && row.closesAt && <span data-testid="motion-closes"><i className="fa-regular fa-clock mr-1.5" aria-hidden="true" />{closed ? 'Voting has closed' : `Closes ${when(row.closesAt)}`}</span>}
+                {decided && row.tally && <span className="tabular-nums" data-testid="motion-row-tally">{`${row.tally.for} for · ${row.tally.against} against · ${row.tally.abstain} abstained`}</span>}
+            </p>
+            {voting && canVote && row.hasVoted !== undefined && (
+                <p className={cx('text-[12px] font-medium', row.hasVoted ? 'text-ok' : 'text-warn')} data-testid="motion-row-voted">
+                    <i className={cx('fa-solid mr-1.5', row.hasVoted ? 'fa-check' : 'fa-circle-exclamation')} aria-hidden="true" />
+                    {row.hasVoted ? "You've voted" : "You haven't voted"}
+                </p>
+            )}
+        </li>
+    );
+}
 
 export default MotionsTab;

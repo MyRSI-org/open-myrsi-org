@@ -1,67 +1,87 @@
-
 import React, { useState, useCallback } from 'react';
 import { Commendation } from '../../types';
 import { useMembers } from '../../contexts/MembersContext';
-
-import WindowFrame from '../layout/WindowFrame';
 import AwardIconInput from '../common/AwardIconInput';
-import { useNotification } from '../../contexts/NotificationContext';
+import { ReputationStepper, RibbonSwatches } from '../common/AwardRibbon';
+import { AWARD_WORDS, reputationValueFromText, type AwardRibbon } from '../../lib/awards';
+import { ActionButton, Field, Modal, TextArea, TextInput, refusalWords } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
+
+/** The kit Field's label look, for the two worth controls that are groups of buttons rather than one labelable control. */
+const WORTH_LABEL = 'mb-1.5 block font-mono font-medium text-[10.5px] tracking-[0.14em] uppercase text-faint';
 
 interface CommendationModalProps {
     isOpen: boolean;
     onClose: () => void;
     commendation?: Commendation;
+    /**
+     * What this one is worth and its ribbon, from `admin:list_commendation_values`. Undefined for a new one. Null when that read
+     * failed: the two fields are left out, Unavailable, and a save does not touch them.
+     */
+    worth?: { reputationValue: number; ribbon: AwardRibbon } | null;
 }
 
-const CommendationModal: React.FC<CommendationModalProps> = ({ isOpen, onClose, commendation }) => {
+const CommendationModal: React.FC<CommendationModalProps> = ({ isOpen, onClose, commendation, worth }) => {
     const { addCommendation, updateCommendation } = useMembers();
-    const { addToast } = useNotification();
-    const [name, setName] = useState('');
-    const [description, setDescription] = useState('');
-    const [icon, setIcon] = useState('');
-    const [imageUrl, setImageUrl] = useState('');
-    const [iconMode, setIconMode] = useState<'fa' | 'url'>('fa');
+    const [name, setName] = useState(() => commendation?.name ?? '');
+    const [description, setDescription] = useState(() => commendation?.description || '');
+    const [icon, setIcon] = useState(() => commendation?.icon || '');
+    const [imageUrl, setImageUrl] = useState(() => commendation?.imageUrl || '');
+    const [iconMode, setIconMode] = useState<'fa' | 'url'>(() => (commendation?.imageUrl ? 'url' : 'fa'));
+    const [ribbon, setRibbon] = useState<AwardRibbon>(() => worth?.ribbon ?? 'accent');
+    const [valueText, setValueText] = useState(() => String(worth?.reputationValue ?? 0));
+    const [valueError, setValueError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [refusal, setRefusal] = useState<string | null>(null);
+    const confirmDiscard = useDiscardQuestion();
     const isEditing = !!commendation;
 
-    // Seed/reset the editable form fields when the modal opens or the
-    // commendation being edited changes. Done during render via the React
-    // "adjust state during render" pattern (re-renders before paint), which is
-    // behaviour-equivalent to the previous open/selection-change reset effect.
-    const [prevIsOpen, setPrevIsOpen] = useState(false);
-    const [prevCommendation, setPrevCommendation] = useState(commendation);
-    if (isOpen && (isOpen !== prevIsOpen || commendation !== prevCommendation)) {
-        setPrevIsOpen(isOpen);
-        setPrevCommendation(commendation);
-        if (commendation) {
-            setName(commendation.name);
-            setDescription(commendation.description || '');
-            setIcon(commendation.icon || '');
-            setImageUrl(commendation.imageUrl || '');
-            setIconMode(commendation.imageUrl ? 'url' : 'fa');
-        } else {
-            setName('');
-            setDescription('');
-            setIcon('');
-            setImageUrl('');
-            setIconMode('fa');
-        }
+    // Re-initialise the form when the edited entity changes while the dialog stays
+    // mounted (the caller can swap `commendation` without a remount); the
+    // initializers above only cover the mount.
+    const [prevCommendId, setPrevCommendId] = useState(commendation?.id);
+    if (commendation?.id !== prevCommendId) {
+        setPrevCommendId(commendation?.id);
+        setName(commendation?.name ?? '');
+        setDescription(commendation?.description || '');
+        setIcon(commendation?.icon || '');
+        setImageUrl(commendation?.imageUrl || '');
+        setIconMode(commendation?.imageUrl ? 'url' : 'fa');
+        setRibbon(worth?.ribbon ?? 'accent');
+        setValueText(String(worth?.reputationValue ?? 0));
+        setValueError(null);
         setIsLoading(false);
-    } else if (isOpen !== prevIsOpen || commendation !== prevCommendation) {
-        setPrevIsOpen(isOpen);
-        setPrevCommendation(commendation);
+        setRefusal(null);
     }
 
-    const handleSubmit = useCallback(async (e: React.FormEvent) => {
-        e.preventDefault();
+    // The read can land after the editor opened (or fail again later): what it says replaces the fields, so a save never writes a
+    // default over the commendation's own value.
+    const worthKey = worth === undefined ? 'new' : worth === null ? 'unread' : `${worth.reputationValue}|${worth.ribbon}`;
+    const [prevWorthKey, setPrevWorthKey] = useState(worthKey);
+    if (worthKey !== prevWorthKey) {
+        setPrevWorthKey(worthKey);
+        setRibbon(worth?.ribbon ?? 'accent');
+        setValueText(String(worth?.reputationValue ?? 0));
+        setValueError(null);
+    }
+
+    const handleSubmit = useCallback(async () => {
         if (!name.trim()) return;
+        const reputationValue = reputationValueFromText(valueText);
+        if (worth !== null && reputationValue === null) {
+            setValueError(AWARD_WORDS.value);
+            return;
+        }
+        setValueError(null);
 
         setIsLoading(true);
+        setRefusal(null);
         const commendData = {
             name: name.trim(),
             description: description.trim() || null,
             icon: iconMode === 'fa' ? (icon.trim() || null) : null,
             imageUrl: iconMode === 'url' ? (imageUrl.trim() || null) : null,
+            ...(worth !== null ? { reputationValue, ribbon } : {}),
         };
 
         try {
@@ -73,82 +93,82 @@ const CommendationModal: React.FC<CommendationModalProps> = ({ isOpen, onClose, 
             onClose();
         } catch (err) {
             console.error("Failed to save commendation:", err);
-            addToast("Save Failed", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while saving the commendation. Please try again." });
+            setRefusal(refusalWords(err, 'Could not save the commendation. Try again.'));
             setIsLoading(false);
         }
-    }, [name, description, icon, imageUrl, iconMode, isEditing, commendation, addCommendation, updateCommendation, onClose, addToast]);
+    }, [name, description, icon, imageUrl, iconMode, worth, valueText, ribbon, isEditing, commendation, addCommendation, updateCommendation, onClose]);
 
-    if (!isOpen) return null;
+    // Esc, the backdrop and the X ask before dropping what was typed.
+    const dirty = name !== (commendation?.name ?? '') || description !== (commendation?.description || '') || icon !== (commendation?.icon || '')
+        || imageUrl !== (commendation?.imageUrl || '') || ribbon !== (worth?.ribbon ?? 'accent') || valueText !== String(worth?.reputationValue ?? 0);
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title={isEditing ? 'Edit Commendation' : 'Create Commendation'}
-            subtitle="Awards & Ribbons"
-            icon="fa-solid fa-medal"
-            color="sky"
-            width="max-w-lg"
+            busy={isLoading}
+            dirty={dirty}
+            confirmDiscard={confirmDiscard}
+            refusal={refusal}
+            eyebrow="Awards and ribbons"
+            title={isEditing ? 'Edit commendation' : 'Create commendation'}
+            onSubmit={() => { void handleSubmit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={isLoading}>Cancel</ActionButton>
+                    <ActionButton type="submit" loading={isLoading} disabled={isLoading}>{isEditing ? 'Save changes' : 'Create commendation'}</ActionButton>
+                </>
+            )}
         >
-            <form onSubmit={handleSubmit} className="flex flex-col h-full">
-                {/* Body */}
-                <div className="p-6 space-y-6 overflow-y-auto custom-scrollbar flex-1">
-                    <div>
-                        <label htmlFor="commendName" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Commendation Name</label>
-                        <input
-                            type="text"
-                            id="commendName"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="e.g., Medal of Valor"
-                            className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-hidden transition-all"
-                            required
-                            disabled={isLoading}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Icon (Optional)</label>
-                        <AwardIconInput
-                            icon={icon}
-                            onIconChange={setIcon}
-                            imageUrl={imageUrl}
-                            onImageUrlChange={setImageUrl}
-                            mode={iconMode}
-                            onModeChange={setIconMode}
-                            fallbackIcon="fa-solid fa-medal"
-                            accentClass="text-amber-500"
-                            disabled={isLoading}
-                            iconPlaceholder="e.g., fa-solid fa-medal"
-                            feature="commendation"
-                        />
-                    </div>
-                    <div>
-                        <label htmlFor="commendDescription" className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Description (Optional)</label>
-                        <textarea
-                            id="commendDescription"
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            rows={3}
-                            placeholder="e.g., Awarded for exceptional bravery in the face of overwhelming odds."
-                            className="w-full bg-slate-950/50 border border-slate-700 rounded-lg p-3 text-white focus:ring-1 focus:ring-sky-500 focus:border-sky-500 outline-hidden transition-all resize-none"
-                            disabled={isLoading}
-                        />
-                    </div>
-                </div>
-
-                {/* Footer */}
-                <div className="flex justify-end items-center p-6 bg-slate-900/50 border-t border-white/5 rounded-b-2xl shrink-0 gap-3">
-                    <button type="button" onClick={onClose} className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors" disabled={isLoading}>Cancel</button>
-                    <button
-                        type="submit"
-                        className="px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white bg-sky-600 rounded-lg hover:bg-sky-500 transition-all shadow-lg shadow-sky-900/20 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed disabled:shadow-none"
+            <div className="flex flex-col gap-4">
+                <Field label="Commendation name" required>
+                    <TextInput
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. Medal of Valour"
+                        autoComplete="off"
                         disabled={isLoading}
-                    >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : (isEditing ? 'Save Changes' : 'Create Commendation')}
-                    </button>
+                    />
+                </Field>
+                <Field label="Icon" hint="Optional" control={false}>
+                    <AwardIconInput
+                        icon={icon}
+                        onIconChange={setIcon}
+                        imageUrl={imageUrl}
+                        onImageUrlChange={setImageUrl}
+                        mode={iconMode}
+                        onModeChange={setIconMode}
+                        fallbackIcon="fa-solid fa-medal"
+                        accentClass="text-warn"
+                        disabled={isLoading}
+                        iconPlaceholder="e.g. fa-solid fa-medal"
+                        feature="commendation"
+                    />
+                </Field>
+                <div className="flex flex-wrap gap-x-6 gap-y-4" data-testid="commendation-worth">
+                    <div>
+                        <span className={WORTH_LABEL}>Ribbon</span>
+                        {worth === null ? <p className="text-[13px] text-dim">Unavailable</p> : <RibbonSwatches value={ribbon} onChange={setRibbon} disabled={isLoading} />}
+                    </div>
+                    <div className="w-[140px]">
+                        <span className={WORTH_LABEL}>Member reputation</span>
+                        {worth === null ? <p className="text-[13px] text-dim">Unavailable</p> : <ReputationStepper value={valueText} onChange={setValueText} disabled={isLoading} />}
+                    </div>
+                    {valueError && <p role="alert" className="basis-full text-[12.5px] text-risk">{valueError}</p>}
                 </div>
-            </form>
-        </WindowFrame>
+                <Field label="Description" hint="Optional">
+                    <TextArea
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        rows={3}
+                        placeholder="e.g. Awarded for exceptional bravery in the face of overwhelming odds."
+                        className="resize-none"
+                        disabled={isLoading}
+                    />
+                </Field>
+            </div>
+        </Modal>
     );
 };
 

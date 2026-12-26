@@ -1,81 +1,116 @@
-// Server-side half of the Discord OAuth login-CSRF defense (HANDOFF s3-3a).
+// Server-side OAuth CSRF state cookie for the Discord login flow.
 //
-// The client half (lib/oauthState.ts isValidOAuthState) binds the round-trip in
-// sessionStorage — but an XSS foothold can read/write sessionStorage, so it is
-// not a sufficient boundary on its own. This adds a SERVER-observed binding: the
-// server mints an HttpOnly nonce cookie at `auth:begin_oauth` and refuses to
-// exchange the code at `auth:discord_callback` unless the state nonce echoed back
-// matches that cookie (constant-time). HttpOnly keeps the cookie out of JS, so an
-// XSS that forges the sessionStorage half still can't satisfy the server check.
+// This is the SERVER half of the OAuth CSRF defence. Defence-in-depth: the client
+// check lives entirely in the victim's sessionStorage, which the server can't see
+// and a determined attacker who can drive the SPA could disable. Binding the
+// round-trip to an HttpOnly cookie the attacker's origin can neither READ nor SET
+// makes the server itself reject a forged/replayed callback.
+//
+// Flow:
+//   1. Before redirecting to Discord the SPA calls `auth:begin_oauth`. The
+//      dispatcher mints a random nonce, returns it in the body (so the SPA can
+//      embed it as the trailing `state` segment) AND sets it here as a cookie.
+//   2. On the callback `auth:discord_callback` must present an `oauthNonce` that
+//      matches this cookie, or the dispatcher refuses the code exchange
+//      (fail-closed). The cookie is one-time: cleared on every callback,
+//      pass or fail, so a captured nonce can't be replayed.
+//
+// Cookie attributes:
+//   - HttpOnly      — JS can't read it (the SPA learns the nonce from the
+//                     begin_oauth response body, never from document.cookie),
+//                     so an XSS foothold still can't lift the CSRF token.
+//   - SameSite=Lax  — the Discord→our-site callback is a top-level GET
+//                     navigation (Lax sends the cookie); the SPA's same-origin
+//                     fetch to /api/services sends it regardless. Lax (not None)
+//                     keeps it off cross-site sub-resource requests.
+//   - Secure        — only when the request arrived over HTTPS, so http
+//                     localhost dev still works; prod is always HTTPS.
+//   - Path=/        — both /api/services calls (begin + callback) can see it.
+//   - Max-Age 600s  — the round-trip to Discord and back is seconds, not hours.
 
 import { timingSafeEqual } from 'node:crypto';
-import { Buffer } from 'node:buffer';
+import { SESSION_COOKIE_HEADER_MAX } from './sessionCookie.js';
 
-// On HTTPS use the `__Host-` prefix: the browser then requires Secure, Path=/ and no
-// Domain, so another site on a sibling subdomain (or the network) can't overwrite
-// this CSRF cookie. The prefix needs Secure, which plain-HTTP dev can't set, so dev
-// falls back to the plain name.
 export const OAUTH_STATE_COOKIE = 'oauth_state';
-export const OAUTH_STATE_COOKIE_SECURE = '__Host-oauth_state';
-function oauthCookieName(secure: boolean): string {
-    return secure ? OAUTH_STATE_COOKIE_SECURE : OAUTH_STATE_COOKIE;
-}
-// Short-lived — the redirect to Discord and back is seconds, not minutes.
+/** `__Host-` name used on HTTPS — see the rationale in lib/sessionCookie.ts. A
+ *  cross-tenant-writable state nonce would let one tenant subdomain seed the
+ *  nonce another tenant's callback then validates against. */
+export const OAUTH_STATE_COOKIE_HOST = `__Host-${OAUTH_STATE_COOKIE}`;
 const MAX_AGE_SECONDS = 600;
 
-// A nonce is the client's crypto.randomUUID(); accept only that shape so a
-// crafted value can't smuggle cookie attributes via the Set-Cookie string.
-const NONCE_RE = /^[A-Za-z0-9_-]{16,128}$/;
-
-export function isValidNonceShape(nonce: unknown): nonce is string {
-    return typeof nonce === 'string' && NONCE_RE.test(nonce);
+function cookieName(secure: boolean): string {
+    return secure ? OAUTH_STATE_COOKIE_HOST : OAUTH_STATE_COOKIE;
 }
 
-/** Build the Set-Cookie header value that stores the OAuth state nonce.
- *  SameSite=Lax is safe: the cookie is set and read by same-origin XHRs (it just
- *  has to survive the top-level redirect to Discord and back, which it does as a
- *  first-party cookie). Secure is set when the request arrived over HTTPS. */
+function sharedAttrs(secure: boolean): string {
+    return `Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+}
+
+/** Set-Cookie value that stores the nonce for the OAuth round-trip. */
 export function buildOAuthStateCookie(nonce: string, secure: boolean): string {
-    const parts = [
-        `${oauthCookieName(secure)}=${nonce}`,
-        'Path=/',
-        'HttpOnly',
-        'SameSite=Lax',
-        `Max-Age=${MAX_AGE_SECONDS}`,
-    ];
-    if (secure) parts.push('Secure'); // required by the __Host- prefix
-    return parts.join('; ');
+    return `${cookieName(secure)}=${encodeURIComponent(nonce)}; Max-Age=${MAX_AGE_SECONDS}; ${sharedAttrs(secure)}`;
 }
 
-/** Build the Set-Cookie header value that clears the OAuth state cookie. */
-export function clearOAuthStateCookie(secure: boolean): string {
-    const parts = [`${oauthCookieName(secure)}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-    if (secure) parts.push('Secure');
-    return parts.join('; ');
+/** Set-Cookie values that expire the one-time nonce cookie (both names on https). */
+export function clearOAuthStateCookie(secure: boolean): string[] {
+    const names = secure ? [OAUTH_STATE_COOKIE_HOST, OAUTH_STATE_COOKIE] : [OAUTH_STATE_COOKIE];
+    return names.map(n => `${n}=; Max-Age=0; ${sharedAttrs(secure)}`);
 }
 
-/** Read the OAuth state nonce from the Cookie header, or null. On HTTPS only the
- *  __Host- prefixed cookie is accepted, so a plain `oauth_state` set by another site
- *  isn't read back. */
-export function readOAuthStateCookie(cookieHeader: string | undefined | null, secure = false): string | null {
-    if (!cookieHeader || typeof cookieHeader !== 'string') return null;
-    const wanted = oauthCookieName(secure);
+/**
+ * Extract the OAuth-state nonce from a request Cookie header, or null.
+ *
+ * `secure` decides whether the UNPREFIXED name is acceptable.
+ *
+ * The `__Host-` prefix is a promise the BROWSER enforces — host-only, secure, path=/,
+ * no Domain attribute — and that is precisely what stops a sibling subdomain planting
+ * a cookie on us. Accepting the unprefixed name on an https request re-admits the
+ * domain-scoped cookie the prefix exists to exclude, and this reader did so
+ * unconditionally and forever.
+ *
+ * This is a ONE-TIME nonce that lives for the length of a login round-trip, so the
+ * fallback protects nothing on https. It stays for !secure because local development
+ * is plain http, where a `__Host-` cookie cannot be set at all. (The session cookie's
+ * reader, lib/sessionCookie.ts, draws its line by process instead: no plain name in
+ * production.)
+ */
+export function readOAuthStateCookie(
+    cookieHeader: string | undefined | null,
+    secure: boolean,
+): string | null {
+    // A header past SESSION_COOKIE_HEADER_MAX holds no nonce and is not split, as the session cookie's reader does.
+    if (!cookieHeader || cookieHeader.length > SESSION_COOKIE_HEADER_MAX) return null;
+    let fallback: string | null = null;
     for (const part of cookieHeader.split(';')) {
         const eq = part.indexOf('=');
         if (eq === -1) continue;
         const name = part.slice(0, eq).trim();
-        if (name === wanted) {
-            return part.slice(eq + 1).trim() || null;
-        }
+        if (name !== OAUTH_STATE_COOKIE && name !== OAUTH_STATE_COOKIE_HOST) continue;
+        // An unprefixed part that cannot be used is not decoded: on https it is never read, and after the first it never wins.
+        // 880 undecodable repeats would be 880 thrown errors a read (the session cookie's reader skips its repeats the same way).
+        if (name === OAUTH_STATE_COOKIE && (secure || fallback !== null)) continue;
+        const raw = part.slice(eq + 1).trim();
+        if (!raw) continue;
+        let value: string;
+        try { value = decodeURIComponent(raw); } catch { value = raw; }
+        if (name === OAUTH_STATE_COOKIE_HOST) return value;
+        // On https the unprefixed name is not evidence of anything — skip it entirely
+        // rather than holding it as a fallback.
+        if (!secure) fallback ??= value;
     }
-    return null;
+    return fallback;
 }
 
-/** Constant-time equality for two nonces. False if either is missing/mismatched. */
-export function nonceMatches(a: string | null | undefined, b: string | null | undefined): boolean {
-    if (!a || !b) return false;
-    const ab = Buffer.from(a);
-    const bb = Buffer.from(b);
-    if (ab.length !== bb.length) return false;
-    return timingSafeEqual(ab, bb);
+/**
+ * Constant-time equality for the cookie nonce vs the callback-presented nonce.
+ * FAIL-CLOSED: a missing cookie, a missing presented value, or any length/byte
+ * mismatch all reject. Constant-time so the comparison can't be probed byte by
+ * byte (both operands are server-known secrets at this point).
+ */
+export function nonceMatches(presented: string | null | undefined, cookieNonce: string | null | undefined): boolean {
+    if (!presented || !cookieNonce) return false;
+    const a = Buffer.from(presented, 'utf8');
+    const b = Buffer.from(cookieNonce, 'utf8');
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
 }

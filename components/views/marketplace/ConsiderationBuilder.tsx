@@ -1,114 +1,74 @@
+
 import React from 'react';
+import { ActionButton, Segmented, TextInput } from '../../shared/ui';
 import {
-    type ConsiderationDraft, emptyConsideration,
+    type ConsiderationDraft,
     MAX_CONSIDERATIONS, MAX_LABEL_LEN, MAX_NOTES_LEN, MAX_LEG_QTY,
+    emptyConsideration,
 } from './considerationDrafts';
 
-interface Props {
+/**
+ * Repeatable add/remove-row editor for barter legs (items/commodities offered in
+ * trade alongside aUEC). The backend also accepts a platform-catalog pin
+ * (qmCatalogId/commodityId), which a future picker can set.
+ */
+const ConsiderationBuilder: React.FC<{
     drafts: ConsiderationDraft[];
     onChange: (next: ConsiderationDraft[]) => void;
-    disabled?: boolean;
-    /** Hide the want/offer toggle where only one side makes sense (a proposal). */
-    sideLocked?: 'want' | 'offer';
-}
-
-const inputCls = 'bg-slate-900 border border-slate-700 rounded-md px-2 py-1.5 text-sm text-white outline-hidden focus:border-indigo-500/50 disabled:opacity-50';
-
-/**
- * Free-text barter legs alongside (or instead of) an aUEC price.
- *
- * Deliberately free text and not a catalog picker. A pin would have to read the
- * quartermaster or commodity catalogue, both of which are gated on permissions the
- * marketplace audience does not hold — marketplace:view/list/contract are
- * CUSTOMER-GRANTABLE, so an external customer could reach this form while being
- * unable to search either catalogue.
- */
-const ConsiderationBuilder: React.FC<Props> = ({ drafts, onChange, disabled, sideLocked }) => {
-    const patch = (key: string, next: Partial<ConsiderationDraft>) =>
-        onChange(drafts.map((d) => (d._key === key ? { ...d, ...next } : d)));
-    const remove = (key: string) => onChange(drafts.filter((d) => d._key !== key));
-    const add = () => onChange([...drafts, { ...emptyConsideration(), componentType: sideLocked ?? 'want' }]);
+    /** "asking" (listing) vs "offer" (proposal) — copy only. */
+    tone?: 'ask' | 'offer';
+    max?: number;
+}> = ({ drafts, onChange, tone = 'offer', max = MAX_CONSIDERATIONS }) => {
+    const add = () => onChange([...drafts, emptyConsideration()]);
+    const update = (i: number, patch: Partial<ConsiderationDraft>) =>
+        onChange(drafts.map((d, idx) => idx === i ? { ...d, ...patch } : d));
+    const remove = (i: number) => onChange(drafts.filter((_, idx) => idx !== i));
 
     return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Barter items <span className="text-slate-600">(optional)</span></label>
-                {drafts.length < MAX_CONSIDERATIONS && (
-                    <button type="button" onClick={add} disabled={disabled} className="text-[11px] font-bold text-indigo-300 hover:text-indigo-200 disabled:opacity-40">
-                        <i className="fa-solid fa-plus mr-1" aria-hidden />Add item
-                    </button>
-                )}
+        <div>
+            <div className="flex items-center justify-between mb-2">
+                <span className="text-[12.5px] font-medium text-ink-2">
+                    {tone === 'ask' ? 'Items or commodities wanted (optional)' : 'Items or commodities offered (optional)'}
+                </span>
+                <span className="font-mono text-[10.5px] text-dim">{drafts.length}/{max}</span>
             </div>
-
-            {/* The one sentence that prevents the most likely support ticket this
-                feature generates. Repeated on the contract detail view, because that
-                is where a party looks when a deal goes wrong. */}
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-                These are <strong className="text-slate-400">documented terms</strong> — the goods are handed over
-                in-game between you, not moved through the warehouse.
+            <p className="m-0 mb-3 text-[12px] leading-relaxed text-mute">
+                Trade in-game goods alongside (or instead of) aUEC. These are documented terms. The goods
+                are handed over in-game, not moved through the warehouse.
             </p>
-
-            {drafts.length === 0 ? (
-                <p className="text-[11px] text-slate-600 italic">Cash only. Add an item to trade goods as part of this deal.</p>
-            ) : (
-                <div className="space-y-2">
-                    {drafts.map((d) => (
-                        <div key={d._key} className="flex flex-wrap items-start gap-2 p-2 rounded-md border border-slate-700/50 bg-slate-800/30">
-                            {!sideLocked && (
-                                <select
-                                    value={d.componentType}
-                                    onChange={(e) => patch(d._key, { componentType: e.target.value as 'want' | 'offer' })}
-                                    disabled={disabled}
-                                    className={`${inputCls} w-24`}
-                                    aria-label="Which side of the trade"
-                                >
-                                    <option value="want">Want</option>
-                                    <option value="offer">Offer</option>
-                                </select>
-                            )}
-                            <input
-                                type="number"
-                                min={1}
-                                max={MAX_LEG_QTY}
-                                value={d.quantity}
-                                onChange={(e) => patch(d._key, { quantity: parseInt(e.target.value, 10) || 1 })}
-                                disabled={disabled}
-                                className={`${inputCls} w-24`}
+            <div className="space-y-2">
+                {drafts.map((d, i) => (
+                    <div key={d._key} className="space-y-2 rounded-lg border border-line bg-panel-2 p-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Segmented
+                                size="sm"
+                                label="What it is"
+                                options={[{ value: 'item', label: 'Item' }, { value: 'commodity', label: 'Commodity' }]}
+                                value={d.componentType}
+                                onChange={(v) => update(i, { componentType: v === 'commodity' ? 'commodity' : 'item' })}
+                            />
+                            <div className="min-w-0 flex-1 basis-40">
+                                <TextInput type="text" value={d.label} onChange={e => update(i, { label: e.target.value.slice(0, MAX_LABEL_LEN) })}
+                                    placeholder={d.componentType === 'item' ? 'e.g. Ares Ion Cannon' : 'e.g. Titanium'}
+                                    aria-label={d.componentType === 'item' ? 'Item' : 'Commodity'} />
+                            </div>
+                            <div className="w-20 shrink-0"><TextInput type="number" min={1} max={MAX_LEG_QTY} value={d.quantity}
+                                onChange={e => update(i, { quantity: Math.max(1, Math.min(MAX_LEG_QTY, Number(e.target.value) || 1)) })}
                                 aria-label="Quantity"
-                            />
-                            <input
-                                type="text"
-                                value={d.label}
-                                maxLength={MAX_LABEL_LEN}
-                                onChange={(e) => patch(d._key, { label: e.target.value })}
-                                placeholder="Item or commodity (e.g. Titanium)"
-                                disabled={disabled}
-                                className={`${inputCls} flex-1 min-w-[10rem]`}
-                                aria-label="Item name"
-                            />
-                            <input
-                                type="text"
-                                value={d.notes}
-                                maxLength={MAX_NOTES_LEN}
-                                onChange={(e) => patch(d._key, { notes: e.target.value })}
-                                placeholder="Quality, condition… (optional)"
-                                disabled={disabled}
-                                className={`${inputCls} flex-1 min-w-[10rem]`}
-                                aria-label="Notes"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => remove(d._key)}
-                                disabled={disabled}
-                                className="px-2 py-1.5 text-slate-500 hover:text-red-400 disabled:opacity-40"
-                                title="Remove this item"
-                            >
-                                <i className="fa-solid fa-xmark" aria-hidden />
+                                className="font-mono" /></div>
+                            <button type="button" onClick={() => remove(i)} className="px-1.5 text-dim transition-colors hover:text-risk" aria-label="Remove item">
+                                <i className="fa-solid fa-xmark"></i>
                             </button>
                         </div>
-                    ))}
-                </div>
-            )}
+                        <TextInput type="text" value={d.notes} onChange={e => update(i, { notes: e.target.value.slice(0, MAX_NOTES_LEN) })}
+                            placeholder="Optional notes (e.g. quality, condition)"
+                            aria-label="Notes" />
+                    </div>
+                ))}
+                {drafts.length < max && (
+                    <ActionButton variant="ghost" size="sm" className="w-full border-dashed" icon={<i className="fa-solid fa-plus" />} onClick={add}>Add an item or commodity</ActionButton>
+                )}
+            </div>
         </div>
     );
 };

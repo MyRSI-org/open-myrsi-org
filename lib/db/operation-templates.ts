@@ -1,9 +1,18 @@
-import { supabase, handleSupabaseError, safeFetch } from './common.js';
-import { validateTemplatePayload } from '../operation-template-validate.js';
-import { stripHtml, stripHtmlSingleLine } from '../textSanitize.js';
-import { passesClearance, type ClearanceUser } from '../clearance.js';
+import { supabase, handleSupabaseError } from './common.js';
+import {
+    validateTemplatePayload, sanitizeCommsPlan, COMMS_PLAN_MAX, TEMPLATE_ROE_MAX, ELEMENT_LABEL_MAX,
+} from '../operation-template-validate.js';
+import { stripHtmlSingleLine } from '../textSanitize.js';
+import { assertWroteRow, auditId, recordGoneDenial } from './recordGone.js';
+import { textForOutsiders } from '../wiki/textTokens.js';
+import { OPERATION_TEXT_LIMITS } from '../operations/phase.js';
+import { seatRoleToStore } from '../operations/splitBasis.js';
+import { seatCertificateIdsOf } from '../operations/seatCertificate.js';
+import { assertSeatCertificatesInOrg } from './opSeats.js';
 import type { Tables } from './rows.js';
+import { listMetaOf } from '../listMeta.js';
 import type {
+    ListMeta,
     OperationTemplate,
     OperationTemplatePayload,
     OperationTemplatePhase,
@@ -13,53 +22,7 @@ import type {
 } from '../../types.js';
 
 // operation_templates row plus the joined creator name embed.
-type TemplateRow = Tables<'operation_templates'> & {
-    // PostgREST returns a to-one embed as an object at runtime, but the explicit
-    // select string types it as an array — accept both shapes.
-    creator?: { name?: string | null } | { name?: string | null }[] | null;
-    // Generated types lag the clearance columns on operation_templates.
-    classification_level?: number | null;
-    limiting_marker_ids?: Array<number | string> | null;
-};
-
-// A template carries the clearance of the operation it was extracted from, so it
-// is gated like an op: the viewer's clearance must cover the level and every
-// marker. Operations managers / Admin bypass.
-function templateVisibleTo(viewer: ClearanceUser | null | undefined, row: TemplateRow): boolean {
-    return passesClearance(
-        viewer,
-        row.classification_level ?? 0,
-        (row.limiting_marker_ids ?? []).map(id => ({ id })),
-        ['operations:manage'],
-    );
-}
-
-// Mutation twin of the read gate. The read paths (list/get) already hide a
-// template the viewer's clearance can't cover, but the mutation paths are gated
-// only by 'operations:create' — a LOWER bar than the 'operations:manage' bypass
-// inside templateVisibleTo. Without this, a clearance-0 holder of
-// operations:create who learns a template id (they are small serial ints, and
-// every template mutation broadcasts one) could overwrite or delete a classified
-// template — and, because update re-selects the row, read back the full payload
-// (every phase/task/milestone of the source op) that template:get denies them.
-// Same reasoning as updateWikiPage/deleteWikiPage in lib/db/wiki.ts.
-//
-// `viewer` undefined = server-internal caller (no gate), matching
-// getOperationTemplate. A missing row soft-passes so the caller surfaces its
-// normal not-found/no-op path rather than a misleading clearance error.
-async function assertTemplateVisible(id: number, viewer?: ClearanceUser | null): Promise<void> {
-    if (viewer === undefined) return;
-    const { data, error } = await supabase
-        .from('operation_templates')
-        .select('classification_level, limiting_marker_ids')
-        .eq('id', id)
-        .maybeSingle();
-    handleSupabaseError({ error, message: 'Failed to verify operation template clearance' });
-    if (!data) return;
-    if (!templateVisibleTo(viewer, data as TemplateRow)) {
-        throw new Error('You are not cleared to modify this operation template.');
-    }
-}
+type TemplateRow = Tables<'operation_templates'> & { creator?: { name?: string | null } | null };
 
 // Re-export so existing call sites in lib/db.ts (`export * from './db/operation-templates.js'`)
 // continue to expose validateTemplatePayload to the rest of the server.
@@ -69,85 +32,110 @@ export { validateTemplatePayload };
 // Row mapper
 // ---------------------------------------------------------------------------
 
-function toTemplate(row: TemplateRow | null): OperationTemplate | null {
+// Accepts `unknown` because the `: string`-typed TEMPLATE_SELECT defeats
+// supabase-js row inference (it returns GenericStringError); the real row shape
+// is asserted here, matching the as-unknown-as pattern used for the other
+// embed-bearing selects (e.g. SERVICE_REQUEST_SELECT in lib/db.ts).
+function toTemplate(row: unknown): OperationTemplate | null {
     if (!row) return null;
+    const r = row as TemplateRow;
     return {
-        id: row.id,
-        name: row.name,
-        description: row.description || undefined,
-        createdBy: row.created_by ?? undefined,
-        createdByName: (Array.isArray(row.creator) ? row.creator[0] : row.creator)?.name || undefined,
-        createdAt: row.created_at,
-        updatedAt: row.updated_at,
-        payload: row.payload as unknown as OperationTemplatePayload,
+        id: r.id,
+        organizationId: r.organization_id,
+        name: r.name,
+        description: r.description || undefined,
+        createdBy: r.created_by ?? undefined,
+        createdByName: r.creator?.name || undefined,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        payload: r.payload as unknown as OperationTemplatePayload,
     };
 }
 
-// Explicit columns (never '*'): a const-defined wildcard evades the wildcard
-// ratchet + the no-select-* lint, and is "one missed mapper away" from leaking a
-// future column.
-const TEMPLATE_SELECT = 'id, name, description, created_by, created_at, updated_at, payload, classification_level, limiting_marker_ids, creator:users!operation_templates_created_by_fkey(name)';
+// Explicit columns (the toTemplate mapper's full field set) — no wildcard. Typed
+// `: string` (like SERVICE_REQUEST_SELECT in lib/db.ts) so supabase-js doesn't over-infer
+// the embed as a to-many array; the mapper casts the row shape.
+const TEMPLATE_SELECT: string = 'id, organization_id, name, description, created_by, created_at, updated_at, payload, creator:users!operation_templates_created_by_fkey(name)';
+
+/**
+ * Every certificate a payload's elements name is this org's, before it is stored or instantiated: a template's and the
+ * wizard's inline tree alike are client-supplied keys into a structure table (SecurityDenial, one audit line, no write).
+ */
+export async function assertPayloadCertificatesInOrg(organizationId: string, payload: unknown): Promise<void> {
+    const elements = (payload as { elements?: unknown } | null | undefined)?.elements;
+    await assertSeatCertificatesInOrg(organizationId, seatCertificateIdsOf(elements));
+}
 
 // ---------------------------------------------------------------------------
 // CRUD
 // ---------------------------------------------------------------------------
 
-export async function listOperationTemplates(viewer?: ClearanceUser | null): Promise<OperationTemplate[]> {
-    // safeFetch swallows PGRST205 (table missing from PostgREST schema cache)
-    // and 42P01 (table doesn't exist yet) so the operations subset still loads
-    // when the templates migration hasn't fully propagated. The op center
-    // tolerates an empty templates list; it would not tolerate the whole
-    // subset request 500ing.
-    const query = supabase
-        .from('operation_templates')
-        .select(TEMPLATE_SELECT)
-        .order('name', { ascending: true });
-    const data = await safeFetch<TemplateRow[]>(query, [], 'Failed to list operation templates');
-    return (data || [])
-        .filter(r => templateVisibleTo(viewer, r))
-        .map(toTemplate)
-        .filter(Boolean) as OperationTemplate[];
+/**
+ * The most templates one list read returns: the payloads ride on the list (the wizard and the page read them), so the read is
+ * bounded, and its `ListMeta` (`listMetaOf`, the org filter is all of it, in SQL) says when it reached the bound, so "N
+ * templates" is never a count of a cut list. 100 at about 1.4 KB a payload is some 140 KB; production holds 11.
+ */
+export const OPERATION_TEMPLATES_CAP = 100;
+
+/** The org's templates by name, at most OPERATION_TEMPLATES_CAP, and whether that was all of them. */
+export interface OperationTemplatesWindow {
+    templates: OperationTemplate[];
+    meta: ListMeta;
 }
 
-// `viewer` undefined = server-internal caller (no clearance gate). When a viewer
-// is passed (the client get path), a template the viewer's clearance can't cover
-// reads as not-found.
-export async function getOperationTemplate(id: number, viewer?: ClearanceUser | null): Promise<OperationTemplate | null> {
+export async function listOperationTemplates(organizationId: string): Promise<OperationTemplatesWindow> {
+    if (!organizationId) throw new Error('listOperationTemplates: organizationId is required');
+    // Strict: a read that fails throws, and the operations subset still loads without it (lib/db.ts getOperationsState omits
+    // the key). Only a table not migrated yet has none.
     const { data, error } = await supabase
         .from('operation_templates')
         .select(TEMPLATE_SELECT)
+        .eq('organization_id', organizationId)
+        .order('name', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(OPERATION_TEMPLATES_CAP);
+    if (error && error.code === '42P01') return { templates: [], meta: listMetaOf([], OPERATION_TEMPLATES_CAP) };
+    handleSupabaseError({ error, message: 'Failed to list operation templates' });
+    const rows = (data ?? []) as unknown as TemplateRow[];
+    return {
+        templates: rows.map(toTemplate).filter(Boolean) as OperationTemplate[],
+        // On the rows the window read, so a full window says so whatever the mapper keeps.
+        meta: listMetaOf(rows, OPERATION_TEMPLATES_CAP),
+    };
+}
+
+export async function getOperationTemplate(organizationId: string, id: number): Promise<OperationTemplate | null> {
+    const { data, error } = await supabase
+        .from('operation_templates')
+        .select(TEMPLATE_SELECT)
+        .eq('organization_id', organizationId)
         .eq('id', id)
         .single();
     if (error?.code === 'PGRST116') return null;
     handleSupabaseError({ error, message: 'Failed to fetch operation template' });
-    if (data && viewer !== undefined && !templateVisibleTo(viewer, data as TemplateRow)) return null;
     return toTemplate(data);
 }
 
 export async function createOperationTemplate(
+    organizationId: string,
     userId: number,
     name: string,
     description: string | null,
     payload: OperationTemplatePayload,
-    // Clearance the template inherits (from the source op when extracted, derived
-    // server-side). Omitted for hand-authored/imported templates → unclassified.
-    clearance?: { classificationLevel?: number; markerIds?: Array<number | string> },
 ): Promise<OperationTemplate> {
-    // Strip markup + cap the template name/description too (the validator covers
-    // the payload; these arrive as separate args).
-    const trimmed = stripHtmlSingleLine(name, 200);
+    const trimmed = name?.trim();
     if (!trimmed) throw new Error('Template name is required.');
     const validated = validateTemplatePayload(payload);
+    await assertPayloadCertificatesInOrg(organizationId, validated);
 
     const { data, error } = await supabase
         .from('operation_templates')
         .insert({
+            organization_id: organizationId,
             name: trimmed,
-            description: stripHtml(description, 4000) || null,
+            description: description?.trim() || null,
             created_by: userId,
             payload: validated,
-            classification_level: Math.max(0, Math.floor(Number(clearance?.classificationLevel ?? 0))) || 0,
-            limiting_marker_ids: (clearance?.markerIds ?? []).map(m => Number(m)).filter(n => Number.isFinite(n)),
         })
         .select(TEMPLATE_SELECT)
         .single();
@@ -161,44 +149,64 @@ export async function createOperationTemplate(
 }
 
 export async function updateOperationTemplate(
+    organizationId: string,
     id: number,
     updates: { name?: string; description?: string | null; payload?: OperationTemplatePayload },
-    viewer?: ClearanceUser | null,
-): Promise<OperationTemplate> {
-    await assertTemplateVisible(id, viewer);
+): Promise<{ template: OperationTemplate; written: boolean }> {
     const patch: { name?: string; description?: string | null; payload?: OperationTemplatePayload } = {};
     if (updates.name !== undefined) {
-        const trimmed = stripHtmlSingleLine(updates.name, 200);
+        const trimmed = updates.name.trim();
         if (!trimmed) throw new Error('Template name cannot be empty.');
         patch.name = trimmed;
     }
-    if (updates.description !== undefined) patch.description = stripHtml(updates.description, 4000) || null;
-    if (updates.payload !== undefined) patch.payload = validateTemplatePayload(updates.payload);
+    if (updates.description !== undefined) patch.description = updates.description?.trim() || null;
+    if (updates.payload !== undefined) {
+        patch.payload = validateTemplatePayload(updates.payload);
+        await assertPayloadCertificatesInOrg(organizationId, patch.payload);
+    }
+
+    // An empty change writes nothing (PostgREST answers no row for it): the template is read, org-scoped, and answered as it is,
+    // `written: false`, so the handler signals nothing. Another org's id and a missing one are the one 404 either way, thrown
+    // before the handler signals.
+    if (Object.keys(patch).length === 0) {
+        const { data: rows, error: readError } = await supabase
+            .from('operation_templates')
+            .select(TEMPLATE_SELECT)
+            .eq('organization_id', organizationId)
+            .eq('id', id)
+            .limit(1);
+        handleSupabaseError({ error: readError, message: 'Failed to read operation template' });
+        const row = ((rows ?? []) as unknown[])[0];
+        if (!row) throw recordGoneDenial(organizationId, { templateId: auditId(id) });
+        return { template: toTemplate(row) as OperationTemplate, written: false };
+    }
 
     const { data, error } = await supabase
         .from('operation_templates')
         .update(patch)
-        
+        .eq('organization_id', organizationId)
         .eq('id', id)
         .select(TEMPLATE_SELECT)
-        .single();
+        .maybeSingle();
     if (error?.code === '23505') {
         const err: Error & { code?: string } = new Error(`A template with that name already exists.`);
         err.code = 'TEMPLATE_NAME_TAKEN';
         throw err;
     }
     handleSupabaseError({ error, message: 'Failed to update operation template' });
-    return toTemplate(data) as OperationTemplate;
+    if (!data) throw recordGoneDenial(organizationId, { templateId: auditId(id) });
+    return { template: toTemplate(data) as OperationTemplate, written: true };
 }
 
-export async function deleteOperationTemplate(id: number, viewer?: ClearanceUser | null): Promise<void> {
-    await assertTemplateVisible(id, viewer);
-    const { error } = await supabase
+export async function deleteOperationTemplate(organizationId: string, id: number): Promise<void> {
+    const { data: gone, error } = await supabase
         .from('operation_templates')
         .delete()
-        
-        .eq('id', id);
+        .eq('organization_id', organizationId)
+        .eq('id', id)
+        .select('id');
     handleSupabaseError({ error, message: 'Failed to delete operation template' });
+    assertWroteRow(gone, organizationId, { templateId: auditId(id) });
 }
 
 // ---------------------------------------------------------------------------
@@ -211,10 +219,11 @@ export async function deleteOperationTemplate(id: number, viewer?: ClearanceUser
 // if it has one — otherwise milestones are stored without offsetMinutes.
 
 export async function extractTemplatePayloadFromOperation(
+    organizationId: string,
     operationId: string,
 ): Promise<OperationTemplatePayload> {
     const [opRes, phasesRes, tasksRes, entriesRes] = await Promise.all([
-        supabase.from('operations').select('id, scheduled_start').eq('id', operationId).single(),
+        supabase.from('operations').select('id, scheduled_start, roe, comms_plan').eq('id', operationId).eq('organization_id', organizationId).single(),
         supabase.from('operation_phases').select('id, name, description, phase_type, color, sort_order').eq('operation_id', operationId).order('sort_order'),
         supabase.from('operation_tasks').select('id, title, description, task_type, priority, phase_id, sort_order').eq('operation_id', operationId).order('sort_order'),
         supabase.from('operation_schedule_entries').select('id, label, notes, scheduled_time, phase_id, sort_order').eq('operation_id', operationId).order('sort_order'),
@@ -223,6 +232,42 @@ export async function extractTemplatePayloadFromOperation(
     handleSupabaseError({ error: phasesRes.error, message: 'Failed to load phases for template extraction' });
     handleSupabaseError({ error: tasksRes.error, message: 'Failed to load tasks for template extraction' });
     handleSupabaseError({ error: entriesRes.error, message: 'Failed to load milestones for template extraction' });
+
+    // The elements and their seats come along — read only once the operation is known to be this
+    // org's (the read above), capped at operation:create's own 30 × 30.
+    const { data: slotRows, error: slotErr } = await supabase.from('operation_ship_slots')
+        .select('id, parent_slot_id, label, seat_role, ship_id, sort_order, required_certification_id')
+        .eq('operation_id', operationId)
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(1000);
+    handleSupabaseError({ error: slotErr, message: 'Failed to load elements for template extraction' });
+    type SlotRow = { id: number; parent_slot_id: number | null; label: string; seat_role: string | null; ship_id: number | null; required_certification_id?: number | null };
+    const slotList = (slotRows ?? []) as SlotRow[];
+    // An older element's name can run past the template's cap: it is cut to fit, like the ROE, rather than
+    // failing the whole template; a name with nothing left is numbered.
+    const fit = (text: string | null | undefined, max: number, fallback: string): string => stripHtmlSingleLine(text, max) || fallback;
+    const elements = slotList
+        .filter((s) => s.parent_slot_id === null)
+        .slice(0, OPERATION_TEXT_LIMITS.elements)
+        .map((el, i) => {
+            const seats = slotList
+                .filter((s) => s.parent_slot_id === el.id)
+                .slice(0, OPERATION_TEXT_LIMITS.seatsPerElement)
+                .map((s, j) => {
+                    const label = fit(s.label, ELEMENT_LABEL_MAX, `Seat ${j + 1}`);
+                    // Cleaned as the settings' list is (seatRoleToStore), never collapsed: it must still match its label.
+                    const role = seatRoleToStore(s.seat_role);
+                    return { label, ...(role ? { role } : {}), ...(s.required_certification_id ? { requiredCertificationId: s.required_certification_id } : {}) };
+                });
+            return {
+                label: fit(el.label, ELEMENT_LABEL_MAX, `Element ${i + 1}`),
+                ...(el.ship_id ? { shipId: el.ship_id } : {}),
+                ...(!seats.length && el.required_certification_id ? { requiredCertificationId: el.required_certification_id } : {}),
+                ...(seats.length ? { seats } : {}),
+            };
+        });
+    const opRow = (opRes.data ?? {}) as { roe?: string | null; comms_plan?: unknown };
 
     const startMs = opRes.data?.scheduled_start ? new Date(opRes.data.scheduled_start).getTime() : null;
     const offsetFor = (whenIso: string): number | undefined => {
@@ -272,7 +317,24 @@ export async function extractTemplatePayloadFromOperation(
     if (hasUnphased) phases.push(buildPhase('General', null));
     for (const p of phaseRows) phases.push(buildPhase(p.name, p));
 
-    return validateTemplatePayload({ phases });
+    // An older net the template rules would refuse (no name, a carrier this app no longer knows) is left
+    // behind rather than failing the whole template.
+    const commsPlan = (Array.isArray(opRow.comms_plan) ? opRow.comms_plan : []).flatMap((entry: unknown) => {
+        try {
+            return sanitizeCommsPlan([entry]);
+        } catch {
+            return [];
+        }
+    }).slice(0, COMMS_PLAN_MAX);
+
+    return validateTemplatePayload({
+        phases,
+        // A template has no link rows and every operations:view holder reads it as it is stored, so the ROE's links go
+        // into it as their kind words (no id, nid, title or words of a link), before the cut (no half token).
+        ...(opRow.roe ? { roe: textForOutsiders(String(opRow.roe)).slice(0, TEMPLATE_ROE_MAX) } : {}),
+        ...(commsPlan.length ? { commsPlan } : {}),
+        ...(elements.length ? { elements } : {}),
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -286,17 +348,17 @@ export async function extractTemplatePayloadFromOperation(
 //
 // scheduled_time is NOT NULL on operation_schedule_entries, so milestones that
 // lack both a scheduled start and an offset are skipped — the template can't
-// represent them as a real schedule entry yet.
+// represent them as a real schedule entry yet. They will be re-introducible
+// once the wizard adds optional-DTG support that sets schedule rows with
+// nullable times.
 
 export async function instantiateTemplateOnOperation(
+    organizationId: string,
     operationId: string,
     templateId: number,
     options: { scheduledStart?: string | null } = {},
-    // The op creator: a template they can't see resolves to not-found, so a
-    // classified plan can't be instantiated onto (and read back from) a new op.
-    viewer?: ClearanceUser | null,
 ): Promise<{ phases: number; tasks: number; milestones: number }> {
-    const tpl = await getOperationTemplate(templateId, viewer);
+    const tpl = await getOperationTemplate(organizationId, templateId);
     if (!tpl) throw new Error('Template not found.');
     return instantiatePayloadOnOperation(operationId, tpl.payload, options);
 }

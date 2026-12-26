@@ -1,21 +1,59 @@
 @import 'tailwindcss';
 
-/* Tailwind v3 → v4 compat shim. v3 defaulted bare `border` utilities to
-   gray-200; v4 defaults to currentColor, which would change the visible chrome
-   on ~1,400 sites across the codebase. This restores the v3 behaviour so the
-   migration is visually invisible. Future cleanup: explicitly colour every
-   border, then drop this rule. */
+/* Self-hosted faces for every surface (the tenant dashboard is one: <body data-surface="console">), OFL-licensed, no
+   third-party request, no CSP change. Declared globally but fetched lazily: a font file is only downloaded when rendered
+   text uses that family, weight and style, and only the [data-surface] scope in styles/surfaces.css names these families
+   (--font-sans, --font-mono, --font-serif). Mono 600 is MonoLabel's semibold, drawn as itself rather than synthesised;
+   Newsreader is font-serif, the reading face of signed lines, quoted terms and records. The two new faces are the latin
+   subset only. */
+@import '@fontsource/space-grotesk/400.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/latin-600.css';
+@import '@fontsource/jetbrains-mono/700.css';
+@import '@fontsource/newsreader/latin-400.css';
+@import '@fontsource/newsreader/latin-400-italic.css';
+@import '@fontsource/newsreader/latin-600.css';
+@import './styles/surfaces.css';
+@import './styles/wiki.css';
+
+/* Font Awesome 6.5.2, self-hosted: the core and the three families the app draws (solid, regular, brands), same-origin
+   under font-src 'self' and kept by the service worker (api/sw.ts) so an installed app offline keeps its icons. No
+   third-party stylesheet blocks the first paint. */
+@import '@fortawesome/fontawesome-free/css/fontawesome.css';
+@import '@fortawesome/fontawesome-free/css/solid.css';
+@import '@fortawesome/fontawesome-free/css/regular.css';
+@import '@fortawesome/fontawesome-free/css/brands.css';
+
+
+/* A bare `border` utility draws the surface's hairline. Tailwind v4 defaults a border to currentColor; the hairline token
+   is what every bare border on a surface means, on whichever ground it sits. In the base layer, so any border colour
+   utility wins. */
 @layer base {
   *,
   ::after,
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
+    border-color: var(--sf-line, currentColor);
   }
 }
 
-@theme {
+/* `static`: the toast countdown (DashboardApp) references `progressBar` from an inline style,
+   which Tailwind's scanner cannot see — without `static` the keyframes were pruned and the bar
+   never moved. */
+@theme static {
+  /* The public site's nav breakpoint. The landing design pack switches the header in ONE
+     step at 960px — full bar above it, News/Roadmap + a hamburger drawer below — and 960 is
+     not a Tailwind default (md=768, lg=1024). Naming it here rather than repeating
+     `min-[960px]:` / `max-[960px]:` at ~15 call sites keeps the boundary defined once: a
+     hand-written pair drifts the moment one site says 959 and another 960, which shows up as
+     a width where BOTH clusters render or NEITHER does. */
+  --breakpoint-navbar: 60rem;
+
   --animate-fade-in: fadeIn 0.3s ease-out forwards;
   --animate-fade-in-down: fadeInDown 0.2s ease-out forwards;
   --animate-fade-in-up: fadeInUp 0.3s ease-out forwards;
@@ -55,7 +93,11 @@
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      /* `none`, not translateY(0): a transform that stays applied by the forwards fill
+         makes the animated wrapper the containing block for every `position: fixed`
+         child (modals, bulk bars), which then centre on the content box instead of
+         the viewport. */
+      transform: none;
     }
   }
   @keyframes slideInRight {
@@ -117,54 +159,79 @@
   @keyframes glowPulse {
     0%,
     100% {
-      box-shadow: 0 0 4px color-mix(in oklab, var(--color-sky-400) 20%, transparent);
+      box-shadow: 0 0 4px color-mix(in oklab, var(--sf-accent) 20%, transparent);
     }
     50% {
-      box-shadow: 0 0 12px color-mix(in oklab, var(--color-sky-400) 40%, transparent);
+      box-shadow: 0 0 12px color-mix(in oklab, var(--sf-accent) 40%, transparent);
     }
   }
 }
 
 /*
-  The default border color has changed to `currentcolor` in Tailwind CSS v4,
-  so we've added these compatibility styles to make sure everything still
-  looks the same as it did with Tailwind CSS v3.
-
-  If we ever want to remove these styles, we need to add an explicit border
-  color utility to any element that depends on these defaults.
+   "Everything folds under prefers-reduced-motion". Global on purpose (not scoped to
+   [data-surface]): it covers the legacy --animate-* set above and the seven named
+   patterns in styles/surfaces.css alike. Motion is reporting, never the only carrier of
+   meaning, so collapsing it to a single 0.01ms frame loses nothing — a looping pulse
+   becomes its final state, an entrance becomes present.
 */
-@layer base {
+@media (prefers-reduced-motion: reduce) {
   *,
-  ::after,
   ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-/* Custom scrollbar */
+/* The member's own Reduce motion (Settings › Motion, lib/motion.ts): the SAME collapse, keyed on the root attribute,
+   for a member whose device does not ask for it. */
+:root[data-motion='reduce'] *,
+:root[data-motion='reduce'] ::before,
+:root[data-motion='reduce'] ::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Scrollbars on the surface's tokens. Chromium and Safari draw the slim thumb below; a browser with no ::-webkit-scrollbar
+   (Firefox) takes scrollbar-color instead. Only there: a Chromium that sees scrollbar-color drops the slim thumb for its
+   own. Declared on every surface and ground root (it inherits), so a light root's scrollers read the light line. */
+@supports not selector(::-webkit-scrollbar) {
+  [data-surface],
+  [data-ground] {
+    scrollbar-color: var(--sf-line-strong) transparent;
+  }
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #1e293b;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background-color: var(--color-sky-400);
+  background-color: var(--sf-line-strong, #2a3d5c);
   border-radius: 4px;
-  border: 2px solid #1e293b;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-sky-300);
+  background-color: var(--sf-dim, #7086a8);
 }
 
-/* Date Picker Icon Visibility Fix for Dark Theme */
+/* Date picker indicator. The app is `color-scheme: dark` everywhere except under a light
+   console root, which flips its own scheme (surfaces.css) — so the browser already draws this
+   glyph to match — the old `filter: invert(1)` turned it black on the input, and the
+   `scheme-light` class some inputs carried to compensate made their popups white. Neither is
+   needed now; do not reintroduce either. */
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator,
 input[type="time"]::-webkit-calendar-picker-indicator {
-  filter: invert(1);
   cursor: pointer;
   opacity: 0.6;
   transition: opacity 0.2s;
@@ -175,14 +242,12 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
-/* Dark dropdown styling */
-select, select option { color-scheme: dark; }
-select option { background-color: #0f172a; color: #e2e8f0; }
-
-/* View transition */
-.view-container {
-  animation: fadeIn 0.5s ease-in-out;
-}
+/* A dropdown's options on the surface's panel and ink, so they follow the ground they open on, and its popup in the scheme of
+   the nearest ground root: every surface root declares `color-scheme` (dark), the light block flips it to light on a light
+   root (the body of a member's light dashboard, a light org's door) and the nested dark block back to dark under a dark one
+   (styles/surfaces.css). Inherited, so the nearest root wins, never a selector's specificity. */
+select, select option { color-scheme: inherit; }
+select option { background-color: var(--sf-panel); color: var(--sf-ink); }
 
 /* Hide scrollbar for carousel */
 .scrollbar-hide {
@@ -193,205 +258,313 @@ select option { background-color: #0f172a; color: #e2e8f0; }
   display: none;
 }
 
-/* TipTap Wiki Editor Styles
-   Shared with .minimal-rich-editor-content (public-page blurb). The project
-   uses Tailwind v4 without the @tailwindcss/typography plugin, so `prose`
-   classes alone don't style headings/lists/links — these explicit rules are
-   what give the editors their visible structure. */
-.wiki-editor-content,
-.minimal-rich-editor-content {
-  color: #cbd5e1;
-  line-height: 1.75;
+/* The rich-text prose: the wiki editor and reader, the lessons, the legal documents and the public-page blurb
+   (.wiki-editor-content, .minimal-rich-editor-content), News callouts and embeds, and the Terms headings. Tailwind v4
+   ships no typography plugin here, so these rules ARE the structure. In the components layer and on the surface's
+   tokens: a utility on the same element (a door's `text-ink-2 leading-[1.7]`, a lesson's `text-sm leading-[1.75]`) wins,
+   the accent is the org's fitted accent on either ground, and the container reads at 1.75 where its caller sets no
+   leading of its own (the Terms pages). */
+@layer components {
+  .wiki-editor-content,
+  .minimal-rich-editor-content {
+    color: var(--sf-ink-2);
+    line-height: 1.75;
+  }
+
+  .wiki-editor-content h1 {
+    font-size: 1.875rem;
+    font-weight: 700;
+    color: var(--sf-ink);
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid var(--sf-line);
+    padding-bottom: 0.5rem;
+  }
+
+  .wiki-editor-content h2,
+  .minimal-rich-editor-content h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--sf-ink);
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .wiki-editor-content h3,
+  .minimal-rich-editor-content h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--sf-ink);
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .wiki-editor-content p,
+  .minimal-rich-editor-content p {
+    margin-bottom: 0.75rem;
+  }
+
+  .wiki-editor-content ul,
+  .minimal-rich-editor-content ul {
+    list-style-type: disc;
+    padding-left: 1.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .wiki-editor-content ol,
+  .minimal-rich-editor-content ol {
+    list-style-type: decimal;
+    padding-left: 1.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .wiki-editor-content li,
+  .minimal-rich-editor-content li {
+    margin-bottom: 0.25rem;
+  }
+
+  .wiki-editor-content blockquote {
+    border-left: 3px solid var(--sf-accent-line);
+    padding-left: 1rem;
+    margin: 1rem 0;
+    color: var(--sf-mute);
+    font-style: italic;
+  }
+
+  .wiki-editor-content pre {
+    background: var(--sf-ground-2);
+    border: 1px solid var(--sf-line);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    overflow-x: auto;
+    margin: 1rem 0;
+  }
+
+  .wiki-editor-content code {
+    background: var(--sf-well);
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.25rem;
+    font-size: 0.875em;
+    color: var(--sf-accent-hover);
+  }
+
+  .wiki-editor-content pre code {
+    background: none;
+    padding: 0;
+    color: var(--sf-ink-2);
+  }
+
+  .wiki-editor-content a,
+  .minimal-rich-editor-content a,
+  .wiki-link {
+    color: var(--sf-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .wiki-editor-content a:hover,
+  .minimal-rich-editor-content a:hover,
+  .wiki-link:hover {
+    color: var(--sf-accent-hover);
+  }
+
+  .wiki-editor-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 0.5rem;
+    border: 1px solid var(--sf-line);
+    margin: 1rem 0;
+  }
+
+  .wiki-editor-content table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1rem 0;
+  }
+
+  .wiki-editor-content th,
+  .wiki-editor-content td {
+    border: 1px solid var(--sf-line);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+  }
+
+  .wiki-editor-content th {
+    background: var(--sf-well);
+    font-weight: 700;
+    color: var(--sf-ink);
+  }
+
+  .wiki-editor-content td {
+    background: var(--sf-panel-2);
+  }
+
+  /* #14: Make table cell selection visible. ProseMirror's table extension adds
+     .selectedCell to every cell in a row/column drag-selection so the user can
+     see what their next "+ Col Right" / "Merge" / "Del Row" action will affect.
+     Without this rule selected cells render the same as unselected ones. */
+  /* The dark look is the amber literal as it always drew; on a light ground the warn token (fitted for light) draws it, where
+     the dark amber's wash and edge stand too faint on the white cell (`ground-light:`, styles/surfaces.css). */
+  .wiki-editor-content .ProseMirror-selectednode,
+  .wiki-editor-content td.selectedCell,
+  .wiki-editor-content th.selectedCell {
+    position: relative;
+    background: rgba(245, 158, 11, 0.18);
+    box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.55);
+    @variant ground-light {
+      background: color-mix(in oklab, var(--sf-warn) 18%, transparent);
+      box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--sf-warn) 55%, transparent);
+    }
+  }
+
+  /* Highlight the cell containing the caret too — even without a multi-cell
+     drag selection, the user needs to know which row/column "+ Col Left" etc.
+     will operate on. Tiptap doesn't add a class for this so we use :focus-within
+     on the parent cell. */
+  .wiki-editor-content td:focus-within,
+  .wiki-editor-content th:focus-within {
+    outline: 2px solid color-mix(in oklab, var(--sf-accent) 50%, transparent);
+    outline-offset: -2px;
+  }
+
+  /* The column-resize handle Tiptap adds — make it visible on hover so users
+     know columns are resizable. */
+  .wiki-editor-content .column-resize-handle {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background-color: color-mix(in oklab, var(--sf-accent) 40%, transparent);
+    pointer-events: none;
+  }
+  .wiki-editor-content.resize-cursor {
+    cursor: ew-resize;
+  }
+
+  .wiki-editor-content hr {
+    border: none;
+    border-top: 1px solid var(--sf-line);
+    margin: 1.5rem 0;
+  }
+
+  .wiki-iframe-wrapper {
+    margin: 1rem 0;
+  }
+
+  /* News/blog callout (notice) boxes. Variant → fixed class set both in the editor
+     (CalloutExtension) and the server-side safe-HTML emitter, so styling is purely
+     presentational and never attacker-derived. */
+  .callout {
+    margin: 1.25rem 0;
+    padding: 0.9rem 1rem;
+    border-radius: 0.6rem;
+    border: 1px solid;
+    border-left-width: 3px;
+  }
+  .callout > :last-child { margin-bottom: 0; }
+  .callout-info    { background: color-mix(in oklab, var(--sf-accent) 8%, transparent); border-color: color-mix(in oklab, var(--sf-accent) 35%, transparent); }
+  /* Dark (and the landing page's News, never light): the fixed washes as they always drew, value for value. On a light ground
+     the status tokens, fitted for light, draw them (`ground-light:`, styles/surfaces.css): the dark literals are dark-ground
+     colours (tests/lightGroundPairs.test.ts holds both). */
+  .callout-success { background: rgba(34, 197, 94, 0.08);  border-color: rgba(34, 197, 94, 0.35); }
+  .callout-warning { background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.35); }
+  .callout-danger  { background: rgba(239, 68, 68, 0.08);  border-color: rgba(239, 68, 68, 0.35); }
+  .callout-success { @variant ground-light { background: color-mix(in oklab, var(--sf-ok) 8%, transparent);   border-color: color-mix(in oklab, var(--sf-ok) 35%, transparent); } }
+  .callout-warning { @variant ground-light { background: color-mix(in oklab, var(--sf-warn) 8%, transparent); border-color: color-mix(in oklab, var(--sf-warn) 35%, transparent); } }
+  .callout-danger  { @variant ground-light { background: color-mix(in oklab, var(--sf-risk) 8%, transparent); border-color: color-mix(in oklab, var(--sf-risk) 35%, transparent); } }
+
+  /* Responsive 16:9 wrapper for blog/News embeds (sandboxed iframes). */
+  .embed {
+    position: relative;
+    margin: 1.25rem 0;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 0.6rem;
+    overflow: hidden;
+    border: 1px solid var(--sf-line);
+  }
+  .embed iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .wiki-editor-content .ProseMirror p.is-editor-empty:first-child::before,
+  .wiki-editor-content p.is-editor-empty:first-child::before,
+  .minimal-rich-editor-content p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    color: var(--sf-dim);
+    pointer-events: none;
+    height: 0;
+  }
+
+  .wiki-editor-content div[data-youtube-video] iframe {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 0.5rem;
+    border: 1px solid var(--sf-line);
+  }
+
+  /* Terms-of-Service rich content: the shared .wiki-editor-content structure with accent, uppercase headings on top.
+     Applied to BOTH the admin editor and the client-facing ToS pages so the editor preview matches what clients see.
+     Placed after .wiki-editor-content so the same-specificity heading rule wins by source order. */
+  .tos-content :is(h1, h2, h3) {
+    color: var(--sf-accent);
+    text-transform: uppercase;
+  }
 }
 
-.wiki-editor-content h1 {
-  font-size: 1.875rem;
-  font-weight: 700;
-  color: #f1f5f9;
-  margin-top: 1.5rem;
-  margin-bottom: 0.75rem;
-  border-bottom: 1px solid rgba(100, 116, 139, 0.3);
-  padding-bottom: 0.5rem;
-}
-
-.wiki-editor-content h2,
-.minimal-rich-editor-content h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #e2e8f0;
-  margin-top: 1.25rem;
-  margin-bottom: 0.5rem;
-}
-
-.wiki-editor-content h3,
-.minimal-rich-editor-content h3 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #e2e8f0;
-  margin-top: 1rem;
-  margin-bottom: 0.5rem;
-}
-
-.wiki-editor-content p,
-.minimal-rich-editor-content p {
-  margin-bottom: 0.75rem;
-}
-
-.wiki-editor-content ul,
-.minimal-rich-editor-content ul {
-  list-style-type: disc;
-  padding-left: 1.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.wiki-editor-content ol,
-.minimal-rich-editor-content ol {
-  list-style-type: decimal;
-  padding-left: 1.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.wiki-editor-content li,
-.minimal-rich-editor-content li {
-  margin-bottom: 0.25rem;
-}
-
-.wiki-editor-content blockquote {
-  border-left: 3px solid var(--color-sky-400);
-  padding-left: 1rem;
-  margin: 1rem 0;
-  color: #94a3b8;
-  font-style: italic;
-}
-
-.wiki-editor-content pre {
-  background: #0f172a;
-  border: 1px solid rgba(100, 116, 139, 0.3);
-  border-radius: 0.5rem;
-  padding: 1rem;
-  overflow-x: auto;
-  margin: 1rem 0;
-}
-
-.wiki-editor-content code {
-  background: rgba(15, 23, 42, 0.6);
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-  font-size: 0.875em;
-  color: var(--color-sky-300);
-}
-
-.wiki-editor-content pre code {
-  background: none;
-  padding: 0;
-  color: #cbd5e1;
-}
-
-.wiki-editor-content a,
-.minimal-rich-editor-content a,
-.wiki-link {
-  color: var(--color-sky-400);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.wiki-editor-content a:hover,
-.minimal-rich-editor-content a:hover,
-.wiki-link:hover {
-  color: var(--color-sky-300);
-}
-
-.wiki-editor-content img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 0.5rem;
-  border: 1px solid rgba(100, 116, 139, 0.3);
-  margin: 1rem 0;
-}
-
-.wiki-editor-content table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 1rem 0;
-}
-
-.wiki-editor-content th,
-.wiki-editor-content td {
-  border: 1px solid rgba(100, 116, 139, 0.3);
-  padding: 0.5rem 0.75rem;
-  text-align: left;
-}
-
-.wiki-editor-content th {
-  background: rgba(15, 23, 42, 0.6);
-  font-weight: 700;
-  color: #e2e8f0;
-}
-
-.wiki-editor-content td {
-  background: rgba(30, 41, 59, 0.3);
-}
-
-/* #14: Make table cell selection visible. ProseMirror's table extension adds
-   .selectedCell to every cell in a row/column drag-selection so the user can
-   see what their next "+ Col Right" / "Merge" / "Del Row" action will affect.
-   Without this rule selected cells render the same as unselected ones. */
-.wiki-editor-content .ProseMirror-selectednode,
-.wiki-editor-content td.selectedCell,
-.wiki-editor-content th.selectedCell {
-  position: relative;
-  background: rgba(245, 158, 11, 0.18);
-  box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.55);
-}
-
-/* Highlight the cell containing the caret too — even without a multi-cell
-   drag selection, the user needs to know which row/column "+ Col Left" etc.
-   will operate on. Tiptap doesn't add a class for this so we use :focus-within
-   on the parent cell. */
-.wiki-editor-content td:focus-within,
-.wiki-editor-content th:focus-within {
-  outline: 2px solid color-mix(in oklab, var(--color-sky-400) 50%, transparent);
-  outline-offset: -2px;
-}
-
-/* The column-resize handle Tiptap adds — make it visible on hover so users
-   know columns are resizable. */
-.wiki-editor-content .column-resize-handle {
-  position: absolute;
-  right: -2px;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background-color: color-mix(in oklab, var(--color-sky-400) 40%, transparent);
-  pointer-events: none;
-}
-.wiki-editor-content.resize-cursor {
-  cursor: ew-resize;
-}
-
-.wiki-editor-content hr {
-  border: none;
-  border-top: 1px solid rgba(100, 116, 139, 0.3);
-  margin: 1.5rem 0;
-}
-
-.wiki-iframe-wrapper {
-  margin: 1rem 0;
-}
-
-.wiki-editor-content .ProseMirror p.is-editor-empty:first-child::before,
-.wiki-editor-content p.is-editor-empty:first-child::before,
-.minimal-rich-editor-content p.is-editor-empty:first-child::before {
-  content: attr(data-placeholder);
-  float: left;
-  color: #475569;
-  pointer-events: none;
-  height: 0;
-}
-
-.wiki-editor-content div[data-youtube-video] iframe {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 0.5rem;
-  border: 1px solid rgba(100, 116, 139, 0.3);
+/* Print / PDF of a document (the Academy's training record). Only the element marked
+   [data-print-document] prints: every element that neither holds it nor sits inside it is not drawn,
+   every ancestor lets it run past the screen's scrolling panes (the app shell is h-full with overflow
+   hidden), its controls marked [data-print-hide] go, and it prints dark ink on paper whatever the
+   screen's ground. All of it only while a document is on the page (body:has(...)): a page with no
+   document prints as it always did, never a blank sheet. */
+@page { margin: 14mm; }
+@media print {
+  html:has([data-print-document]), body:has([data-print-document]) { background: #ffffff !important; }
+  body:has([data-print-document]) *:not(:has([data-print-document])):not([data-print-document]):not([data-print-document] *) { display: none !important; }
+  *:has([data-print-document]) {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    position: static !important;
+    transform: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  [data-print-document] {
+    border: 0 !important;
+    border-radius: 0 !important;
+    --sf-panel: #ffffff;
+    --sf-panel-2: #ffffff;
+    --sf-well: #f3f5f8;
+    --sf-line: #c9d1dc;
+    --sf-line-2: #dde3ea;
+    --sf-line-strong: #9aa6b5;
+    --sf-ink: #0f1622;
+    --sf-ink-2: #263243;
+    --sf-mute: #475262;
+    --sf-faint: #59657a;
+    --sf-accent: #0d5f80;
+    --sf-ok: #046c4e;
+    --sf-warn: #8a4207;
+    --sf-risk: #a11818;
+    background: #ffffff !important;
+    color: #0f1622;
+    color-scheme: light;
+  }
+  [data-print-document] [data-print-hide] { display: none !important; }
+  [data-print-document] a { text-decoration: none; }
 }

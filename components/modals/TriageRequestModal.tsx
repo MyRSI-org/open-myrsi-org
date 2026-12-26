@@ -1,11 +1,11 @@
-
 import React, { useState, useMemo } from 'react';
-import { HydratedServiceRequest, UrgencyLevel } from '../../types';
+import { useNow } from '../shared/ui/surface/useNow';
+import { DutyShiftState, DutyShiftWire, HydratedServiceRequest, UrgencyLevel, User } from '../../types';
 import { useRequests } from '../../contexts/RequestsContext';
 import { useMembers } from '../../contexts/MembersContext';
-
-import WindowFrame from '../layout/WindowFrame';
-import { useNotification } from '../../contexts/NotificationContext';
+import { wireShiftState } from '../../lib/duty';
+import { Modal, ActionButton, Field, Select, TextArea, LEASE_TICK_MS, refusalWords } from '../shared/ui';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
 
 interface TriageRequestModalProps {
     isOpen: boolean;
@@ -13,25 +13,58 @@ interface TriageRequestModalProps {
     request: HydratedServiceRequest;
 }
 
+const EYEBROW = 'Service request';
+
+// Available before tasked: the immediate-assignment list is "who can take this now",
+// and a member already on a job is offered second, never first.
+const STATE_ORDER: Record<DutyShiftState, number> = { available: 0, tasked: 1, lapsed: 2 };
+
+/**
+ * Triage: set the urgency, and either put it on the board or hand it straight to a live
+ * crew. Refuse is a stand-down and needs the reason — the notes line doubles as it, as
+ * before. The primary follows the assignment select: no lead chosen ⇒ "Triage to board"; a
+ * lead chosen ⇒ "Assign lead". Enter in a field submits whichever is showing.
+ */
 const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose, request }) => {
+    const discardQuestion = useDiscardQuestion();
     const { triageRequest, adminAcceptAndAssignRequest, refuseRequest } = useRequests();
-    const { members } = useMembers();
-    const { addToast } = useNotification();
+    const { members, shiftFor } = useMembers();
+    const [refusal, setRefusal] = useState<string | null>(null);
     const [notes, setNotes] = useState('');
     const [leadResponderId, setLeadResponderId] = useState('');
     const [urgency, setUrgency] = useState<UrgencyLevel>(request.urgency);
     const [loadingAction, setLoadingAction] = useState<string | null>(null);
+    // The clock the list is read at (react-hooks/purity: never Date.now() in render). The
+    // kit's own lease tick, so this list and the header's Lease never disagree by more than
+    // 30 s — a shift that ran out while the modal sat open leaves the list on the next tick.
+    const now = useNow(LEASE_TICK_MS);
 
-    const onDutyMembers = useMemo(() => members.filter(m => m.isDuty), [members]);
+    // Only a LIVE shift is assignable here. A lapsed row is on the board so Dispatch
+    // can see the clock ended it, but that member is not on duty (it never assumes
+    // one). The word is read at THIS clock. The shift carries the capability the
+    // member declared, which is what a dispatcher is actually choosing between.
+    const onDutyMembers = useMemo(() => {
+        const live: Array<{ member: User; shift: DutyShiftWire; state: DutyShiftState }> = [];
+        for (const member of members) {
+            const shift = shiftFor(member.id);
+            if (!shift) continue;
+            const state = wireShiftState(shift, now);
+            if (state !== 'lapsed') live.push({ member, shift, state });
+        }
+        return live.sort((a, b) => (STATE_ORDER[a.state] - STATE_ORDER[b.state]) || a.member.name.localeCompare(b.member.name));
+    }, [members, shiftFor, now]);
+
+    const busy = loadingAction !== null;
+    const dirty = notes !== '' || leadResponderId !== '' || urgency !== request.urgency;
 
     const handleTriage = async () => {
         setLoadingAction('triage');
+        setRefusal(null);
         try {
             await triageRequest(request.id, notes, urgency);
             onClose();
         } catch (err) {
-            console.error(err);
-            addToast("Triage Failed", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred during triage. Please try again." });
+            setRefusal(refusalWords(err, 'Triage did not go through. Try again.'));
         } finally {
             setLoadingAction(null);
         }
@@ -40,12 +73,12 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
     const handleAcceptAndAssign = async () => {
         if (!leadResponderId) return;
         setLoadingAction('accept');
+        setRefusal(null);
         try {
             await adminAcceptAndAssignRequest(request.id, parseInt(leadResponderId), notes, urgency);
             onClose();
         } catch (err) {
-            console.error(err);
-            addToast("Assignment Failed", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while assigning the lead responder. Please try again." });
+            setRefusal(refusalWords(err, 'The lead was not assigned. Try again.'));
         } finally {
             setLoadingAction(null);
         }
@@ -54,101 +87,72 @@ const TriageRequestModal: React.FC<TriageRequestModalProps> = ({ isOpen, onClose
     const handleRefuse = async () => {
         if (!notes.trim()) return;
         setLoadingAction('refuse');
+        setRefusal(null);
         try {
             await refuseRequest(request.id, notes);
             onClose();
         } catch (err) {
-            console.error(err);
-            addToast("Refusal Failed", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while refusing the request. Please try again." });
+            setRefusal(refusalWords(err, 'The request was not refused. Try again.'));
         } finally {
             setLoadingAction(null);
         }
     };
 
-    const inputClass = "w-full bg-slate-950/50 border border-slate-700 rounded-lg p-2.5 text-white text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-500/50 outline-hidden transition-all";
-    const labelClass = "block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5";
+    const handleSubmit = () => {
+        if (busy) return;
+        void (leadResponderId ? handleAcceptAndAssign() : handleTriage());
+    };
+
+    const shortId = request.id.split('-')[1] ?? request.id;
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Triage Console"
-            subtitle={`Review Request #${request.id.split('-')[1]}`}
-            icon="fa-solid fa-filter"
-            color="amber"
-            width="max-w-lg"
+            eyebrow={EYEBROW}
+            title="Triage"
+            consequence={`REF-${shortId} · ${request.serviceType}. Sets the urgency and who picks it up.`}
+            dirty={dirty}
+            confirmDiscard={discardQuestion}
+            onSubmit={handleSubmit}
+            busy={busy}
+            refusal={refusal}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={busy}>Cancel</ActionButton>
+                    <ActionButton variant="danger" onClick={() => { void handleRefuse(); }} loading={loadingAction === 'refuse'} disabled={!notes.trim() || (busy && loadingAction !== 'refuse')}>Refuse</ActionButton>
+                    {!leadResponderId ? (
+                        <ActionButton type="submit" loading={loadingAction === 'triage'} disabled={busy && loadingAction !== 'triage'}>Triage to board</ActionButton>
+                    ) : (
+                        <ActionButton type="submit" loading={loadingAction === 'accept'} disabled={busy && loadingAction !== 'accept'}>Assign lead</ActionButton>
+                    )}
+                </>
+            )}
         >
-            <div className="flex flex-col h-full">
-                <div className="p-6 space-y-5">
-                    <div>
-                        <label className={labelClass}>Urgency Level</label>
-                        <select
-                            value={urgency}
-                            onChange={(e) => setUrgency(e.target.value as UrgencyLevel)}
-                            className={inputClass}
-                            disabled={!!loadingAction}
-                        >
-                            {Object.values(UrgencyLevel).map(level => <option key={level} value={level}>{level}</option>)}
-                        </select>
-                    </div>
-                    <div>
-                        <label className={labelClass}>Immediate Assignment (Optional)</label>
-                        <select
-                            value={leadResponderId}
-                            onChange={(e) => setLeadResponderId(e.target.value)}
-                            className={inputClass}
-                            disabled={!!loadingAction}
-                        >
-                            <option value="">- Triage for General Pickup -</option>
-                            {onDutyMembers.map(member => (
-                                <option key={member.id} value={member.id}>{member.name} ({member.role})</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label className={labelClass}>Dispatcher Notes / Refusal Reason</label>
-                        <textarea
-                            value={notes}
-                            onChange={(e) => setNotes(e.target.value)}
-                            rows={4}
-                            placeholder="Required for refusal. Optional for acceptance."
-                            className={`${inputClass} resize-none`}
-                            disabled={!!loadingAction}
-                        />
-                    </div>
-                </div>
-
-                <div className="p-4 bg-slate-900/50 border-t border-slate-700/50 flex justify-between items-center rounded-b-xl">
-                    <button
-                        onClick={handleRefuse}
-                        disabled={!notes.trim() || !!loadingAction}
-                        className="px-4 py-2 text-xs font-bold uppercase text-red-400 border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 rounded-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        {loadingAction === 'refuse' ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Refuse'}
-                    </button>
-
-                    <div className="flex gap-2">
-                        {!leadResponderId ? (
-                            <button
-                                onClick={handleTriage}
-                                disabled={!!loadingAction}
-                                className="px-6 py-2 bg-amber-500/10 text-amber-400 border border-amber-500/50 hover:bg-amber-500/20 rounded-sm text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50"
-                            >
-                                {loadingAction === 'triage' ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Triage to Board'}
-                            </button>
-                        ) : (
-                            <button
-                                onClick={handleAcceptAndAssign}
-                                disabled={!!loadingAction}
-                                className="px-6 py-2 bg-green-500/10 text-green-400 border border-green-500/50 hover:bg-green-500/20 rounded-sm text-xs font-bold uppercase tracking-wider transition-all disabled:opacity-50"
-                            >
-                                {loadingAction === 'accept' ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Assign Lead'}
-                            </button>
-                        )}
-                    </div>
-                </div>
+            <div className="space-y-5">
+                <Field label="Urgency">
+                    <Select value={urgency} onChange={(e) => setUrgency(e.target.value as UrgencyLevel)} disabled={busy}>
+                        {Object.values(UrgencyLevel).map(level => <option key={level} value={level}>{level}</option>)}
+                    </Select>
+                </Field>
+                <Field label="Immediate assignment" hint="Only members on a live shift are offered; leave it for general pickup.">
+                    <Select value={leadResponderId} onChange={(e) => setLeadResponderId(e.target.value)} disabled={busy}>
+                        <option value="">- Triage for General Pickup -</option>
+                        {onDutyMembers.map(({ member, shift }) => (
+                            <option key={member.id} value={member.id}>{member.name} · {shift.capability ?? 'On duty'}</option>
+                        ))}
+                    </Select>
+                </Field>
+                <Field label="Dispatcher notes / refusal reason" hint="Required for a refusal. The client reads why. Optional otherwise.">
+                    <TextArea
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Required for refusal. Optional for acceptance."
+                        disabled={busy}
+                    />
+                </Field>
             </div>
-        </WindowFrame>
+        </Modal>
     );
 };
 

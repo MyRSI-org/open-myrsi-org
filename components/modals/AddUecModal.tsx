@@ -1,10 +1,12 @@
-
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { HydratedOperation } from '../../types';
 import { useOperations } from '../../contexts/OperationsContext';
-
-import WindowFrame from '../layout/WindowFrame';
-import { useNotification } from '../../contexts/NotificationContext';
+import Modal from '../shared/ui/surface/Modal';
+import { useDiscardQuestion } from '../shared/useDiscardQuestion';
+import ActionButton from '../shared/ui/surface/ActionButton';
+import Field, { TextInput } from '../shared/ui/surface/Field';
+import { DEBRIEF_COPY, auecOf } from '../views/operations/debrief/debriefModel';
+import { announceDetailChanged, refusalWords } from '../views/operations/debrief/debriefClient';
 
 interface AddUecModalProps {
     isOpen: boolean;
@@ -12,88 +14,71 @@ interface AddUecModalProps {
     operation: HydratedOperation;
 }
 
+/** The longest "where it came from" the ledger line carries. */
+const REASON_MAX = 200;
+
+/**
+ * Record take. A whole number of aUEC above zero and where it came from; the host's staff, until
+ * the debrief locks and never once settled. The operation's take is what settlement deposits, so
+ * nothing here touches the treasury.
+ */
 const AddUecModal: React.FC<AddUecModalProps> = ({ isOpen, onClose, operation }) => {
     const { addOperationUec } = useOperations();
-    const { addToast } = useNotification();
+    const discardQuestion = useDiscardQuestion();
     const [amount, setAmount] = useState('');
     const [reason, setReason] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
+    const [amountError, setAmountError] = useState<string | null>(null);
+    const [reasonError, setReasonError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
 
-    const handleSubmit = useCallback(async (e: React.FormEvent) => {
-        e.preventDefault();
-        const numAmount = parseInt(amount);
-        if (!reason.trim() || isNaN(numAmount) || numAmount <= 0) {
-            addToast("Validation Error", <i className="fa-solid fa-triangle-exclamation"></i>, "bg-amber-500/10 text-amber-400 border-amber-500/50", { description: "Please enter a valid amount and reason." });
-            return;
-        }
-
-        setIsLoading(true);
+    const submit = async () => {
+        if (saving) return;
+        const n = auecOf(amount);
+        const words = reason.trim();
+        setAmountError(n === null ? DEBRIEF_COPY.amountWords : null);
+        setReasonError(words === '' ? 'Say where it came from.' : null);
+        if (n === null || words === '') return;
+        setSaving(true);
+        setError(null);
         try {
-            await addOperationUec(operation.id, numAmount, reason.trim());
+            await addOperationUec(operation.id, n, words);
+            announceDetailChanged(operation.id);
             onClose();
-        } catch (err) {
-            console.error("Failed to add aUEC:", err);
-            addToast("Error", <i className="fa-solid fa-xmark"></i>, "bg-red-500/10 text-red-400 border-red-500/50", { description: "An error occurred while adding aUEC. Please try again." });
-            setIsLoading(false);
+        } catch (e) {
+            setError(refusalWords(e));
+            setSaving(false);
         }
-    }, [amount, reason, operation, addOperationUec, onClose, addToast]);
-
-    const inputClass = "w-full bg-slate-900/60 border border-slate-700 rounded-lg p-2.5 text-white text-sm focus:border-green-500/40 focus:ring-1 focus:ring-green-500/50 outline-hidden transition-all";
-    const labelClass = "block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5";
+    };
 
     return (
-        <WindowFrame
-            isOpen={isOpen}
+        <Modal
+            open={isOpen}
             onClose={onClose}
-            title="Deposit Funds"
-            subtitle="Ledger Entry"
-            icon="fa-solid fa-coins"
-            color="green"
-            width="max-w-sm"
+            size="confirm"
+            eyebrow={operation.name}
+            title="Record take"
+            dirty={amount !== '' || reason !== ''}
+            confirmDiscard={discardQuestion}
+            consequence="Adds to what this operation splits."
+            onSubmit={() => { void submit(); }}
+            footer={(
+                <>
+                    <ActionButton variant="ghost" onClick={onClose} disabled={saving}>Cancel</ActionButton>
+                    <ActionButton type="submit" loading={saving} icon={<i className="fa-solid fa-plus" />}>Record take</ActionButton>
+                </>
+            )}
         >
-            <form onSubmit={handleSubmit} className="flex flex-col h-full">
-                <div className="p-6 space-y-6">
-                    <div>
-                        <label className={labelClass}>aUEC Amount</label>
-                        <div className="relative">
-                            <i className="fa-solid fa-plus absolute left-3 top-1/2 -translate-y-1/2 text-green-500 text-xs"></i>
-                            <input
-                                type="number"
-                                value={amount}
-                                onChange={(e) => setAmount(e.target.value)}
-                                placeholder="e.g., 500000"
-                                className={`${inputClass} pl-8 font-mono`}
-                                required
-                                autoFocus
-                                disabled={isLoading}
-                            />
-                        </div>
-                    </div>
-                    <div>
-                        <label className={labelClass}>Reason / Source</label>
-                        <input
-                            type="text"
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            placeholder="e.g., Contract Payout"
-                            className={inputClass}
-                            required
-                            disabled={isLoading}
-                        />
-                    </div>
-                </div>
-                <div className="p-4 border-t border-white/5 bg-slate-900/50 flex justify-end gap-3 rounded-b-xl">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-xs font-bold uppercase text-slate-400 hover:text-white transition-colors" disabled={isLoading}>Cancel</button>
-                    <button
-                        type="submit"
-                        className="flex items-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-500 text-white border border-green-500/40 shadow-lg shadow-green-900/30 rounded-lg text-xs font-bold uppercase tracking-widest transition-all disabled:opacity-50"
-                        disabled={isLoading}
-                    >
-                        {isLoading ? <i className="fa-solid fa-spinner animate-spin"></i> : 'Add to Pool'}
-                    </button>
-                </div>
-            </form>
-        </WindowFrame>
+            <div className="flex flex-col gap-4">
+                <Field label="Amount" hint="aUEC, a whole number" error={amountError ?? undefined} required>
+                    <TextInput type="text" inputMode="numeric" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-mono tabular-nums" />
+                </Field>
+                <Field label="Where it came from" hint="Shown on the ledger line" error={reasonError ?? undefined} required>
+                    <TextInput type="text" autoComplete="off" maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} />
+                </Field>
+                {error && <p role="alert" className="flex items-start gap-1.5 text-[12.5px] text-risk"><i className="fa-solid fa-circle-exclamation mt-[3px] text-[11px]" aria-hidden="true" />{error}</p>}
+            </div>
+        </Modal>
     );
 };
 
